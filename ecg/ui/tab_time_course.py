@@ -28,7 +28,7 @@ from ecg.ui.freshness import UP_TO_DATE, stale_banner_text
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.tab_keys import (
     MODE_AUTONOMIC, MODE_EPOCHS, MODE_EVENT_LOCKED, MODE_MODULES, MODE_SLIDING,
-    TAB_COMPARE, TAB_GROUP, TAB_REPORT, TAB_TIME_COURSE, TIME_COURSE_MODES, time_course_mode,
+    TAB_BREATHING, TAB_COMPARE, TAB_GROUP, TAB_REPORT, TAB_TIME_COURSE, TIME_COURSE_MODES, time_course_mode,
 )
 from ecg.ui.theme import (
     THEME, BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, BLUE, GREEN, ORANGE,
@@ -161,6 +161,8 @@ class TabTimeCourseMixin:
             self._refresh_compare_tab()
         elif self.tabs.get() == TAB_REPORT:
             self._refresh_report()
+        elif self.tabs.get() == TAB_BREATHING:
+            self._breathing_on_open()
 
     def _flush_shown_slots(self: ECGApp) -> None:
         for slot in list(getattr(self, "_slots", {}).values()):

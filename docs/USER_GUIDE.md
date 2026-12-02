@@ -46,21 +46,14 @@ The app has six analysis tabs and a report, organised by question:
 | **Compare segments** | Is window B different from window A? | Two windows: metric table, RR tachograms or Poincaré, export, group table |
 | **Morphology & Intervals** | What does a beat look like and how long are its intervals? | Steps: mean beat, landmarks, intervals |
 | **Events** | What happened that should not have? | Event ribbon, event list, ECG zoom |
+| **Breathing** | How did the animal breathe? | Breaths found between the beats, rate, pauses, sighs |
 | **Group** | Do the animals of the experiment differ, by group or sex? | Group table, animals, figure, statistics, Prism |
 | **Report** | What goes out? | Provenance, module states, Include, exports |
 
-Above every tab, the **context strip** says what the numbers rest on (window,
-peaks, RR bounds, exclusions, artifact correction, QTc formula). Each tab head
-carries one state: ● up to date, ◆ out of date, ○ not computed; hover it for the
-reason.
-
-The analysis window is edited in place in the context strip (**Window**
-[from] – [to] s, **Apply**, **Full**), on every tab. Opening a file or clicking
-**Detect Peaks** sets the window back to the whole signal, and the entries are
-emptied to say so (empty = signal start / end; the To entry shows the signal
-end greyed). Values typed but not yet applied are flagged in the strip
-("Window typed, not applied: Enter or Apply"); once applied, until **Analyze all**
-runs, the strip says which window the results on screen were computed on.
+Each tab head carries one state: ● up to date, ◆ out of date, ○ not
+computed; hover it for the reason. The analyses cover the whole signal (or the
+crop set in the Recording sheet); what they rest on (window, peaks, RR bounds,
+exclusions, artifact correction) is listed in **Report → Provenance**.
 
 The window opens on the **Signal & Detection** tab with no file loaded. The
 header along the top (the file chip, **Open** with its **▾** recent files,
@@ -412,7 +405,8 @@ the median RR in more than 0.5 % of the pairs), and an SD1 more than 1.5× its
 value without the 2 % most extreme pairs — a few missed or extra beats drive
 it: check the peaks before using that segment.
 
-**RR tachograms / Poincaré** switches the plot. The tachograms are
+**RR tachograms / HR tachograms / Poincaré** switches the plot (HR = 60000 / RR,
+in bpm, laid out like the RR ones; **Figures…** saves both). The tachograms are
 drawn one after the other on one plot, in time order (Pre then Post, a dashed
 line between them, each labelled with its name and window, its mean RR as a
 dashed line), except when **Δ %
@@ -1442,26 +1436,55 @@ data for your strain and experimental conditions.
 
 ---
 
-## Experimental: breathing from the ECG trace
+## Breathing tab
 
-**⋯ menu → 🧪 Experimental: breathing…** opens a window of its own, kept
-apart from the rest of the app: what it finds is not saved in the session and
-is not used by the analyses, figures or exports (only by its own **Export
-CSV…**).
+The **Breathing** tab (still being developed) finds the breaths in the ECG
+trace. It is kept apart from the other analyses: the breaths are not saved in
+the session, and only Compare segments uses them (below). Opening the tab
+after **Detect Peaks** finds them, with the settings auto-tuned for the
+recording; ● on the tab head says they were found on the current peaks, ◆ on
+earlier ones (**Find breaths** again).
+
+The tab shows the settings (band, blanking, k), the summary tiles (breaths,
+median rate, interval CV and RMSSD, burst duration, pauses, sighs), and one
+figure: 10 s of trace with the bursts shaded (◀ ▶ move 10 s, ◀◀ ▶▶ 1 min; the
+toolbar zooms), the activity envelope with one dot per breath, the breathing
+rate over the recording with the heart rate beside it (5 s running median;
+the grey band is the trace shown; ▼ marks a pause), and the histogram of the
+breath intervals. A **pause** is an interval of at least 2× the local median
+interval; a **sigh** a burst of at least 2.5× the median burst amplitude.
 
 On subcutaneous leads each breath shows as a short burst of fast, small
-activity between the beats (the respiratory muscles). After **Detect Peaks**,
-the window band-passes the trace (150–900 Hz by default), blanks every QRS / T
-(−15 to +35 ms around the R peak), takes the RMS of the rest on 10 ms bins,
-finds the dominant breathing rhythm (0.5–6 Hz) and keeps one burst per cycle.
-It shows the trace with the bursts shaded, the activity envelope with one dot
-per breath, and the breathing rate over the recording, with the number of
-breaths, the median rate, the interval CV and the median burst duration.
-**Sensitivity k**: lower finds weaker bursts. The CSV gives, per breath, its
-onset, peak and end (recording time), duration, interval and rate.
+activity between the beats (the respiratory muscles). The tab band-passes
+the trace (the EMG band), blanks every QRS / T around the R peak, takes the
+RMS of the rest on 10 ms bins, finds the dominant breathing rhythm (0.5–6 Hz,
+on 30 s windows) and keeps one burst per cycle.
+
+**Settings chosen per recording.** The tab finds them **auto-tuned**: on up
+to four 60 s windows spread over the recording it picks
+- the **blanking around each beat**, from the average fast activity locked
+  on the R peaks (where it stands above 3× its level between the beats);
+- the **band**, among 50 / 100 / 150 / 250 Hz × 400 / 600 / 900 / 1500 Hz
+  (below 0.45 × the sampling rate), whose activity has the clearest breathing
+  rhythm (*rhythm clarity*: the share of its power at the breathing rhythm);
+- the **sensitivity k** giving one burst per cycle, as regularly as possible
+  (*regularity*: the share of intervals within 0.6–1.6× the local median).
+
+The settings chosen are written in the boxes and summarised under them.
+Change any and press **Find breaths** to use them as typed; **Auto-tune**
+chooses them again. Lower k finds weaker bursts. The CSV gives, per breath, its
+onset, peak and end (recording time), duration, interval, rate, and
+whether a pause ends there or it is a sigh.
 
 The sampling rate must be at least ~400 Hz (the bursts are above 150 Hz).
 Still being developed: check the shaded bursts on your recordings.
+
+**In Compare segments.** Once breaths are found (on the current peaks), the
+Compare segments table gains a **Breathing** section for each segment —
+breathing rate (median and mean), breath interval mean / SD / CV / RMSSD,
+burst duration and amplitude, pauses (n and per minute), sighs, breaths —
+with their Δ % like the other rows, and the exports include them. An interval
+counts in a segment when both its breaths lie inside it.
 
 ## Tips & troubleshooting
 

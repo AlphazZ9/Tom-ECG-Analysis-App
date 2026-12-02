@@ -293,8 +293,10 @@ class ContextStripMixin:
     def _build_context_strip(self: ECGApp, parent) -> None:
         self._status_lines_saved = {}
         self._t1_placeholder = None
+        # Built but not shown (removed from the screen at the user's request):
+        # its fields and the analysis-window entries are still kept up to date
+        # by the code that reads them (sessions, tab states, Report).
         self.context_strip = ContextStrip(parent)
-        self.context_strip.pack(side="top", fill="x")
         self._build_window_editor(self.context_strip)
 
     def _build_window_editor(self: ECGApp, strip: ContextStrip) -> None:

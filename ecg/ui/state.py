@@ -198,6 +198,13 @@ class AnalysisState:
     # "block_s"}): a theme rebuild re-shows the kept result instead of
     # recomputing it when they match (compare_segments._apply_setup).
     last_comparison_run: Optional[dict] = None
+    # Breathing tab (ecg.experimental.respiration): the breaths found, the
+    # settings auto-tuned for the recording, and the number of beats they
+    # were found between (a different count = found on earlier peaks). Not
+    # saved in the session.
+    breathing: Any = None
+    breathing_tuning: Any = None
+    breathing_basis: Optional[int] = None
     # Cumulative artifact report (merge_artifact_reports): "removed_samples"
     # / "removed_types" are every removal still in effect (re-applied after
     # a session restore re-detects the peaks), "break_samples" the subset

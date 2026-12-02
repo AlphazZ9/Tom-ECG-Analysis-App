@@ -1292,6 +1292,12 @@ class SignalController:
         self.app.detection.hover_samp       = None
         self.app.detection.hover_samp_near  = False
         self.app.ui.hover_after_id   = None
+        self.app.analysis.breathing            = None
+        self.app.analysis.breathing_tuning     = None
+        self.app.analysis.breathing_basis      = None
+        refresh_br = getattr(self.app, "_refresh_breathing_tab", None)
+        if refresh_br is not None:
+            refresh_br()
         self.app.analysis.arrhythmia_events    = []
         self.app.analysis.arrhythmia_tsv       = ""
         self.app.analysis.premature_summary    = None

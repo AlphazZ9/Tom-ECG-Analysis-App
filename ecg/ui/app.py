@@ -67,6 +67,7 @@ from ecg.ui.tab_events import TabEventsMixin
 from ecg.ui.tab_morphology import TabMorphologyMixin
 from ecg.ui.tab_report import TabReportMixin
 from ecg.ui.tab_group import TabGroupMixin
+from ecg.ui.tab_breathing import BreathingTabMixin
 from ecg.ui.tab_keys import TAB_ORDER
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.tabbar import TabBar
@@ -90,6 +91,7 @@ class ECGApp(
     TabTimeCourseMixin,
     TabEventsMixin,
     TabGroupMixin,
+    BreathingTabMixin,
     TabMorphologyMixin,
     TabReportMixin,
     ContextStripMixin,
@@ -233,6 +235,7 @@ class ECGApp(
         self._build_tab_compare()
         self._build_tab_morphology()
         self._build_tab_arrhythmias()
+        self._build_tab_breathing()
         self._build_tab_group()
         self._build_tab_report()
 

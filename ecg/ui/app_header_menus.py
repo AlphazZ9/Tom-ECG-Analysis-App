@@ -4,7 +4,7 @@ ecg.ui.app_header_menus
 -----------------------
 What the header opens: the Recording sheet (file chip), the recent files
 (▾ beside Open) and the ⋯ menu (Parameters, Theme, light / dark, shortcuts,
-reset to mouse defaults, clear session cache, 🧪 experimental breathing).
+reset to mouse defaults, clear session cache).
 
 The sheet's entries are the ones the left sidebar used to hold, under the same
 attribute names (ent_channel, ent_fs, ent_subject, ent_project_name,
@@ -59,21 +59,8 @@ class HeaderMenusMixin:
                 ("↺  Reset to mouse ECG defaults", self._reset_params),
                 ("🗑  Clear session cache", self._delete_session)):
             menu_button(b, text, self._menu_command(self.more_menu, command))
-        ctk.CTkFrame(b, height=1, fg_color=BORDER).pack(fill="x", pady=SPACE_XS)
-        menu_button(b, "🧪  Experimental: breathing…",
-                    self._menu_command(self.more_menu, self._open_respiration))
 
         self.recent_menu = Popover(self, on_open=self._fill_recent_menu)
-
-    def _open_respiration(self: ECGApp) -> None:
-        """The experimental breathing window (kept apart from the analyses)."""
-        from ecg.ui.experimental_respiration import RespirationWindow
-        w = getattr(self, "_respiration_win", None)
-        if w is not None and w.winfo_exists():
-            w.lift()
-            w.run()
-            return
-        self._respiration_win = RespirationWindow(self, self)
 
     @staticmethod
     def _menu_command(popover: Popover, command):

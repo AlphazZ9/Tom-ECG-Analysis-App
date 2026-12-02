@@ -82,3 +82,15 @@ def test_other_modes_one_plot_segments_end_to_end():
     fig = Figure()
     assert len(draw_rr_tachograms(fig, _segs([60, 60]), COLORS,
                                   reference_comparators(2, PAIRS))) == 1
+
+
+def test_hr_tachograms_end_to_end():
+    """HR tachograms: the same layout, 60000 / RR in bpm."""
+    segs = _segs([60, 60])
+    fig = Figure()
+    axes = draw_rr_tachograms(fig, segs, COLORS, None, ["Pre", "Post"], quantity="hr")
+    assert len(axes) == 1
+    ax = axes[0]
+    assert ax.get_ylabel() == "HR (bpm)"
+    ys = np.concatenate([ln.get_ydata() for ln in ax.get_lines() if ln.get_label() in ("Pre", "Post")])
+    assert np.allclose(sorted(set(np.round(ys, 3))), [60000 / 121, 60000 / 120], atol=0.01)
