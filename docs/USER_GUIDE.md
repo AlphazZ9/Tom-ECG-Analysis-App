@@ -49,18 +49,10 @@ The app has six analysis tabs and a report, organised by question:
 | **Group** | Do the animals of the experiment differ, by group or sex? | Group table, animals, figure, statistics, Prism |
 | **Report** | What goes out? | Provenance, module states, Include, exports |
 
-Above every tab, the **context strip** says what the numbers rest on (window,
-peaks, RR bounds, exclusions, artifact correction, QTc formula). Each tab head
-carries one state: ● up to date, ◆ out of date, ○ not computed; hover it for the
-reason.
-
-The analysis window is edited in place in the context strip (**Window**
-[from] – [to] s, **Apply**, **Full**), on every tab. Opening a file or clicking
-**Detect Peaks** sets the window back to the whole signal, and the entries are
-emptied to say so (empty = signal start / end; the To entry shows the signal
-end greyed). Values typed but not yet applied are flagged in the strip
-("Window typed, not applied: Enter or Apply"); once applied, until **Analyze all**
-runs, the strip says which window the results on screen were computed on.
+Each tab head carries one state: ● up to date, ◆ out of date, ○ not
+computed; hover it for the reason. The analyses cover the whole signal (or the
+crop set in the Recording sheet); what they rest on (window, peaks, RR bounds,
+exclusions, artifact correction) is listed in **Report → Provenance**.
 
 The window opens on the **Signal & Detection** tab with no file loaded. The
 header along the top (the file chip, **Open** with its **▾** recent files,
