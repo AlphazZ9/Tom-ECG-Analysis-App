@@ -17,7 +17,7 @@ from tkinter import filedialog, messagebox
 import numpy as np
 from ecg.core.models import MouseECG
 from ecg.core.detection import (
-    detect_rr_artifacts, apply_artifact_decisions, merge_artifact_reports,
+    detect_rr_artifacts, apply_artifact_decisions, merge_artifact_reports, missed_beat_candidates,
 )
 from ecg.io.loaders import list_channels
 from ecg.io.session import session_exists, load_rr_series
@@ -540,7 +540,7 @@ class DelegatesMixin:
         artifact_window_beats = 11
 
         def _worker():
-            return detect_rr_artifacts(
+            found = detect_rr_artifacts(
                 rp, fs,
                 rr_min_ms    = rr_min,
                 rr_max_ms    = rr_max,
@@ -548,6 +548,13 @@ class DelegatesMixin:
                 dev_threshold= 0.20,
                 signal       = sig,
             )
+            # Beats the detection missed: an RR about twice its neighbours'
+            # (found later as pauses by the event detection otherwise).
+            flagged = {int(c["sample"]) for c in found}
+            missed = [c for c in missed_beat_candidates(
+                rp, sig, fs, window_beats=artifact_window_beats)
+                if int(c["sample"]) not in flagged]
+            return sorted(found + missed, key=lambda c: int(c["sample"]))
 
         def _done(candidates) -> None:
             n = len(candidates)
@@ -574,8 +581,16 @@ class DelegatesMixin:
                 self._set_status("Artifact review cancelled", MUTED)
                 return
 
-            corrected, report = apply_artifact_decisions(rp, result, fs=fs)
+            to_add = sorted({int(c["sample"]) for c in result
+                             if c["type"] == "missed" and c["decision"] == "add"})
+            corrected, report = apply_artifact_decisions(
+                rp, [c for c in result if c["type"] != "missed"], fs=fs)
             removed = report["n_in"] - report["n_out"]
+            if to_add:
+                # Added like a beat placed by hand: kept by a re-detection.
+                corrected = np.unique(np.concatenate([corrected, np.asarray(to_add, dtype=int)]))
+                self._manual_added |= set(to_add)
+                self._manual_excluded -= set(to_add)
             # Every removed REAL beat is an HRV break (its spanning interval
             # is excluded, not treated as normal; a removed spurious peak is
             # not) -- this review's and earlier ones still absent from the
@@ -595,13 +610,14 @@ class DelegatesMixin:
                 # run_detection merges manual_added back in on every rebuild.
                 self._manual_added -= removed_samples
 
-            art_str = (f"Artifact review: −{removed} beats "
+            art_str = (f"Artifact review: −{removed} beats"
+                       + (f", +{len(to_add)} missed beat(s) added" if to_add else "") + " "
                        f"(non-physio={report['n_nonphysio']}  "
                        f"ectopic={report['n_ectopic']}  "
                        f"dup={report['n_duplicate']}  "
                        f"kept={report['n_kept']})")
 
-            if removed > 0:
+            if removed > 0 or to_add:
                 self.detection_ctrl.mark_peaks_edited()
                 # Peaks changed → previous HRV metrics are stale.  Discard them so
                 # the user cannot export results that don't match the corrected peaks.

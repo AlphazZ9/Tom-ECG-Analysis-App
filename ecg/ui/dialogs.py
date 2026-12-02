@@ -353,6 +353,7 @@ class ArtifactReviewDialog(ctk.CTkToplevel):
         "nonphysio": "Non-physiological (outside HR bounds)",
         "ectopic":   "Ectopic beat (premature: RR shorter than local median)",
         "duplicate": "Duplicate / sub-minimum interval",
+        "missed":    "Missed beat (RR about twice the local median): a beat is proposed here",
     }
 
     def __init__(
@@ -590,7 +591,11 @@ class ArtifactReviewDialog(ctk.CTkToplevel):
                  f"({sum(1 for x in self._candidates if x['decision'] == 'remove')} to remove)")
 
         type_str = self._TYPE_LABEL.get(c["type"], c["type"])
-        color    = ARTIFACT_TYPE_COLOR.get(c["type"], ORANGE)
+        color    = ARTIFACT_TYPE_COLOR.get(c["type"], BLUE if c["type"] == "missed" else ORANGE)
+        # A missed beat is added or skipped, not removed or kept.
+        missed = c["type"] == "missed"
+        self.btn_keep.configure(text="Skip" if missed else "✓  Keep")
+        self.btn_remove.configure(text="＋  Add beat" if missed else "✕  Remove")
         self.lbl_title.configure(
             text=f"Artifact #{self._idx + 1}  —  {c['type'].capitalize()}",
             text_color=color)
@@ -646,7 +651,8 @@ class ArtifactReviewDialog(ctk.CTkToplevel):
         # Draw suspect peak (red)
         ax.axvline(samp / fs, color=color, lw=1.5, alpha=0.9, zorder=5)
         ax.scatter([samp / fs], [sig[samp]], color=color, s=100,
-                   zorder=6, marker="^", label="Suspect beat")
+                   zorder=6, marker="^",
+                   label="Proposed beat" if c["type"] == "missed" else "Suspect beat")
 
         # RR interval annotations
         rp_arr = np.sort(nbr_peaks)
@@ -689,10 +695,15 @@ class ArtifactReviewDialog(ctk.CTkToplevel):
         self._update_summary_label()
 
     def _update_decision_ui(self, decision: str) -> None:
+        missed = self._candidates[self._idx]["type"] == "missed" if self._candidates else False
         if decision == "keep":
-            self.lbl_decision.configure(text="✓  Keep", text_color=GREEN)
+            self.lbl_decision.configure(text="Skip" if missed else "✓  Keep", text_color=GREEN)
             self.btn_keep.configure(fg_color=GREEN)
             self.btn_remove.configure(fg_color=BORDER)
+        elif decision == "add":
+            self.lbl_decision.configure(text="＋  Add beat", text_color=BLUE)
+            self.btn_keep.configure(fg_color=BORDER)
+            self.btn_remove.configure(fg_color=BLUE)
         else:
             self.lbl_decision.configure(text="✕  Remove", text_color=RED)
             self.btn_keep.configure(fg_color=BORDER)
@@ -700,13 +711,17 @@ class ArtifactReviewDialog(ctk.CTkToplevel):
 
     def _update_summary_label(self) -> None:
         n_remove = sum(1 for c in self._candidates if c["decision"] == "remove")
+        n_add    = sum(1 for c in self._candidates if c["decision"] == "add")
         n_keep   = sum(1 for c in self._candidates if c["decision"] == "keep")
         self.lbl_summary.configure(
-            text=f"  {n_remove} to remove  ·  {n_keep} kept")
+            text=f"  {n_remove} to remove  ·  {n_add} to add  ·  {n_keep} kept / skipped")
 
     # ── Actions ───────────────────────────────────────────────
 
     def _set_decision(self, decision: str) -> None:
+        # The Remove button adds a missed beat.
+        if decision == "remove" and self._candidates[self._idx]["type"] == "missed":
+            decision = "add"
         self._candidates[self._idx]["decision"] = decision
         self._update_decision_ui(decision)
         self._update_summary_label()
@@ -729,7 +744,7 @@ class ArtifactReviewDialog(ctk.CTkToplevel):
 
     def _remove_all(self) -> None:
         for c in self._candidates:
-            c["decision"] = "remove"
+            c["decision"] = "add" if c["type"] == "missed" else "remove"
         self._show_candidate(self._idx)
 
     def _finish(self) -> None:

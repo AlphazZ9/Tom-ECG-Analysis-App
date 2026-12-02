@@ -2924,6 +2924,63 @@ def correct_rr_artifacts(
 #  MISSED BEAT RECOVERY
 # ════════════════════════════════════════════════════════════
 
+def missed_beat_candidates(
+    rpeaks:              np.ndarray,
+    signal:              np.ndarray,
+    fs:                  float,
+    rr_long_factor:      float = 1.6,
+    window_beats:        int   = 11,
+    search_margin_ms:    float = 15.0,
+    min_peak_height_pct: float = 0.40,
+) -> "list[dict]":
+    """Review candidates for beats the detection missed, in the format of
+    detect_rr_artifacts (type "missed"): each RR interval longer than
+    *rr_long_factor* × its local median (*window_beats* neighbours) holding
+    round(RR / median) − 1 beats, each proposed at the R wave found around
+    its expected place (_snap_to_r, as recover_missed_beats). A proposal as
+    tall as *min_peak_height_pct* of the median R height is pre-set to "add",
+    a smaller one to "keep" (skip): the user decides each."""
+    rpeaks = np.sort(np.asarray(rpeaks, dtype=int).flatten())
+    n = len(rpeaks)
+    out: "list[dict]" = []
+    if n < 4:
+        return out
+    sig = np.asarray(signal, dtype=float)
+    rr_ms = np.diff(rpeaks).astype(np.float64) / fs * 1000
+    half = window_beats // 2
+    margin = max(1, int(search_margin_ms / 1000.0 * fs))
+    amp_threshold = float(np.median(sig[rpeaks])) * min_peak_height_pct
+    for i in range(n - 1):
+        nbr = [rr_ms[j] for j in range(max(0, i - half), min(n - 1, i + half + 1)) if j != i]
+        if len(nbr) < 3:
+            continue
+        med = float(np.median(nbr))
+        if med < 1.0 or rr_ms[i] < rr_long_factor * med:
+            continue
+        n_missed = int(round(rr_ms[i] / med)) - 1
+        if not 1 <= n_missed <= 4:
+            continue
+        step = (rpeaks[i + 1] - rpeaks[i]) / (n_missed + 1)
+        prev = int(rpeaks[i])
+        for k in range(1, n_missed + 1):
+            expected = int(rpeaks[i] + round(k * step))
+            cand = int(_snap_to_r(approx=expected, signal=sig, fs=fs, pre_snap=margin))
+            if not rpeaks[i] < cand < rpeaks[i + 1] or abs(cand - prev) < margin:
+                continue
+            nxt = int(rpeaks[i + 1])
+            out.append({
+                "index": i, "sample": cand, "type": "missed",
+                "rr_prev_ms": (cand - prev) / fs * 1000.0,
+                "rr_next_ms": (nxt - cand) / fs * 1000.0,
+                "rr_ref_ms": med,
+                "deviation": rr_ms[i] / med - 1.0,
+                "rr_long_ms": float(rr_ms[i]),
+                "decision": "add" if sig[cand] >= amp_threshold else "keep",
+            })
+            prev = cand
+    return out
+
+
 def recover_missed_beats(
     rpeaks:              np.ndarray,
     signal:              np.ndarray,
