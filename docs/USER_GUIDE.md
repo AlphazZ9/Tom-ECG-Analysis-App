@@ -1457,8 +1457,10 @@ interval; a **sigh** a burst of at least 2.5× the median burst amplitude.
 On subcutaneous leads each breath shows as a short burst of fast, small
 activity between the beats (the respiratory muscles). The tab band-passes
 the trace (the EMG band), blanks every QRS / T around the R peak, takes the
-RMS of the rest on 10 ms bins, finds the dominant breathing rhythm (0.5–6 Hz,
-on 30 s windows) and keeps one burst per cycle.
+RMS of the rest on 10 ms bins (less what every beat leaves there, its
+beat-locked median), finds the breathing rhythm (0.2–6 Hz, i.e. 12–360 / min,
+from all its harmonics, so slow breathing is not mistaken for twice its rate)
+and keeps one burst per cycle.
 
 **Settings chosen per recording.** The tab finds them **auto-tuned**: on up
 to four 60 s windows spread over the recording it picks

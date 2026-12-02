@@ -6,16 +6,20 @@ EMG). The bursts are found from that activity only, not from the beats:
 
 1. band-pass the trace in the EMG band (150–900 Hz by default) and blank
    the QRS / T of every accepted beat (−15 ms to +35 ms around the R peak);
-2. take the RMS of what is left on 10 ms bins (an envelope at 100 Hz),
-   samples beyond 6 robust SD next to the blanked span (10 ms) left out so
-   that a QRS residue does not count;
-3. smooth the envelope (0.3–8 Hz), find its dominant rhythm (Welch, within
-   *rate_range_hz*), and keep one envelope peak per cycle: peaks at least
-   0.6 cycle apart (of the fastest local rhythm, found on 30 s windows) and
-   prominent enough (k × robust SD of the envelope, and at least a quarter
-   of the median prominence of the peaks); a peak closer than half the
+2. take off what every beat leaves in the power of that band beyond the
+   blanking (its median over the beats, locked on the R peak: the breaths
+   are not locked on the beats), then the RMS on 10 ms bins (an envelope at
+   100 Hz), samples beyond 6 robust SD left out (QRS residues);
+3. smooth the envelope (0.1–8 Hz) and find the breathing rhythm within
+   *rate_range_hz* (0.2–6 Hz) by subharmonic summation (short bursts give a
+   comb of harmonics, often stronger than the rhythm itself); smooth again
+   with a low-pass fitted to it (4× the rhythm, below the heart rate);
+4. keep one envelope peak per cycle: at least 0.6 cycle apart (of the
+   fastest local rhythm of 60 s windows, at most 1.25× the overall one),
+   prominent enough (k × robust SD of the envelope, and at least 0.3× the
+   upper quartile of the peaks' prominences); a peak closer than half the
    local median interval to its neighbour is dropped (the weaker of the two);
-4. each burst runs from where the envelope rises above half its prominence
+5. each burst runs from where the envelope rises above half its prominence
    to where it falls back below it.
 
 Each recording gets its own settings with auto_tune: the blanking window
@@ -36,7 +40,7 @@ from scipy.signal import butter, find_peaks, peak_widths, sosfiltfilt, welch
 ENV_FS = 100.0          # envelope sampling rate (Hz): 10 ms bins
 QRS_BLANK_MS = (15.0, 35.0)
 EMG_BAND_HZ = (150.0, 900.0)
-RATE_RANGE_HZ = (0.5, 6.0)
+RATE_RANGE_HZ = (0.2, 6.0)     # 12–360 breaths / min
 
 
 @dataclass
@@ -48,7 +52,7 @@ class Breaths:
     prominence: np.ndarray        # envelope units (as *signal*)
     env_t: np.ndarray
     envelope: np.ndarray          # RMS on 10 ms bins
-    smooth: np.ndarray            # 0.3–8 Hz band-passed envelope
+    smooth: np.ndarray            # band-passed envelope (0.1 Hz – the low-pass fitted to the rhythm)
     dominant_hz: float
     notes: "list[str]" = field(default_factory=list)
     # each burst's RMS above the median level (sighs keep their size here)
@@ -96,6 +100,35 @@ def _robust_sd(x: np.ndarray) -> float:
     return float(1.4826 * np.median(np.abs(x - np.median(x))))
 
 
+def _minus_beat_residue(power: np.ndarray, pk: "Optional[np.ndarray]",
+                        max_beats: int = 2000) -> np.ndarray:
+    """*power* (the squared band-passed trace) less what every beat leaves
+    in it: the median over the beats of the power locked on the R peak
+    (from −10 % to +60 % of the median RR), above its own median level,
+    taken off around each beat (never below 0). The breaths are not locked
+    on the beats, so the median keeps none of them."""
+    if pk is None or len(pk) < 10:
+        return power
+    rr = int(np.median(np.diff(pk)))
+    a, b = int(0.10 * rr), int(0.60 * rr)
+    if a + b < 4:
+        return power
+    p_in = pk[(pk > a) & (pk < len(power) - b)]
+    if not len(p_in):
+        return power
+    sample = p_in if len(p_in) <= max_beats else \
+        p_in[np.linspace(0, len(p_in) - 1, max_beats).astype(int)]
+    offs = np.arange(-a, b)
+    prof = np.median(power[sample[:, None] + offs[None, :]], axis=0)
+    prof = np.clip(prof - np.median(prof), 0.0, None)
+    if not prof.any():
+        return power
+    out = power.copy()
+    idx = p_in[:, None] + offs[None, :]
+    np.subtract.at(out, idx.ravel(), np.broadcast_to(prof, idx.shape).ravel())
+    return np.clip(out, 0.0, None)
+
+
 def emg_envelope(signal: np.ndarray, fs: float, rpeaks: "Optional[Sequence[int]]",
                  band: "tuple[float, float]" = EMG_BAND_HZ,
                  blank_ms: "tuple[float, float]" = QRS_BLANK_MS,
@@ -137,9 +170,10 @@ def emg_envelope(signal: np.ndarray, fs: float, rpeaks: "Optional[Sequence[int]]
     if n < 4:
         raise ValueError("The trace is too short.")
     tt = (np.arange(n) + 0.5) * step / fs
+    power = _minus_beat_residue(hp * hp, pk if rpeaks is not None and len(rpeaks) else None)
 
     def rms(mask: np.ndarray) -> np.ndarray:
-        e2 = np.where(mask, hp * hp, 0.0)[:n * step].reshape(n, step)
+        e2 = np.where(mask, power, 0.0)[:n * step].reshape(n, step)
         cnt = mask[:n * step].reshape(n, step).sum(1)
         ok = cnt >= max(1, step // 4)
         if ok.sum() < 4:
@@ -153,43 +187,85 @@ def emg_envelope(signal: np.ndarray, fs: float, rpeaks: "Optional[Sequence[int]]
     return tt, env
 
 
-def _smooth(env: np.ndarray) -> np.ndarray:
-    hi = min(8.0, 0.45 * ENV_FS)
-    # Padded by mirroring 3 s (even): no dip at the ends from the 0.3 Hz edge.
+def _smooth(env: np.ndarray, hi: float = 8.0) -> np.ndarray:
+    """The envelope band-passed 0.1 Hz – *hi* (mirrored 3 s at the ends: no
+    dip from the high-pass edge)."""
+    hi = min(hi, 0.45 * ENV_FS)
     pad = int(min(len(env) - 1, 3 * ENV_FS))
-    return sosfiltfilt(butter(2, [0.3, hi], btype="band", fs=ENV_FS, output="sos"),
+    return sosfiltfilt(butter(2, [0.1, hi], btype="band", fs=ENV_FS, output="sos"),
                        env - np.median(env), padtype="even", padlen=pad)
+
+
+def _smooth_hi(dom: float, hr_hz: "Optional[float]") -> float:
+    """The low-pass of the smoothed envelope: 4× the breathing rhythm (2–8 Hz),
+    below the heart rate (0.6×) so the beats' residue does not ripple it."""
+    hi = float(np.clip(4.0 * dom, 2.0, 8.0))
+    if hr_hz and hr_hz > 0:
+        hi = min(hi, max(1.5 * dom, 0.6 * hr_hz))
+    return hi
+
+
+def _fundamental(f: np.ndarray, p: np.ndarray, rate_range_hz: "tuple[float, float]"
+                 ) -> float:
+    """The breathing rhythm: the frequency whose harmonics (×1…×5, weights
+    0.8^k) hold the most power (subharmonic summation). Short bursts give a
+    comb of harmonics, often stronger than the rhythm itself: the highest
+    peak alone may be a harmonic."""
+    cand = f[(f >= rate_range_hz[0]) & (f <= rate_range_hz[1])]
+    if not len(cand):
+        raise ValueError("The trace is too short to find a breathing rhythm.")
+    score = np.zeros(len(cand))
+    df = float(f[1] - f[0]) if len(f) > 1 else 0.05
+    for k in range(1, 6):
+        fk = k * cand
+        ok = fk <= f[-1]
+        # the largest power within ±1 bin of each harmonic
+        vals = np.maximum.reduce([np.interp(fk + d * df, f, p) for d in (-1, 0, 1)])
+        score += np.where(ok, (0.8 ** (k - 1)) * vals, 0.0)
+    return float(cand[int(np.argmax(score))])
 
 
 def _dominant(smooth: np.ndarray, rate_range_hz: "tuple[float, float]"
               ) -> "tuple[float, float]":
-    """(dominant breathing frequency, rhythmicity): the share of the 0.3–8 Hz
-    power of the envelope within ±0.25 Hz of that frequency and its first
-    harmonic (1 = a pure rhythm, ~0 = no rhythm)."""
-    nper = int(min(len(smooth), 2048))
+    """(breathing rhythm, rhythmicity): the share of the 0.1–8 Hz power of
+    the envelope within ±0.15 Hz of the rhythm and its harmonics (1 = a pure
+    rhythm, ~0 = no rhythm)."""
+    nper = int(min(len(smooth), 4096))
     f, p = welch(smooth, fs=ENV_FS, nperseg=nper)
-    m = (f >= rate_range_hz[0]) & (f <= rate_range_hz[1])
-    if not m.any():
-        raise ValueError("The trace is too short to find a breathing rhythm.")
-    dom = float(f[m][np.argmax(p[m])])
-    tot = p[(f >= 0.3) & (f <= 8.0)].sum()
-    near = (np.abs(f - dom) <= 0.25) | (np.abs(f - 2 * dom) <= 0.25)
-    return dom, float(p[near & (f >= 0.3)].sum() / tot) if tot > 0 else 0.0
+    dom = _fundamental(f, p, rate_range_hz)
+    band = (f >= 0.1) & (f <= 8.0)
+    tot = p[band].sum()
+    near = np.zeros(len(f), dtype=bool)
+    for k in range(1, 6):
+        near |= np.abs(f - k * dom) <= max(0.15, 0.1 * dom)
+    return dom, float(p[near & band].sum() / tot) if tot > 0 else 0.0
+
+
+def _smoothed(env: np.ndarray, rpeaks: "Optional[Sequence[int]]", fs: float,
+              rate_range_hz: "tuple[float, float]") -> "tuple[np.ndarray, float]":
+    """(smoothed envelope, breathing rhythm): smoothed up to 8 Hz to find the
+    rhythm, then again with a low-pass fitted to it (_smooth_hi)."""
+    first = _smooth(env)
+    dom = _dominant(first, rate_range_hz)[0]
+    hr_hz = None
+    if rpeaks is not None and len(rpeaks) > 2:
+        hr_hz = float(fs) / float(np.median(np.diff(np.asarray(rpeaks))))
+    return _smooth(env, _smooth_hi(dom, hr_hz)), dom
 
 
 def _local_fastest(smooth: np.ndarray, rate_range_hz: "tuple[float, float]",
-                   win_s: float = 30.0) -> float:
-    """The fastest of the dominant rhythms of 30 s windows (half overlapping),
-    so that the peak spacing allows a rhythm that speeds up."""
+                   win_s: float = 60.0) -> float:
+    """The fastest of the rhythms of 60 s windows (half overlapping), so that
+    the peak spacing allows a rhythm that speeds up; at most 1.25× the
+    rhythm of the whole trace."""
+    glob = _dominant(smooth, rate_range_hz)[0]
     n = int(win_s * ENV_FS)
     if len(smooth) < 2 * n:
-        return _dominant(smooth, rate_range_hz)[0]
+        return glob
     doms = [_dominant(smooth[i:i + n], rate_range_hz)
             for i in range(0, len(smooth) - n + 1, n // 2)]
-    good = [d for d, r in doms if r > 0.15] or [d for d, _r in doms]
-    # A window led by the harmonic (2× the rhythm) must not halve the spacing.
-    glob = _dominant(smooth, rate_range_hz)[0]
-    return float(min(np.max(good), 1.5 * glob))
+    good = [d for d, r in doms if r > 0.3] or [glob]
+    return float(min(max(np.max(good), glob), 1.25 * glob))
 
 
 def _find(tt: np.ndarray, smooth: np.ndarray, fastest_hz: float, k: float
@@ -200,7 +276,9 @@ def _find(tt: np.ndarray, smooth: np.ndarray, fastest_hz: float, k: float
     pk, props = find_peaks(smooth, distance=dist, prominence=prom_min)
     prom = props["prominences"]
     if len(pk) > 2:     # far weaker than the usual burst: a ripple, not a breath
-        weak = prom < 0.25 * np.median(prom)
+        # (against the upper quartile: when half the peaks are ripples, the
+        # median is a ripple too)
+        weak = prom < 0.3 * np.percentile(prom, 75)
         pk, prom = pk[~weak], prom[~weak]
     # Drop the weaker of two peaks closer than half the local median interval.
     while len(pk) > 4:
@@ -224,12 +302,19 @@ def detect_breaths(signal: np.ndarray, fs: float, rpeaks: "Optional[Sequence[int
     tt, env, env_amp = emg_envelope(signal, fs, rpeaks, band=band, blank_ms=blank_ms,
                                     with_amplitude=True)
     notes: "list[str]" = []
-    smooth = _smooth(env)
+    smooth, _d = _smoothed(env, rpeaks, fs, rate_range_hz)
     dom, _r = _dominant(smooth, rate_range_hz)
     pk, prom = _find(tt, smooth, _local_fastest(smooth, rate_range_hz), k_prominence)
     amp = np.zeros(len(pk))
     if len(pk):
-        _w, _h, left, right = peak_widths(smooth, pk, rel_height=0.5)
+        # The burst's edges on the envelope smoothed up to 8 Hz only (the
+        # low-pass fitted to the rhythm widens the peaks): its own maximum
+        # within ±60 ms of the breath, half its prominence on each side.
+        fine = _smooth(env, 8.0)
+        w = int(0.06 * ENV_FS)
+        pk_f = np.array([max(0, p - w) + int(np.argmax(fine[max(0, p - w):p + w + 1]))
+                         for p in pk])
+        _w, _h, left, right = peak_widths(fine, pk_f, rel_height=0.5)
         t_on, t_off = np.interp(left, np.arange(len(tt)), tt), np.interp(right, np.arange(len(tt)), tt)
         # each burst's amplitude: its RMS above the median level, on the
         # envelope that keeps the large samples
@@ -350,7 +435,8 @@ def auto_tune(signal: np.ndarray, fs: float, rpeaks: "Sequence[int]",
                     if min(hi, 0.45 * fs) >= 2 * lo})
     for lo, hi_c in bands:
         try:
-            envs = [_smooth(emg_envelope(seg, fs, rp, band=(lo, hi_c), blank_ms=blank)[1])
+            envs = [_smoothed(emg_envelope(seg, fs, rp, band=(lo, hi_c), blank_ms=blank)[1],
+                              rp, fs, rate_range_hz)[0]
                     for seg, rp in parts]
             rh = float(np.mean([_dominant(e, rate_range_hz)[1] for e in envs]))
         except ValueError:

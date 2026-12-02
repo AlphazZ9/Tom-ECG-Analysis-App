@@ -125,3 +125,59 @@ def test_breathing_is_its_own_family():
     from ecg.experimental.respiration import BREATH_METRICS
     assert {family_of(n) for _k, n, _u in BREATH_METRICS} == {BREATHING}
     assert family_of("Pause duration") != BREATHING and family_of("Mean RR") != BREATHING
+
+
+def _slow_trace(dur=120.0, breath_hz=0.6, rr_s=0.15, burst_s=0.25, seed=0, resid=0.05,
+                jitter=0.03):
+    """Slow breathing (0.6 Hz: 36 / min) at 400 bpm, with a small residue of
+    fast activity 40–65 ms after every R peak (beyond the blanking)."""
+    rng = np.random.default_rng(seed)
+    n = int(dur * FS)
+    x = 0.02 * rng.standard_normal(n)
+    pk = np.arange(int(0.05 * FS), n - int(0.1 * FS), int(rr_s * FS))
+    k = np.arange(-6, 7)
+    qrs = 5.0 * np.exp(-(k / 3.0) ** 2) - 2.0 * np.exp(-((k - 6) / 3.0) ** 2)
+    for p in pk:
+        x[p - 6:p + 7] += qrs
+        a, b = p + int(0.040 * FS), p + int(0.065 * FS)
+        x[a:b] += resid * rng.standard_normal(b - a)
+    t_b = np.arange(0.5, dur - 0.5, 1.0 / breath_hz)
+    t_b = t_b + jitter * rng.standard_normal(len(t_b))
+    for tb in t_b:
+        a, b = int((tb - burst_s / 2) * FS), int((tb + burst_s / 2) * FS)
+        x[a:b] += 0.25 * rng.standard_normal(b - a) * np.hanning(b - a)
+    return x, pk, t_b
+
+
+def _tuned(x, pk):
+    from ecg.experimental.respiration import auto_tune
+    tu = auto_tune(x, FS, pk)
+    return detect_breaths(x, FS, pk, band=tu.band, blank_ms=tu.blank_ms, k_prominence=tu.k)
+
+
+def test_slow_breathing_is_not_split_by_its_harmonics():
+    """36 breaths / min with the beats' residue: one breath per burst, not
+    extra ones between them (the rhythm, not a harmonic, sets the spacing)."""
+    x, pk, t_b = _slow_trace()
+    r = _tuned(x, pk)
+    assert abs(r.n - len(t_b)) <= 1
+    assert r.rate_bpm == pytest.approx(36, abs=2)
+    assert r.dominant_hz == pytest.approx(0.6, abs=0.05)
+
+
+def test_a_rhythm_that_changes():
+    x1, pk1, t1 = _slow_trace(dur=120.0, breath_hz=0.6, seed=1)
+    x2, pk2, t2 = _slow_trace(dur=120.0, breath_hz=1.0, seed=2)
+    r = _tuned(np.r_[x1, x2], np.r_[pk1, pk2 + len(x1)])
+    assert abs(r.n - (len(t1) + len(t2))) <= 2
+
+
+def test_the_beats_residue_is_taken_off():
+    from ecg.experimental.respiration import emg_envelope
+    x, pk, _ = _slow_trace(dur=30.0)
+    xs, _pk, _ = _slow_trace(dur=30.0, resid=0.0)
+    _t, env = emg_envelope(x, FS, pk)
+    _t, env0 = emg_envelope(xs, FS, pk)
+    # with the residue taken off, the envelope between the breaths is that
+    # of the trace without residue
+    assert np.median(env) == pytest.approx(np.median(env0), rel=0.25)
