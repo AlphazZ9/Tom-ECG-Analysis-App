@@ -1442,6 +1442,27 @@ data for your strain and experimental conditions.
 
 ---
 
+## Experimental: breathing from the ECG trace
+
+**⋯ menu → 🧪 Experimental: breathing…** opens a window of its own, kept
+apart from the rest of the app: what it finds is not saved in the session and
+is not used by the analyses, figures or exports (only by its own **Export
+CSV…**).
+
+On subcutaneous leads each breath shows as a short burst of fast, small
+activity between the beats (the respiratory muscles). After **Detect Peaks**,
+the window band-passes the trace (150–900 Hz by default), blanks every QRS / T
+(−15 to +35 ms around the R peak), takes the RMS of the rest on 10 ms bins,
+finds the dominant breathing rhythm (0.5–6 Hz) and keeps one burst per cycle.
+It shows the trace with the bursts shaded, the activity envelope with one dot
+per breath, and the breathing rate over the recording, with the number of
+breaths, the median rate, the interval CV and the median burst duration.
+**Sensitivity k**: lower finds weaker bursts. The CSV gives, per breath, its
+onset, peak and end (recording time), duration, interval and rate.
+
+The sampling rate must be at least ~400 Hz (the bursts are above 150 Hz).
+Still being developed: check the shaded bursts on your recordings.
+
 ## Tips & troubleshooting
 
 - **The trace looks flipped/upside-down where you didn't expect it** —
