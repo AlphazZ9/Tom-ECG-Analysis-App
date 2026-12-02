@@ -55,7 +55,7 @@ class RespirationWindow(ctk.CTkToplevel):
         self._t0 = 0.0
         self._x: "Optional[np.ndarray]" = None
         self._fs = 1.0
-        self._pending: "Any" = None
+        self._tuning: "Optional[resp.Tuning]" = None
 
         ctk.CTkLabel(
             self, text="Experimental: breaths found as the bursts of fast activity between "
@@ -69,6 +69,8 @@ class RespirationWindow(ctk.CTkToplevel):
         self._ent: "dict[str, ctk.CTkEntry]" = {}
         for key, label, val in (("lo", "Band (Hz)", resp.EMG_BAND_HZ[0]),
                                 ("hi", "–", resp.EMG_BAND_HZ[1]),
+                                ("pre", "Blank QRS (ms) −", resp.QRS_BLANK_MS[0]),
+                                ("post", "+", resp.QRS_BLANK_MS[1]),
                                 ("k", "Sensitivity k", 0.5)):
             ctk.CTkLabel(bar, text=label, font=FONT_SMALL, text_color=MUTED
                          ).pack(side="left", padx=(0, 4))
@@ -76,14 +78,25 @@ class RespirationWindow(ctk.CTkToplevel):
             e.insert(0, f"{val:g}")
             e.pack(side="left", padx=(0, 10))
             self._ent[key] = e
+        self._btn_tune = ctk.CTkButton(bar, text="Auto-tune", width=0,
+                                       command=lambda: self.run(tune=True),
+                                       **button_style("primary"))
+        self._btn_tune.pack(side="left", padx=(4, 6))
         self._btn_run = ctk.CTkButton(bar, text="Find breaths", width=0, command=self.run,
-                                      **button_style("primary"))
-        self._btn_run.pack(side="left", padx=(4, 6))
+                                      **button_style("secondary"))
+        self._btn_run.pack(side="left", padx=(0, 6))
         self._btn_csv = ctk.CTkButton(bar, text="Export CSV…", width=0, state="disabled",
                                       command=self._export, **button_style("secondary"))
         self._btn_csv.pack(side="left")
-        ctk.CTkLabel(bar, text="lower k finds weaker bursts", font=FONT_HINT,
-                     text_color=MUTED).pack(side="left", padx=(10, 0))
+        ctk.CTkLabel(self, text="Auto-tune picks, for this recording, the blanking around the "
+                     "beats, the band with the clearest breathing rhythm and the k giving one "
+                     "regular burst per cycle. Find breaths uses the settings as typed "
+                     "(lower k finds weaker bursts).", font=FONT_HINT, text_color=MUTED,
+                     anchor="w", justify="left", wraplength=1060
+                     ).pack(fill="x", padx=12, pady=(0, 2))
+        self._lbl_tune = ctk.CTkLabel(self, text="", font=FONT_HINT, text_color=MUTED,
+                                      anchor="w", justify="left")
+        self._lbl_tune.pack(fill="x", padx=12)
 
         self._lbl = ctk.CTkLabel(self, text="", font=FONT_SMALL, text_color=TEXT,
                                  anchor="w", justify="left")
@@ -93,31 +106,51 @@ class RespirationWindow(ctk.CTkToplevel):
         self.slot = CanvasSlot(holder, width=10, height=6.5, toolbar=True,
                                placeholder="Find breaths to display")
         self.transient(parent.winfo_toplevel())
-        self.after(50, self.run)
+        self.after(50, lambda: self.run(tune=True))
 
     # ── computing ──────────────────────────────────────────────────
 
-    def _params(self) -> "tuple[tuple[float, float], float]":
-        lo, hi, k = (float(self._ent[n].get()) for n in ("lo", "hi", "k"))
-        if not (0 < lo < hi) or k <= 0:
-            raise ValueError("The band must be 0 < low < high and k > 0.")
-        return (lo, hi), k
-
-    def run(self) -> None:
+    def _params(self) -> "tuple[tuple[float, float], tuple[float, float], float]":
         try:
-            band, k = self._params()
+            lo, hi, pre, post, k = (float(self._ent[n].get())
+                                    for n in ("lo", "hi", "pre", "post", "k"))
+        except ValueError:
+            raise ValueError("Every setting must be a number.") from None
+        if not (0 < lo < hi) or k <= 0 or pre < 0 or post < 0:
+            raise ValueError("The band must be 0 < low < high, the blanking ≥ 0 and k > 0.")
+        return (lo, hi), (pre, post), k
+
+    def _set_entries(self, tu: "resp.Tuning") -> None:
+        for key, val in (("lo", tu.band[0]), ("hi", tu.band[1]), ("pre", tu.blank_ms[0]),
+                         ("post", tu.blank_ms[1]), ("k", tu.k)):
+            self._ent[key].delete(0, "end")
+            self._ent[key].insert(0, f"{val:g}")
+
+    def run(self, tune: bool = False) -> None:
+        """Find the breaths with the settings typed, or (*tune*) with the
+        ones auto_tune picks for this recording (written in the entries)."""
+        try:
+            band, blank, k = self._params()
             x, fs, rp, t0 = recording_inputs(self._app)
         except ValueError as exc:
             self._lbl.configure(text=str(exc), text_color=ORANGE)
             return
-        self._btn_run.configure(state="disabled")
-        self._lbl.configure(text="Looking for the breathing bursts…", text_color=MUTED)
+        for b in (self._btn_run, self._btn_tune):
+            b.configure(state="disabled")
+        self._lbl.configure(text="Choosing the settings for this recording…" if tune else
+                            "Looking for the breathing bursts…", text_color=MUTED)
         self._x, self._fs, self._t0 = x, fs, t0
         box: "dict[str, Any]" = {}
 
         def work() -> None:
             try:
-                box["res"] = resp.detect_breaths(x, fs, rp, band=band, k_prominence=k)
+                nonlocal band, blank, k
+                if tune:
+                    tu = resp.auto_tune(x, fs, rp)
+                    box["tune"] = tu
+                    band, blank, k = tu.band, tu.blank_ms, tu.k
+                box["res"] = resp.detect_breaths(x, fs, rp, band=band, k_prominence=k,
+                                                 blank_ms=blank)
             except Exception as exc:    # shown, never raised in a thread
                 log.warning("breathing bursts: %s", exc)
                 box["err"] = str(exc)
@@ -127,10 +160,17 @@ class RespirationWindow(ctk.CTkToplevel):
     def _poll(self, box: dict) -> None:
         if not self.winfo_exists():
             return
-        if not box:
+        if "res" not in box and "err" not in box:     # "tune" alone: still running
             self.after(100, lambda: self._poll(box))
             return
-        self._btn_run.configure(state="normal")
+        for b in (self._btn_run, self._btn_tune):
+            b.configure(state="normal")
+        if "tune" in box:
+            self._tuning = box["tune"]
+            self._set_entries(box["tune"])
+            self._lbl_tune.configure(text="Auto-tuned for this recording: " + box["tune"].text())
+        elif self._tuning is not None:
+            self._lbl_tune.configure(text="Settings typed (Auto-tune to choose them again).")
         if "err" in box:
             self._lbl.configure(text=f"Could not find the breaths: {box['err']}",
                                 text_color=ORANGE)

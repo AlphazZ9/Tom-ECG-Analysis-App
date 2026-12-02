@@ -62,3 +62,24 @@ def test_rows_and_low_rate_refused():
     assert set(rows[0]) >= {"t_on_s", "t_peak_s", "t_off_s", "duration_ms", "prominence"}
     with pytest.raises(ValueError, match="too low"):
         detect_breaths(x[::8], FS / 8, pk // 8)
+
+
+def test_auto_tune_settles_on_the_burst_band():
+    from ecg.experimental.respiration import BAND_HIGHS, BAND_LOWS, auto_tune
+    x, pk, t_b = _trace(dur=90.0, seed=5)
+    tu = auto_tune(x, FS, pk)
+    assert tu.band[0] in BAND_LOWS and tu.band[1] <= 0.45 * FS
+    assert 2.0 <= tu.blank_ms[0] <= 40.0 and 8.0 <= tu.blank_ms[1] <= 0.5 * 185
+    assert tu.rhythmicity > 0.3 and tu.regularity > 0.9
+    r = detect_breaths(x, FS, pk, band=tu.band, k_prominence=tu.k, blank_ms=tu.blank_ms)
+    assert abs(r.n - len(t_b)) <= 2
+    assert "band" in tu.text() and "k " in tu.text()
+
+
+def test_blanking_window_covers_the_qrs():
+    from ecg.experimental.respiration import blanking_window
+    x, pk, _ = _trace(dur=30.0, amp=0.0)
+    pre, post = blanking_window(x, FS, pk)
+    # the synthetic QRS spans −3 to +6 ms, plus the ringing of the 50 Hz
+    # high-pass around it; well short of the 35 ms default after the R
+    assert 5.0 <= pre <= 30.0 and 10.0 <= post <= 30.0

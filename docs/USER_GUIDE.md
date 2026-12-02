@@ -1457,7 +1457,19 @@ finds the dominant breathing rhythm (0.5–6 Hz) and keeps one burst per cycle.
 It shows the trace with the bursts shaded, the activity envelope with one dot
 per breath, and the breathing rate over the recording, with the number of
 breaths, the median rate, the interval CV and the median burst duration.
-**Sensitivity k**: lower finds weaker bursts. The CSV gives, per breath, its
+**Settings chosen per recording.** The window opens **auto-tuned**: on up
+to four 60 s windows spread over the recording it picks
+- the **blanking around each beat**, from the average fast activity locked
+  on the R peaks (where it stands above 3× its level between the beats);
+- the **band**, among 50 / 100 / 150 / 250 Hz × 400 / 600 / 900 / 1500 Hz
+  (below 0.45 × the sampling rate), whose activity has the clearest breathing
+  rhythm (*rhythm clarity*: the share of its power at the breathing rhythm);
+- the **sensitivity k** giving one burst per cycle, as regularly as possible
+  (*regularity*: the share of intervals within 0.6–1.6× the local median).
+
+The settings chosen are written in the boxes and summarised under them.
+Change any and press **Find breaths** to use them as typed; **Auto-tune**
+chooses them again. Lower k finds weaker bursts. The CSV gives, per breath, its
 onset, peak and end (recording time), duration, interval and rate.
 
 The sampling rate must be at least ~400 Hz (the bursts are above 150 Hz).

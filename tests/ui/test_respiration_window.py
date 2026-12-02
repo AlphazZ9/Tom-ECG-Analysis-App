@@ -49,6 +49,10 @@ def test_finds_draws_and_exports(root, tmp_path):
     _wait(root, lambda: w._res is not None)
     assert w._res is not None and abs(w._res.n - len(t_b)) <= 2
     assert "breaths" in w._lbl.cget("text") and "/min" in w._lbl.cget("text")
+    # opened auto-tuned: the settings chosen are written in the entries
+    assert w._tuning is not None and "Auto-tuned" in w._lbl_tune.cget("text")
+    assert float(w._ent["lo"].get()) == w._tuning.band[0]
+    assert float(w._ent["k"].get()) == w._tuning.k
     assert np.array_equal(x, x0)                        # the trace is not changed
     assert len(w.slot.fig.axes) == 3
     p = tmp_path / "b.csv"
@@ -68,4 +72,22 @@ def test_says_what_is_missing(root):
     w._app = _app(x, np.array([], dtype=int))
     w.run()
     assert "Detect the beats" in w._lbl.cget("text")
+    w.destroy()
+
+
+def test_find_uses_the_settings_typed(root):
+    from ecg.ui.experimental_respiration import RespirationWindow
+    x, pk, _ = _trace(dur=30.0)
+    w = RespirationWindow(root, _app(x, pk))
+    _wait(root, lambda: w._res is not None)
+    w._ent["k"].delete(0, "end")
+    w._ent["k"].insert(0, "abc")
+    w.run()
+    assert "number" in w._lbl.cget("text")
+    w._ent["k"].delete(0, "end")
+    w._ent["k"].insert(0, "0.7")
+    w._res = None
+    w.run()
+    _wait(root, lambda: w._res is not None)
+    assert w._res is not None and "Settings typed" in w._lbl_tune.cget("text")
     w.destroy()
