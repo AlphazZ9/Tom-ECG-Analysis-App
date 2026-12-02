@@ -120,3 +120,10 @@ def test_the_window_is_maximised_on_linux_too():
             calls.append(("attributes",) + a)
     ECGApp._maximise(Fake())
     assert calls == [("state", "zoomed"), ("attributes", "-zoomed", True)]
+
+
+def test_delta_hr_is_bpm_and_percent_of_the_reference():
+    from ecg.core.analysis import delta_hr
+    assert delta_hr({"hr_mean": 500.0}, {"hr_mean": 550.0}) == (50.0, 10.0)
+    d, p = delta_hr({"hr_mean": float("nan")}, {"hr_mean": 550.0})
+    assert np.isnan(d) and np.isnan(p)

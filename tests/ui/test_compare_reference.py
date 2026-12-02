@@ -118,6 +118,11 @@ def _table_text(frame) -> str:
     return tbl.get("1.0", "end")
 
 
+def _table_head(frame) -> str:
+    """The column header line (Δ HR lines come first, above it)."""
+    return next(ln for ln in _table_text(frame).split("\n") if ln.startswith("Metric"))
+
+
 def test_no_event_or_template_card(tab):
     app, frame = tab
     texts = [str(w.cget("text")) for w in _walk(frame) if isinstance(w, ctk.CTkLabel)]
@@ -149,8 +154,12 @@ def test_reference_selector_repoints_without_recomputing(tab):
     _run(app, frame, [("S1", 0, 300), ("S2", 300, 600), ("S3", 600, 900)])
     res = app.analysis.last_comparison
     assert res.comps == [None, 0, 0]                 # default: against the first
-    head = _table_text(frame).split("\n")[0]
+    head = _table_head(frame)
     assert "S1 (ref.)" in head and head.count("Δ %") == 2
+    # The main measure heads the table: Δ HR of each comparison, bpm and %.
+    lines = _table_text(frame).split("\n")
+    assert lines[0].startswith("Δ HR  S2 vs S1:") and "bpm  (" in lines[0]
+    assert lines[1].startswith("Δ HR  S3 vs S1:")
     cb = _ref_combo(frame)
     assert list(cb.cget("values")) == ["S1 (reference)", "S2 (reference)", "S3 (reference)",
                                        "Previous segment (pairwise)"]
@@ -162,7 +171,7 @@ def test_reference_selector_repoints_without_recomputing(tab):
     assert app.analysis.last_comparison is res and res.segs is segs_before
     assert res.comps == [1, None, 1] and res.segs[2]["hr_mean"] == hr_s3
     assert len(res.cmps) == 2
-    assert "S2 (ref.)" in _table_text(frame).split("\n")[0]
+    assert "S2 (ref.)" in _table_head(frame)
     from ecg.io.segment_export import comparison_frame
     assert list(comparison_frame(res).columns)[-2:] == ["Δ% S2→S1", "Δ% S2→S3"]
     assert app._last_seg_a is res.segs[1] and app._last_seg_b is res.segs[0]
@@ -170,7 +179,7 @@ def test_reference_selector_repoints_without_recomputing(tab):
     cb._dropdown_callback("Previous segment (pairwise)")
     frame.update()
     assert res.comps == [None, 0, 1]
-    head = _table_text(frame).split("\n")[0]
+    head = _table_head(frame)
     assert "Δ % vs S1" in head and "Δ % vs S2" in head
     texts = [w.cget("text") for w in _walk(frame) if isinstance(w, ctk.CTkLabel)]
     assert any("against the previous segment" in t for t in texts)
@@ -191,7 +200,7 @@ def test_duplicate_labels_stay_distinct_choices(tab):
     assert vals[:3] == ["A: A (reference)", "B: A (reference)", "C: B (reference)"]
     assert cb.get() == "A: A (reference)"
     assert res.comps == [None, 0, 0]
-    head = _table_text(frame).split("\n")[0]
+    head = _table_head(frame)
     assert "A: A (ref.)" in head and "B: A" in head      # the table was drawn
     # Screen and exports name the same segments (the export tags A, B, C).
     cb._dropdown_callback("B: A (reference)")
@@ -223,7 +232,7 @@ def test_reference_changed_while_running_is_followed(tab):
     res = app.analysis.last_comparison
     assert res.comps == [2, 2, None]
     assert cb.get() == "S3 (reference)"
-    assert "S3 (ref.)" in _table_text(frame).split("\n")[0]
+    assert "S3 (ref.)" in _table_head(frame)
     assert len(res.cmps) == 2
 
 
@@ -254,3 +263,4 @@ def test_pairs_mode_draws_one_tachogram_panel_per_pair(tab, monkeypatch):
     cb._dropdown_callback("Pre 1 (reference)")
     frame.update()
     assert len(drawn[-1]) == 1
+

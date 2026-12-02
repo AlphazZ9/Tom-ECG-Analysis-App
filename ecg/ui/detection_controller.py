@@ -508,6 +508,34 @@ class DetectionController:
             f"Noisy region {a:.2f}–{b:.2f} s marked: its RR intervals are left out of HR / "
             "HRV at the next Analyze (Ctrl+Z to undo).", GREEN)
 
+    def sync_edit_buttons(self) -> None:
+        """Edit Peaks, Free Placement and Mark Noise (and their hint) drawn
+        as their mode is: after a file change reset the modes, the buttons
+        kept showing ON."""
+        det = self.app.detection
+        specs = (("btn_edit_mode", det.edit_mode, "Edit Mode ON", "Edit Peaks"),
+                 ("btn_free_placement", det.edit_free_placement,
+                  "Free Placement ON", "Free Placement"),
+                 ("btn_mark_noise", det.edit_noise_mode, "Mark Noise ON", "Mark Noise"))
+        for attr, on, text_on, text_off in specs:
+            btn = getattr(self.app, attr, None)
+            if btn is None:
+                continue
+            try:
+                btn.configure(text=text_on if on else text_off,
+                              **toggle_style(on, warn=True) if on else toggle_style(False))
+            except Exception as exc:
+                log.debug("sync_edit_buttons %s: %s", attr, exc)
+        hint = getattr(self.app, "lbl_edit_hint", None)
+        if hint is not None:
+            try:
+                if det.edit_mode:
+                    hint.pack(side="left", padx=(4, 0))
+                else:
+                    hint.pack_forget()
+            except Exception as exc:
+                log.debug("sync_edit_buttons hint: %s", exc)
+
     def toggle_free_placement(self) -> None:
         """Toggle free-placement mode: bypass proximity constraint when adding peaks.
 

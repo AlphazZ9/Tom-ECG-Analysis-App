@@ -959,6 +959,11 @@ class CompareSegmentsMixin:
                           spacing1=SPACE_S)
         tbl.tag_configure("delta", foreground=MUTED,
                           font=(THEME.font_family, -int(round(11 * _scale))))
+        # The main measure, above the table: the change of heart rate.
+        tbl.tag_configure("headline", font=(THEME.font_family, -int(round(14 * _scale)), "bold"),
+                          foreground=TEXT, spacing3=SPACE_XS)
+        tbl.tag_configure("headline_note", foreground=MUTED,
+                          font=(THEME.font_family, -int(round(11 * _scale))))
         tbl.configure(state="disabled")
 
         # What the Δ % are against: shown from the first run with two
@@ -1166,6 +1171,22 @@ class CompareSegmentsMixin:
             for k, s_ in enumerate(segs):
                 tbl.tag_configure(f"seg{k}", font=(THEME.font_family, _fsize, "bold"),
                                   foreground=_color(k))
+            # The main measure first: Δ HR of each comparison, in bpm and %.
+            from ecg.core.analysis import delta_hr
+            n_head = 0
+            for k in range(n):
+                j = comps[k]
+                if j is None:
+                    continue
+                d_bpm, d_pct = delta_hr(segs[j], segs[k])
+                if not np.isfinite(d_bpm):
+                    continue
+                tbl.insert("end", f"Δ HR  {names[k]} vs {names[j]}:  "
+                                  f"{d_bpm:+.1f} bpm  ({d_pct:+.1f} %)", "headline")
+                tbl.insert("end", "   mean HR 60000/mean NN  "
+                                  f"{segs[j]['hr_mean']:.1f} → {segs[k]['hr_mean']:.1f} bpm\n",
+                           "headline_note")
+                n_head += 1
             tbl.insert("end", "Metric", "head")
             for k in range(n):
                 tbl.insert("end", "\t")
@@ -1174,7 +1195,7 @@ class CompareSegmentsMixin:
                     tbl.insert("end", "\t" + _d_head(k), "head")
             # One section per metric family (Heart rate, HRV time domain...),
             # each under its header, the metrics in their order inside.
-            n_lines = 1
+            n_lines = 1 + n_head
             sections = by_family(_METRICS, lambda m: family_of(m[1]))
             for fam, items in sections:
                 tbl.insert("end", "\n" + fam.upper(), "family")
