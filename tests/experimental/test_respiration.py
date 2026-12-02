@@ -1,0 +1,64 @@
+"""Breathing bursts between the beats (ecg.experimental.respiration): a
+synthetic mouse trace with sharp beats every 185 ms and a 120 ms burst of
+fast noise every 0.5 s (120 breaths / min) gives one breath per burst."""
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from ecg.experimental.respiration import detect_breaths, emg_envelope
+
+FS = 2000.0
+
+
+def _trace(dur=60.0, breath_hz=2.0, rr_s=0.185, burst_s=0.12, seed=0, jitter=0.0, amp=0.25):
+    rng = np.random.default_rng(seed)
+    n = int(dur * FS)
+    x = 0.02 * rng.standard_normal(n)
+    pk = np.arange(int(0.05 * FS), n - int(0.05 * FS), int(rr_s * FS))
+    k = np.arange(-6, 7)
+    qrs = 5.0 * np.exp(-(k / 3.0) ** 2) - 2.0 * np.exp(-((k - 6) / 3.0) ** 2)
+    for p in pk:
+        x[p - 6:p + 7] += qrs
+    t_b = np.arange(0.3, dur - 0.3, 1.0 / breath_hz)
+    t_b = t_b + jitter * rng.standard_normal(len(t_b))
+    for tb in t_b:
+        a, b = int((tb - burst_s / 2) * FS), int((tb + burst_s / 2) * FS)
+        x[a:b] += amp * rng.standard_normal(b - a) * np.hanning(b - a)
+    return x, pk, t_b
+
+
+def test_one_breath_per_burst():
+    x, pk, t_b = _trace()
+    r = detect_breaths(x, FS, pk)
+    assert abs(r.n - len(t_b)) <= 2
+    assert r.rate_bpm == pytest.approx(120, abs=4)
+    assert r.dominant_hz == pytest.approx(2.0, abs=0.1)
+    # each found breath is within 60 ms of a true burst centre
+    d = np.min(np.abs(r.t_peak[:, None] - t_b[None, :]), axis=1)
+    assert np.median(d) < 0.03 and np.all(d < 0.08)
+    assert 50 < np.median(r.duration_ms) < 250
+    assert np.all(r.t_on <= r.t_peak) and np.all(r.t_peak <= r.t_off)
+
+
+def test_irregular_rhythm_and_other_rate():
+    x, pk, t_b = _trace(breath_hz=3.0, burst_s=0.08, jitter=0.02, seed=3)
+    r = detect_breaths(x, FS, pk)
+    assert abs(r.n - len(t_b)) <= 0.05 * len(t_b)
+    assert r.rate_bpm == pytest.approx(180, rel=0.08)
+
+
+def test_beats_alone_give_a_flat_envelope():
+    x, pk, _ = _trace(dur=20.0, amp=0.0)   # no burst
+    _t, env = emg_envelope(x, FS, pk)
+    # the QRS are blanked: no envelope peak at the heart rate
+    assert np.max(env) < 3 * np.median(env)
+
+
+def test_rows_and_low_rate_refused():
+    x, pk, _ = _trace(dur=20.0)
+    rows = detect_breaths(x, FS, pk).rows()
+    assert rows[0]["interval_s"] is None and rows[1]["rate_bpm"] > 0
+    assert set(rows[0]) >= {"t_on_s", "t_peak_s", "t_off_s", "duration_ms", "prominence"}
+    with pytest.raises(ValueError, match="too low"):
+        detect_breaths(x[::8], FS / 8, pk // 8)

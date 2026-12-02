@@ -349,6 +349,9 @@ class CanvasSlot:
             tb = NavigationToolbar2Tk(self.canvas, tb_frame, pack_toolbar=False)
             tb.configure(background=PANEL)
             tb.pack(fill="x")
+            self._toolbar = tb
+            # Zoom / pan with the toolbar: layout frozen, panels keep their size.
+            self.canvas.mpl_connect("button_press_event", self._on_toolbar_press)
             # After any toolbar zoom/pan the limits change; read them back
             # into the Y-scale bar so the fields stay in sync.
             if yscale_bar:
@@ -535,7 +538,7 @@ class CanvasSlot:
         self._note_drawn_size()
         self.fig.clear()
         if getattr(self, "_layout_frozen", False):
-            # A wheel zoom froze the layout: a full redraw lays it out again.
+            # A zoom (wheel or toolbar) froze the layout: a full redraw lays it out again.
             self.fig.set_layout_engine("constrained")
             self._layout_frozen = False
         self.fig.patch.set_facecolor(PLOT["bg"])
@@ -545,7 +548,9 @@ class CanvasSlot:
             return
         try:
             self._draw_fn(self.fig)
-            if getattr(self, "_wheel_zoom", False):
+            # Zoomable (wheel or toolbar): room for wider tick labels, so the
+            # frozen layout of a zoom never overlaps them.
+            if getattr(self, "_wheel_zoom", False) or getattr(self, "_toolbar", None) is not None:
                 self._reserve_ytick_room()
         except Exception as exc:
             log.exception("CanvasSlot draw error")
@@ -625,6 +630,24 @@ class CanvasSlot:
                         transform=offset_copy(ax.transAxes, fig=self.fig,
                                               x=-x_lab, units="points"))
 
+    def _freeze_layout(self) -> None:
+        """constrained_layout re-flows the figure on every draw: a zoom or pan
+        that changes the width of the tick labels ("140" -> "142.5" ->
+        "143.25") would move and shrink the panels. The positions it last
+        computed are kept until the next full redraw (_redraw)."""
+        if not getattr(self, "_layout_frozen", False):
+            engine = self.fig.get_layout_engine()
+            if engine is not None and type(engine).__name__ == "ConstrainedLayoutEngine":
+                self.fig.set_layout_engine("none")
+                self._layout_frozen = True
+
+    def _on_toolbar_press(self, _event: Any = None) -> None:
+        """A press with the toolbar's zoom or pan tool on: the layout is
+        frozen first, so the zoom does not resize the panels."""
+        tb = getattr(self, "_toolbar", None)
+        if tb is not None and str(getattr(tb, "mode", "")):
+            self._freeze_layout()
+
     def enable_wheel_yzoom(self) -> None:
         """Mouse wheel over a panel zooms its Y axis around the pointer (away
         from you: in, towards you: out) -- both axes of an equal-aspect panel
@@ -662,16 +685,7 @@ class CanvasSlot:
             return [a for a in self.fig.axes if a is ax or (
                 a.get_visible() and _square(a) and (a.get_xlim(), a.get_ylim()) == lims)]
 
-        def _freeze_layout() -> None:
-            # constrained_layout re-flows the figure on every draw: a zoom
-            # that changes the width of the tick labels ("140" -> "142.5" ->
-            # "143.25") would move and shrink the panels. The positions it
-            # last computed are kept until the next full redraw (_redraw).
-            if not getattr(self, "_layout_frozen", False):
-                engine = self.fig.get_layout_engine()
-                if engine is not None and type(engine).__name__ == "ConstrainedLayoutEngine":
-                    self.fig.set_layout_engine("none")
-                    self._layout_frozen = True
+        _freeze_layout = self._freeze_layout
 
         def _zoom(x: int, y: int, zoom_in: bool) -> str:
             ax, xc, yc = _axes_at(x, y)

@@ -242,3 +242,27 @@ def test_a_hidden_canvas_renders_when_shown(root):
         assert renders and not slot.canvas._stale_hidden
     finally:
         plots.FigureCanvasTkAgg.draw = orig
+
+
+def test_a_toolbar_zoom_keeps_the_panels_size(root):
+    """The toolbar's zoom / pan re-flowed the constrained layout on every
+    draw: tick labels growing from "1" to "1.0005" moved the panel. A press
+    with the tool on freezes the layout first, as the wheel zoom does."""
+    root.deiconify()
+    holder = tk.Frame(root, width=700, height=320)
+    holder.pack(fill="both", expand=True)
+    slot = CanvasSlot(holder, 7, 3.2, toolbar=True)
+    slot.update(lambda fig: fig.add_subplot(111).plot([0, 1, 2], [0, 1, 2]))
+    _pump(root, 1.0)
+    slot.canvas.draw()
+    ax = slot.fig.axes[0]
+    before = ax.get_position().bounds
+    slot._toolbar.zoom()                       # the zoom tool, as a click on it
+    slot._on_toolbar_press(None)
+    ax.set_ylim(1.00011, 1.00019)              # long tick labels
+    slot.canvas.draw()
+    assert slot._layout_frozen and ax.get_position().bounds == before
+    # A full redraw lays the figure out again.
+    slot._toolbar.zoom()
+    slot.update(lambda fig: fig.add_subplot(111).plot([0, 1], [0, 1]))
+    assert not slot._layout_frozen

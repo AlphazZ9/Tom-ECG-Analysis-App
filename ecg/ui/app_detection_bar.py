@@ -16,12 +16,15 @@ Mixin of ECGApp (see ecg/ui/app.py).
 """
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 
 import customtkinter as ctk  # type: ignore[import-untyped]
 
 from ecg.core.models import MouseECG
 from ecg.ui.popover import Popover
+
+log = logging.getLogger("ecg")
 from ecg.ui.theme import (
     BG, CARD, BORDER, BORDER2, TEXT, MUTED, LIGHT, RED, BLUE, ORANGE,
     SPACE_XS, SPACE_S, SPACE_M, FONT_LABEL, FONT_SMALL, FONT_KPI_LABEL, FONT_HINT,
@@ -137,6 +140,14 @@ class DetectionBarMixin:
         self._bind_hover_tip(self.btn_filters_chip,
                              "Band-pass, notch, cleaning, invert, raw / filtered view, "
                              "filter preview, Savitzky-Golay options")
+        # Shown only when the R waves of the trace look negative.
+        self.btn_polarity = self._chip(chips, "⚠ Polarity: invert?", self._invert_from_hint)
+        self.btn_polarity.configure(text_color=ORANGE, border_color=ORANGE)
+        self._bind_hover_tip(self.btn_polarity,
+                             "The R waves of this trace look negative (most windows of "
+                             "the recording vote so): the detectors expect them upward. "
+                             "Click to invert the signal and detect again.")
+        self.btn_polarity.pack_forget()
         self.btn_annotations = self._chip(chips, f"Annotations {len(self._annotations)}",
                                           self._open_annotations)
         self.btn_noise = self._chip(chips, f"Noise {len(self._noise_regions)}",
@@ -157,6 +168,38 @@ class DetectionBarMixin:
 
         self._build_filters_popover()
         self._build_method_help()
+
+    def _update_polarity_hint(self: ECGApp) -> None:
+        """Show the Polarity chip when the detection trace's R waves look
+        negative (detection.looks_inverted), hide it otherwise."""
+        btn = getattr(self, "btn_polarity", None)
+        if btn is None:
+            return
+        sig, fs = self.signal.filtered, self.signal.fs
+        show = False
+        if sig is not None and fs:
+            try:
+                from ecg.core.detection import looks_inverted
+                show = looks_inverted(sig, float(fs))
+            except Exception as exc:
+                log.debug("polarity hint: %s", exc)
+        if show:
+            if not btn.winfo_ismapped():
+                btn.pack(side="left", padx=(0, SPACE_M), before=self.btn_annotations)
+        else:
+            btn.pack_forget()
+
+    def _invert_from_hint(self: ECGApp) -> None:
+        """Polarity chip: flip the Invert signal switch and detect again."""
+        sw = getattr(self, "sw_invert_signal", None)
+        if sw is None:
+            return
+        if bool(sw.get()):
+            sw.deselect()
+        else:
+            sw.select()
+        self._set_status("Signal inverted (Filters › Invert signal) — detecting again…", ORANGE)
+        self._preview()
 
     def _chip(self: ECGApp, parent, text: str, command) -> ctk.CTkButton:
         """A rounded outline button of the detection bar (the mockup's chip)."""

@@ -582,6 +582,42 @@ def resolve_r_vs_j_peaks(
 #  POLARITY & CANDIDATE DETECTION
 # ════════════════════════════════════════════════════════════
 
+def polarity_votes(signal: np.ndarray, fs: float, n_windows: int = 5,
+                   win_s: float = 6.0) -> "tuple[int, int]":
+    """(windows voting R waves positive, windows voting them negative) over
+    *n_windows* windows of *win_s* s spread across *signal*: the 99th
+    percentile of each sign and the skewness (fix_polarity's vote)."""
+    x = np.asarray(signal, dtype=float)
+    win_len = min(len(x), int(win_s * fs))
+    if win_len < 10:
+        return 0, 0
+    offsets = [max(0, int(p * (len(x) - win_len))) for p in np.linspace(0.0, 1.0, n_windows)]
+    votes_pos = votes_neg = 0
+    for off in offsets:
+        sub  = x[off:off + win_len]
+        p99  = float(np.percentile(sub, 99))
+        n99  = float(np.percentile(-sub, 99))
+        skew = float(np.mean((sub - sub.mean()) ** 3) / (sub.std() ** 3 + 1e-12))
+        score_pos = (p99 > n99 * 1.10) + (skew > 0.2)
+        score_neg = (n99 > p99 * 1.10) + (skew < -0.2)
+        if score_pos > score_neg:
+            votes_pos += 1
+        elif score_neg > score_pos:
+            votes_neg += 1
+        else:
+            votes_pos += int(p99 >= n99)
+            votes_neg += int(n99 > p99)
+    return votes_pos, votes_neg
+
+
+def looks_inverted(signal: np.ndarray, fs: float) -> bool:
+    """Whether the R waves of *signal* look negative: at least 4 of the 5
+    windows of polarity_votes say so (a clear majority, so a doubtful trace
+    raises no alarm). For the hint that suggests inverting the signal."""
+    _pos, neg = polarity_votes(signal, fs)
+    return neg >= 4
+
+
 def fix_polarity(
     cleaned: np.ndarray,
     fs: float,
@@ -640,31 +676,8 @@ def fix_polarity(
         return signal_out, inverted, cands, proms
 
     # ── Vote multi-fenêtres (5 × 6 s) + skewness ──────────────────────────
-    WIN_S   = 6
-    win_len = min(len(cleaned), int(WIN_S * fs))
     total_s = len(cleaned) / fs
-
-    offsets = [
-        max(0, int(p * (len(cleaned) - win_len)))
-        for p in np.linspace(0.0, 1.0, 5)
-    ]
-
-    votes_pos = 0
-    votes_neg = 0
-    for off in offsets:
-        sub  = cleaned[off:off + win_len]
-        p99  = float(np.percentile(sub, 99))
-        n99  = float(np.percentile(-sub, 99))
-        skew = float(np.mean((sub - sub.mean()) ** 3) / (sub.std() ** 3 + 1e-12))
-        score_pos = (p99 > n99 * 1.10) + (skew > 0.2)
-        score_neg = (n99 > p99 * 1.10) + (skew < -0.2)
-        if score_pos > score_neg:
-            votes_pos += 1
-        elif score_neg > score_pos:
-            votes_neg += 1
-        else:
-            votes_pos += int(p99 >= n99)
-            votes_neg += int(n99 > p99)
+    votes_pos, votes_neg = polarity_votes(cleaned, fs)
 
     # ── Fallback kurtosis si votes égaux ──────────────────────────────────
     # Sur des enregistrements courts (< 6 s) ou très filtrés, skewness et
@@ -2910,6 +2923,63 @@ def correct_rr_artifacts(
 # ════════════════════════════════════════════════════════════
 #  MISSED BEAT RECOVERY
 # ════════════════════════════════════════════════════════════
+
+def missed_beat_candidates(
+    rpeaks:              np.ndarray,
+    signal:              np.ndarray,
+    fs:                  float,
+    rr_long_factor:      float = 1.6,
+    window_beats:        int   = 11,
+    search_margin_ms:    float = 15.0,
+    min_peak_height_pct: float = 0.40,
+) -> "list[dict]":
+    """Review candidates for beats the detection missed, in the format of
+    detect_rr_artifacts (type "missed"): each RR interval longer than
+    *rr_long_factor* × its local median (*window_beats* neighbours) holding
+    round(RR / median) − 1 beats, each proposed at the R wave found around
+    its expected place (_snap_to_r, as recover_missed_beats). A proposal as
+    tall as *min_peak_height_pct* of the median R height is pre-set to "add",
+    a smaller one to "keep" (skip): the user decides each."""
+    rpeaks = np.sort(np.asarray(rpeaks, dtype=int).flatten())
+    n = len(rpeaks)
+    out: "list[dict]" = []
+    if n < 4:
+        return out
+    sig = np.asarray(signal, dtype=float)
+    rr_ms = np.diff(rpeaks).astype(np.float64) / fs * 1000
+    half = window_beats // 2
+    margin = max(1, int(search_margin_ms / 1000.0 * fs))
+    amp_threshold = float(np.median(sig[rpeaks])) * min_peak_height_pct
+    for i in range(n - 1):
+        nbr = [rr_ms[j] for j in range(max(0, i - half), min(n - 1, i + half + 1)) if j != i]
+        if len(nbr) < 3:
+            continue
+        med = float(np.median(nbr))
+        if med < 1.0 or rr_ms[i] < rr_long_factor * med:
+            continue
+        n_missed = int(round(rr_ms[i] / med)) - 1
+        if not 1 <= n_missed <= 4:
+            continue
+        step = (rpeaks[i + 1] - rpeaks[i]) / (n_missed + 1)
+        prev = int(rpeaks[i])
+        for k in range(1, n_missed + 1):
+            expected = int(rpeaks[i] + round(k * step))
+            cand = int(_snap_to_r(approx=expected, signal=sig, fs=fs, pre_snap=margin))
+            if not rpeaks[i] < cand < rpeaks[i + 1] or abs(cand - prev) < margin:
+                continue
+            nxt = int(rpeaks[i + 1])
+            out.append({
+                "index": i, "sample": cand, "type": "missed",
+                "rr_prev_ms": (cand - prev) / fs * 1000.0,
+                "rr_next_ms": (nxt - cand) / fs * 1000.0,
+                "rr_ref_ms": med,
+                "deviation": rr_ms[i] / med - 1.0,
+                "rr_long_ms": float(rr_ms[i]),
+                "decision": "add" if sig[cand] >= amp_threshold else "keep",
+            })
+            prev = cand
+    return out
+
 
 def recover_missed_beats(
     rpeaks:              np.ndarray,

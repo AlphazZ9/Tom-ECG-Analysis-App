@@ -127,6 +127,13 @@ def test_the_dialog_adds_the_ticked_suggestions(monkeypatch, tmp_path):
         assert len(dlg._rows) == 2 and marker_prefs.load_ignored_keys() == {"0"}
         dlg._set_key("0", True)
         assert len(dlg._rows) == 3 and marker_prefs.load_ignored_keys() == set()
+        dlg._set_channel("Stim", False)                # untick the Stim channel
+        assert [r[2]["source"] for r in dlg._rows] == ["Keyboard", "Keyboard"]
+        assert marker_prefs.load_ignored_channels() == {"Stim"}
+        # Also out of Compare segments' stim markers.
+        assert marker_prefs.keep_markers({"Stim": [1.0], "Keyboard": [2.0]}, {}, set()) == \
+            {"Keyboard": [2.0]}
+        dlg._set_channel("Stim", True)
         dlg._set_key("0", False)
         dlg._rows[0][0].set(False)
         dlg._rows[1][1].delete(0, "end")

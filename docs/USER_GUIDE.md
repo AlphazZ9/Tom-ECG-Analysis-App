@@ -413,7 +413,9 @@ value without the 2 % most extreme pairs — a few missed or extra beats drive
 it: check the peaks before using that segment.
 
 **RR tachograms / Poincaré** switches the plot. The tachograms are
-superimposed on one plot (time within each segment), except when **Δ %
+drawn one after the other on one plot, in time order (Pre then Post, a dashed
+line between them, each labelled with its name and window, its mean RR as a
+dashed line), except when **Δ %
 against:** is *Pairs (2 vs 1, 4 vs 3, 6 vs 5)*: each pair then gets its own
 panel ("Post Stim 1min vs Pre Stim 1min"; an odd last segment alone), so
 windows of different pairs and durations are never drawn together; the panels
@@ -1278,7 +1280,9 @@ the series those values come from, without basis n or state.
   result and an **Include** tick. A line out of date says why next to its value.
 - **Export Excel**, **GraphPad Prism**, **PDF report**, **Copy text** and
   **Save .txt**. **More ▾** holds the other exports: RR intervals CSV, Figures
-  (PNG), Everything (ZIP: Excel + figures) and Events PDF.
+  (each in PNG 300 dpi, PDF and SVG, on white whatever the theme, 17.5 cm wide
+  with journal font sizes; the PDF / SVG text stays editable in Illustrator or
+  Inkscape), Everything (ZIP: Excel + figures) and Events PDF.
 
 **Include** decides what the Excel workbook, the ZIP (its workbook and its
 figures), the Prism file, the PDF report and the text report hold. It is on by default for what is
@@ -1437,6 +1441,27 @@ data for your strain and experimental conditions.
   auto-correction switch and the analysis window.
 
 ---
+
+## Experimental: breathing from the ECG trace
+
+**⋯ menu → 🧪 Experimental: breathing…** opens a window of its own, kept
+apart from the rest of the app: what it finds is not saved in the session and
+is not used by the analyses, figures or exports (only by its own **Export
+CSV…**).
+
+On subcutaneous leads each breath shows as a short burst of fast, small
+activity between the beats (the respiratory muscles). After **Detect Peaks**,
+the window band-passes the trace (150–900 Hz by default), blanks every QRS / T
+(−15 to +35 ms around the R peak), takes the RMS of the rest on 10 ms bins,
+finds the dominant breathing rhythm (0.5–6 Hz) and keeps one burst per cycle.
+It shows the trace with the bursts shaded, the activity envelope with one dot
+per breath, and the breathing rate over the recording, with the number of
+breaths, the median rate, the interval CV and the median burst duration.
+**Sensitivity k**: lower finds weaker bursts. The CSV gives, per breath, its
+onset, peak and end (recording time), duration, interval and rate.
+
+The sampling rate must be at least ~400 Hz (the bursts are above 150 Hz).
+Still being developed: check the shaded bursts on your recordings.
 
 ## Tips & troubleshooting
 

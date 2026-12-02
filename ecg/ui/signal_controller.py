@@ -912,6 +912,11 @@ class SignalController:
         self.app.tabs.set(TAB_DETECTION)
         self.app._update_ann_count()   # refresh count (annotations persist across re-detect)
         self.app._update_noise_count()
+        # A trace whose R waves look negative: the Polarity? chip suggests
+        # inverting it (raw view has no auto-flip; a manual flip may be wrong).
+        hint = getattr(self.app, "_update_polarity_hint", None)
+        if callable(hint):
+            hint()
         # Sync nav bar
         self.app.ui.nav_pos = 0.0
         self.app._sync_nav_pos_entry()
@@ -1304,6 +1309,8 @@ class SignalController:
         self.app.detection.manual_added         = set()
         self.app.detection.rpeaks_manual_added  = None
         self.app.detection.edit_mode            = False
+        self.app.detection.edit_free_placement  = False
+        self.app.detection.edit_noise_mode      = False
         self.app.detection.edit_undo            = []
         self.app.detection.edit_redo            = []
         self.app.ui.nav_pos              = 0.0
@@ -1328,6 +1335,14 @@ class SignalController:
         self.app.session.verified_for_training = False
         self.app._generation           = getattr(self.app, "_generation", 0) + 1  # invalidate async workers
         self.app.ui.running_modules.clear()
+        # The edit buttons follow the modes just reset (they kept showing ON).
+        for sync in (getattr(self.app.detection_ctrl, "sync_edit_buttons", None),
+                     getattr(self.app.analysis_ctrl, "sync_arr_edit_btn", None)):
+            if callable(sync):
+                try:
+                    sync()
+                except Exception as exc:
+                    log.debug("edit buttons not synced after a file change: %s", exc)
 
         # ── 2. Result plots → placeholder ────────────────────────────────
         for slot in self.app._slots.values():

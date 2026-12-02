@@ -446,7 +446,7 @@ and *Intervals* are Morphology & Intervals, *Abnormal Events* is Events.
 
 ### Comparison & export
 
-- Segment comparison (windows typed in) with superimposed RR tachograms (one
+- Segment comparison (windows typed in) with RR tachograms drawn end to end in time order (one
   panel per pair in Pairs mode) and a full metric
   table (LF / HF power and n.u., SD1/SD2 — the same definitions as the main
   panels). Each segment is also summarised by the **means of

@@ -120,3 +120,24 @@ def test_the_window_is_maximised_on_linux_too():
             calls.append(("attributes",) + a)
     ECGApp._maximise(Fake())
     assert calls == [("state", "zoomed"), ("attributes", "-zoomed", True)]
+
+
+def test_delta_hr_is_bpm_and_percent_of_the_reference():
+    from ecg.core.analysis import delta_hr
+    assert delta_hr({"hr_mean": 500.0}, {"hr_mean": 550.0}) == (50.0, 10.0)
+    d, p = delta_hr({"hr_mean": float("nan")}, {"hr_mean": 550.0})
+    assert np.isnan(d) and np.isnan(p)
+
+
+def test_an_upside_down_trace_looks_inverted():
+    from ecg.core.detection import looks_inverted
+    fs = 1000.0
+    t = np.arange(int(60 * fs)) / fs
+    rng = np.random.default_rng(0)
+    ecg = rng.normal(0, 0.05, len(t))
+    for b in np.arange(0.1, 60, 0.12):
+        i = int(b * fs)
+        ecg[i:i + 6] += np.array([0.3, 1.0, 2.0, 1.0, 0.3, -0.2])   # sharp R up
+    assert not looks_inverted(ecg, fs)
+    assert looks_inverted(-ecg, fs)
+    assert not looks_inverted(rng.normal(0, 1, len(t)), fs)       # noise: no alarm

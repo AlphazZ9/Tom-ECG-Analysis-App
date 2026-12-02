@@ -155,8 +155,17 @@ def summary_rows(res: ComparisonResult, exported_at: str = "") -> "list[tuple[st
     summary, and the descriptive caveat."""
     from ecg.core.analysis import segment_comparison_text
     tags = res.tags
+    from ecg.core.analysis import delta_hr
     rows = [("Subject", res.subject or "—"),
             ("File", os.path.basename(res.filepath or "") or "—")]
+    # The main measure first: the change of mean HR (60000 / mean NN).
+    for j, k in res.pairs:
+        d_bpm, d_pct = delta_hr(res.segs[j], res.segs[k])
+        if np.isfinite(d_bpm):
+            rows.append((f"Δ HR {tags[k]} vs {tags[j]}",
+                         f"{d_bpm:+.1f} bpm ({d_pct:+.1f} %)  ·  "
+                         f"{_num(res.segs[j].get('hr_mean')):.1f} → "
+                         f"{_num(res.segs[k].get('hr_mean')):.1f} bpm"))
     # Template, event and artefact margin: only results made when the tab
     # still placed windows around an event carry them (the windows are now
     # always typed), so their rows appear only when set.

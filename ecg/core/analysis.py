@@ -3839,6 +3839,19 @@ def compare_segment_blocks(blocks_a: dict, blocks_b: dict) -> dict:
     }
 
 
+def delta_hr(seg_ref: dict, seg: dict) -> "tuple[float, float]":
+    """(Δ HR in bpm, Δ HR in % of the reference) of *seg* against *seg_ref*
+    (compute_segment_stats results): the change of mean HR, 60000 / mean NN
+    -- the main measure of a segment comparison. NaN when either is missing."""
+    try:
+        a, b = float(seg_ref.get("hr_mean")), float(seg.get("hr_mean"))
+    except (TypeError, ValueError):
+        return float("nan"), float("nan")
+    if not (np.isfinite(a) and np.isfinite(b)) or a <= 0:
+        return float("nan"), float("nan")
+    return b - a, 100.0 * (b - a) / a
+
+
 def segment_comparison_text(cmp: dict, label_a: str = "A", label_b: str = "B") -> str:
     """Two-line on-screen / export summary of ``compare_segment_blocks``."""
     hr = cmp["metrics"]["hr_mean"]

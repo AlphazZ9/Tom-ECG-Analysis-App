@@ -1,5 +1,5 @@
-"""RR tachograms of Compare segments (draw_rr_tachograms): one superimposed
-plot, except in Pairs mode (2 vs 1, 4 vs 3, 6 vs 5), where each pair gets
+"""RR tachograms of Compare segments (draw_rr_tachograms): the segments end
+to end on one plot (not superimposed), except in Pairs mode (2 vs 1, 4 vs 3, 6 vs 5), where each pair gets
 its own panel -- segments of different pairs (and durations) are never
 drawn together."""
 from __future__ import annotations
@@ -46,10 +46,11 @@ def test_pairs_one_panel_per_pair():
         "Post Stim 1min vs Pre Stim 1min", "Post Stim 10min vs Pre Stim 10min",
         "Post 5 vs Pre 5"]
     assert [_labels(a) for a in axes] == [names[0:2], names[2:4], names[4:6]]
-    # Each panel's own x range: time within its segments.
-    assert axes[0].get_xlim()[1] < 100 and axes[1].get_xlim()[1] > 500
-    # The same colours as the superimposed view, one RR scale for all.
-    assert [ln.get_color() for ln in axes[1].get_lines()[::2]] == ["C2", "C3"]
+    # Each panel's own x range: its two segments end to end.
+    assert 115 < axes[0].get_xlim()[1] < 130 and axes[1].get_xlim()[1] > 1150
+    # The segments' colours, one RR scale for all.
+    assert [ln.get_color() for ln in axes[1].get_lines()
+            if not ln.get_label().startswith("_")] == ["C2", "C3"]
     assert axes[0].get_shared_y_axes().joined(axes[0], axes[2])
 
 
@@ -62,7 +63,7 @@ def test_pairs_odd_segment_alone():
     assert [_labels(a) for a in axes] == [["A", "B"], ["C", "D"], ["E"]]
 
 
-def test_other_modes_single_superimposed_plot():
+def test_other_modes_one_plot_segments_end_to_end():
     segs = _segs([60, 60, 600, 600])
     for comps in (None, reference_comparators(4), reference_comparators(4, 1),
                   reference_comparators(4, PAIRWISE)):
@@ -70,7 +71,13 @@ def test_other_modes_single_superimposed_plot():
         axes = draw_rr_tachograms(fig, segs, COLORS, comps)
         assert len(axes) == len(fig.axes) == 1
         assert _labels(axes[0]) == ["S1", "S2", "S3", "S4"]
-        assert "superimposed" in axes[0].get_title(loc="left")
+        # One after the other, never on top of each other.
+        spans = [(ln.get_xdata().min(), ln.get_xdata().max()) for ln in axes[0].get_lines()
+                 if not ln.get_label().startswith("_")]
+        assert all(a[1] < b[0] for a, b in zip(spans, spans[1:]))
+        # Each named with its real time span.
+        texts = [t.get_text() for t in axes[0].texts]
+        assert any(t.startswith("S2  (1000–") for t in texts)
     # Two segments: Pairs and "against the first" are the same comparators.
     fig = Figure()
     assert len(draw_rr_tachograms(fig, _segs([60, 60]), COLORS,
