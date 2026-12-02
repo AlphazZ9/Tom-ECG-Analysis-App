@@ -912,6 +912,11 @@ class SignalController:
         self.app.tabs.set(TAB_DETECTION)
         self.app._update_ann_count()   # refresh count (annotations persist across re-detect)
         self.app._update_noise_count()
+        # A trace whose R waves look negative: the Polarity? chip suggests
+        # inverting it (raw view has no auto-flip; a manual flip may be wrong).
+        hint = getattr(self.app, "_update_polarity_hint", None)
+        if callable(hint):
+            hint()
         # Sync nav bar
         self.app.ui.nav_pos = 0.0
         self.app._sync_nav_pos_entry()

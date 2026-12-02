@@ -69,6 +69,10 @@ class AnnotationSuggestDialog(ctk.CTkToplevel):
         self._keys_row = ctk.CTkFrame(self, fg_color="transparent")
         self._keys_row.pack(fill="x", padx=12, pady=(0, 4))
         self._ignored: "set[str]" = marker_prefs.load_ignored_keys()
+        self._ignored_ch: "set[str]" = marker_prefs.load_ignored_channels()
+        # Channels: untick one that is no use for finding events.
+        self._chan_row = ctk.CTkFrame(self, fg_color="transparent")
+        self._chan_row.pack(fill="x", padx=12, pady=(0, 4), before=self._keys_row)
         self._found: "list[dict]" = []
         self._keys: "dict[str, int]" = {}
         self._read: "list[str]" = []
@@ -116,6 +120,7 @@ class AnnotationSuggestDialog(ctk.CTkToplevel):
         found, read = result[0], result[1]
         keys = result[2] if len(result) > 2 else {}
         self._found, self._read, self._keys = list(found), list(read), dict(keys)
+        self._show_channels()
         self._show_keys(keys)
         self._show_rows()
 
@@ -136,6 +141,36 @@ class AnnotationSuggestDialog(ctk.CTkToplevel):
                      "segments' Stim marker list; remembered)", font=FONT_HINT,
                      text_color=MUTED).pack(side="left", padx=(4, 0))
 
+    def _show_channels(self) -> None:
+        for w in self._chan_row.winfo_children():
+            w.destroy()
+        counts: "dict[str, int]" = {}
+        for s in self._found:
+            counts[s.get("source", "")] = counts.get(s.get("source", ""), 0) + 1
+        chans = [c for c in self._read if c] + [c for c in counts if c and c not in self._read]
+        if not chans:
+            return
+        ctk.CTkLabel(self._chan_row, text="Channels:", font=FONT_SMALL,
+                     text_color=MUTED).pack(side="left", padx=(0, 6))
+        for ch in chans:
+            var = tk.BooleanVar(value=ch not in self._ignored_ch)
+            ctk.CTkCheckBox(self._chan_row, text=f"{ch} ({counts.get(ch, 0)})", variable=var,
+                            font=FONT_SMALL, width=0, checkbox_width=16, checkbox_height=16,
+                            command=lambda c=ch, v=var: self._set_channel(c, v.get())
+                            ).pack(side="left", padx=(0, 8))
+        ctk.CTkLabel(self._chan_row, text="untick a channel of no use for events "
+                     "(also in Compare segments; remembered)", font=FONT_HINT,
+                     text_color=MUTED).pack(side="left", padx=(4, 0))
+
+    def _set_channel(self, channel: str, keep: bool) -> None:
+        if keep:
+            self._ignored_ch.discard(channel)
+        else:
+            self._ignored_ch.add(channel)
+        marker_prefs.save_ignored_channels(self._ignored_ch)
+        self._show_channels()
+        self._show_rows()
+
     def _set_key(self, key: str, keep: bool) -> None:
         if keep:
             self._ignored.discard(key)
@@ -147,8 +182,9 @@ class AnnotationSuggestDialog(ctk.CTkToplevel):
 
     def _visible(self) -> "list[dict]":
         return [s for s in self._found
-                if not marker_prefs.is_ignored(s.get("source", ""), s.get("code", ""),
-                                               self._ignored)]
+                if s.get("source", "") not in self._ignored_ch
+                and not marker_prefs.is_ignored(s.get("source", ""), s.get("code", ""),
+                                                self._ignored)]
 
     def _show_rows(self) -> None:
         for w in self._list.winfo_children():
@@ -159,8 +195,8 @@ class AnnotationSuggestDialog(ctk.CTkToplevel):
         if not found:
             self._btn_add.configure(state="disabled")
             self._lbl.configure(
-                text=(f"Every suggestion is of an ignored key ({hidden}): tick it above to "
-                      "see them." if hidden else
+                text=(f"Every suggestion is of an ignored key or channel ({hidden}): tick "
+                      "it above to see them." if hidden else
                       "No marker, keyboard or stimulus-pulse event that is not annotated "
                       "already." if read else
                       "This file has no marker or keyboard channel and no channel of "
@@ -170,7 +206,8 @@ class AnnotationSuggestDialog(ctk.CTkToplevel):
         self._lbl.configure(text=f"{len(found)} suggestion{'s' if len(found) != 1 else ''} "
                                  f"from {', '.join(read)}: untick the ones to leave out, "
                                  "edit a label if needed."
-                                 + (f" ({hidden} of ignored keys hidden)" if hidden else ""),
+                                 + (f" ({hidden} of ignored keys or channels hidden)"
+                                    if hidden else ""),
                             text_color=TEXT)
         hdr = ctk.CTkFrame(self._list, fg_color=BORDER, corner_radius=4)
         hdr.pack(fill="x", padx=2, pady=(0, 2))

@@ -582,6 +582,42 @@ def resolve_r_vs_j_peaks(
 #  POLARITY & CANDIDATE DETECTION
 # ════════════════════════════════════════════════════════════
 
+def polarity_votes(signal: np.ndarray, fs: float, n_windows: int = 5,
+                   win_s: float = 6.0) -> "tuple[int, int]":
+    """(windows voting R waves positive, windows voting them negative) over
+    *n_windows* windows of *win_s* s spread across *signal*: the 99th
+    percentile of each sign and the skewness (fix_polarity's vote)."""
+    x = np.asarray(signal, dtype=float)
+    win_len = min(len(x), int(win_s * fs))
+    if win_len < 10:
+        return 0, 0
+    offsets = [max(0, int(p * (len(x) - win_len))) for p in np.linspace(0.0, 1.0, n_windows)]
+    votes_pos = votes_neg = 0
+    for off in offsets:
+        sub  = x[off:off + win_len]
+        p99  = float(np.percentile(sub, 99))
+        n99  = float(np.percentile(-sub, 99))
+        skew = float(np.mean((sub - sub.mean()) ** 3) / (sub.std() ** 3 + 1e-12))
+        score_pos = (p99 > n99 * 1.10) + (skew > 0.2)
+        score_neg = (n99 > p99 * 1.10) + (skew < -0.2)
+        if score_pos > score_neg:
+            votes_pos += 1
+        elif score_neg > score_pos:
+            votes_neg += 1
+        else:
+            votes_pos += int(p99 >= n99)
+            votes_neg += int(n99 > p99)
+    return votes_pos, votes_neg
+
+
+def looks_inverted(signal: np.ndarray, fs: float) -> bool:
+    """Whether the R waves of *signal* look negative: at least 4 of the 5
+    windows of polarity_votes say so (a clear majority, so a doubtful trace
+    raises no alarm). For the hint that suggests inverting the signal."""
+    _pos, neg = polarity_votes(signal, fs)
+    return neg >= 4
+
+
 def fix_polarity(
     cleaned: np.ndarray,
     fs: float,
@@ -640,31 +676,8 @@ def fix_polarity(
         return signal_out, inverted, cands, proms
 
     # ── Vote multi-fenêtres (5 × 6 s) + skewness ──────────────────────────
-    WIN_S   = 6
-    win_len = min(len(cleaned), int(WIN_S * fs))
     total_s = len(cleaned) / fs
-
-    offsets = [
-        max(0, int(p * (len(cleaned) - win_len)))
-        for p in np.linspace(0.0, 1.0, 5)
-    ]
-
-    votes_pos = 0
-    votes_neg = 0
-    for off in offsets:
-        sub  = cleaned[off:off + win_len]
-        p99  = float(np.percentile(sub, 99))
-        n99  = float(np.percentile(-sub, 99))
-        skew = float(np.mean((sub - sub.mean()) ** 3) / (sub.std() ** 3 + 1e-12))
-        score_pos = (p99 > n99 * 1.10) + (skew > 0.2)
-        score_neg = (n99 > p99 * 1.10) + (skew < -0.2)
-        if score_pos > score_neg:
-            votes_pos += 1
-        elif score_neg > score_pos:
-            votes_neg += 1
-        else:
-            votes_pos += int(p99 >= n99)
-            votes_neg += int(n99 > p99)
+    votes_pos, votes_neg = polarity_votes(cleaned, fs)
 
     # ── Fallback kurtosis si votes égaux ──────────────────────────────────
     # Sur des enregistrements courts (< 6 s) ou très filtrés, skewness et

@@ -4,7 +4,8 @@ that marks nothing in the protocol), remembered between sessions.
 Every marker is always read from the file (ecg.io.loaders,
 ecg.io.event_channels); this choice is applied where markers are used: the
 suggested annotations and the Stim marker list of Compare segments. None is
-ignored until the user says so (Annotations > Suggest from channels…)."""
+ignored until the user says so (Annotations > Suggest from channels…).
+Whole channels can be left out the same way (load_ignored_channels)."""
 from __future__ import annotations
 
 import json
@@ -19,26 +20,45 @@ log = logging.getLogger("ecg")
 PREFS_PATH: Path = Path.home() / ".ecg_marker_prefs.json"
 
 
-def load_ignored_keys(path: "Optional[Path]" = None) -> "set[str]":
-    """The keyboard keys ignored ({} when none was chosen)."""
+def _read(path: "Optional[Path]") -> dict:
     p = Path(path) if path is not None else PREFS_PATH
     try:
-        keys = json.loads(p.read_text(encoding="utf-8")).get("ignored_keys", [])
-        return {str(k) for k in keys if str(k)}
+        d = json.loads(p.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
     except FileNotFoundError:
-        return set()
+        return {}
     except Exception as exc:
         log.debug("marker preferences not read: %s", exc)
-        return set()
+        return {}
+
+
+def _write(key: str, values: "Iterable[str]", path: "Optional[Path]") -> None:
+    p = Path(path) if path is not None else PREFS_PATH
+    d = _read(path)
+    d[key] = sorted({str(v) for v in values if str(v)})
+    try:
+        p.write_text(json.dumps(d), encoding="utf-8")
+    except Exception as exc:
+        log.warning("marker preferences not saved: %s", exc)
+
+
+def load_ignored_keys(path: "Optional[Path]" = None) -> "set[str]":
+    """The keyboard keys ignored ({} when none was chosen)."""
+    return {str(k) for k in _read(path).get("ignored_keys", []) if str(k)}
 
 
 def save_ignored_keys(keys: "Iterable[str]", path: "Optional[Path]" = None) -> None:
-    p = Path(path) if path is not None else PREFS_PATH
-    try:
-        p.write_text(json.dumps({"ignored_keys": sorted({str(k) for k in keys if str(k)})}),
-                     encoding="utf-8")
-    except Exception as exc:
-        log.warning("marker preferences not saved: %s", exc)
+    _write("ignored_keys", keys, path)
+
+
+def load_ignored_channels(path: "Optional[Path]" = None) -> "set[str]":
+    """The channels (marker, keyboard or waveform) whose events are not used
+    for suggestions nor as stim markers ({} when none was chosen)."""
+    return {str(k) for k in _read(path).get("ignored_channels", []) if str(k)}
+
+
+def save_ignored_channels(channels: "Iterable[str]", path: "Optional[Path]" = None) -> None:
+    _write("ignored_channels", channels, path)
 
 
 def is_ignored(channel: str, code: str, ignored: "set[str]") -> bool:
@@ -54,7 +74,10 @@ def keep_markers(markers: "Mapping[str, Sequence[float]]",
     ({channel: [code]}, same order); unchanged when nothing is ignored or a
     channel has no codes."""
     out: "dict[str, list[float]]" = {}
+    skip = load_ignored_channels()
     for ch, times in (markers or {}).items():
+        if ch in skip:
+            continue
         cs = (codes or {}).get(ch)
         if not ignored or not is_keyboard_channel(ch) or cs is None or len(cs) != len(times):
             out[ch] = list(times)
