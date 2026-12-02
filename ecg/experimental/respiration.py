@@ -7,7 +7,8 @@ EMG). The bursts are found from that activity only, not from the beats:
 1. band-pass the trace in the EMG band (150–900 Hz by default) and blank
    the QRS / T of every accepted beat (−15 ms to +35 ms around the R peak);
 2. take the RMS of what is left on 10 ms bins (an envelope at 100 Hz),
-   samples beyond 6 robust SD left out so that a QRS residue does not count;
+   samples beyond 6 robust SD next to the blanked span (10 ms) left out so
+   that a QRS residue does not count;
 3. smooth the envelope (0.3–8 Hz), find its dominant rhythm (Welch, within
    *rate_range_hz*), and keep one envelope peak per cycle: peaks at least
    0.6 cycle apart (of the fastest local rhythm, found on 30 s windows) and
@@ -50,6 +51,8 @@ class Breaths:
     smooth: np.ndarray            # 0.3–8 Hz band-passed envelope
     dominant_hz: float
     notes: "list[str]" = field(default_factory=list)
+    # each burst's RMS above the median level (sighs keep their size here)
+    amplitude: np.ndarray = field(default_factory=lambda: np.array([]))
 
     @property
     def n(self) -> int:
@@ -95,9 +98,11 @@ def _robust_sd(x: np.ndarray) -> float:
 
 def emg_envelope(signal: np.ndarray, fs: float, rpeaks: "Optional[Sequence[int]]",
                  band: "tuple[float, float]" = EMG_BAND_HZ,
-                 blank_ms: "tuple[float, float]" = QRS_BLANK_MS
-                 ) -> "tuple[np.ndarray, np.ndarray]":
-    """(times, RMS envelope at ENV_FS) of the activity between the beats."""
+                 blank_ms: "tuple[float, float]" = QRS_BLANK_MS,
+                 with_amplitude: bool = False) -> "tuple[np.ndarray, ...]":
+    """(times, RMS envelope at ENV_FS) of the activity between the beats;
+    with *with_amplitude*, also the envelope for the bursts' amplitude (the
+    large samples kept, but next to the beats)."""
     x = np.asarray(signal, dtype=np.float64)
     fs = float(fs)
     hi = min(band[1], 0.45 * fs)
@@ -115,20 +120,36 @@ def emg_envelope(signal: np.ndarray, fs: float, rpeaks: "Optional[Sequence[int]]
         idx = (pk[:, None] + offs[None, :]).ravel()
         keep[idx[(idx >= 0) & (idx < len(x))]] = False
     sd = _robust_sd(hp[keep]) or float(np.std(hp)) or 1.0
-    keep &= np.abs(hp) <= 6.0 * sd
+    big = np.abs(hp) > 6.0 * sd
+    # Detection: every sample beyond 6 robust SD left out (QRS residues).
+    keep_det = keep & ~big
+    # Amplitude: only those within 10 ms of the blanked span (a sigh's
+    # burst is large too).
+    near = np.zeros(len(x), dtype=bool)
+    if rpeaks is not None and len(rpeaks):
+        m = int(round(0.010 * fs))
+        offs = np.arange(-a - m, b + m)
+        idx = (pk[:, None] + offs[None, :]).ravel()
+        near[idx[(idx >= 0) & (idx < len(x))]] = True
+    keep_amp = keep & ~(near & big)
     step = max(1, int(round(fs / ENV_FS)))
     n = len(x) // step
     if n < 4:
         raise ValueError("The trace is too short.")
-    e2 = np.where(keep, hp * hp, 0.0)[:n * step].reshape(n, step)
-    cnt = keep[:n * step].reshape(n, step).sum(1)
-    ok = cnt >= max(1, step // 4)
-    env = np.full(n, np.nan)
-    env[ok] = np.sqrt(e2[ok].sum(1) / cnt[ok])
     tt = (np.arange(n) + 0.5) * step / fs
-    if ok.sum() < 4:
-        raise ValueError("Too little signal between the beats.")
-    env = np.interp(tt, tt[ok], env[ok])
+
+    def rms(mask: np.ndarray) -> np.ndarray:
+        e2 = np.where(mask, hp * hp, 0.0)[:n * step].reshape(n, step)
+        cnt = mask[:n * step].reshape(n, step).sum(1)
+        ok = cnt >= max(1, step // 4)
+        if ok.sum() < 4:
+            raise ValueError("Too little signal between the beats.")
+        env = np.full(n, np.nan)
+        env[ok] = np.sqrt(e2[ok].sum(1) / cnt[ok])
+        return np.interp(tt, tt[ok], env[ok])
+    env = rms(keep_det)
+    if with_amplitude:
+        return tt, env, rms(keep_amp)
     return tt, env
 
 
@@ -200,20 +221,28 @@ def detect_breaths(signal: np.ndarray, fs: float, rpeaks: "Optional[Sequence[int
                    k_prominence: float = 0.5,
                    blank_ms: "tuple[float, float]" = QRS_BLANK_MS) -> Breaths:
     """The breathing bursts of *signal* (see the module docstring)."""
-    tt, env = emg_envelope(signal, fs, rpeaks, band=band, blank_ms=blank_ms)
+    tt, env, env_amp = emg_envelope(signal, fs, rpeaks, band=band, blank_ms=blank_ms,
+                                    with_amplitude=True)
     notes: "list[str]" = []
     smooth = _smooth(env)
     dom, _r = _dominant(smooth, rate_range_hz)
     pk, prom = _find(tt, smooth, _local_fastest(smooth, rate_range_hz), k_prominence)
+    amp = np.zeros(len(pk))
     if len(pk):
         _w, _h, left, right = peak_widths(smooth, pk, rel_height=0.5)
         t_on, t_off = np.interp(left, np.arange(len(tt)), tt), np.interp(right, np.arange(len(tt)), tt)
+        # each burst's amplitude: its RMS above the median level, on the
+        # envelope that keeps the large samples
+        base = float(np.median(env_amp))
+        for i, (l_, r_) in enumerate(zip(left, right)):
+            seg = env_amp[int(np.floor(l_)):int(np.ceil(r_)) + 1]
+            amp[i] = max(0.0, float(np.sqrt(np.mean(seg * seg))) - base) if len(seg) else 0.0
     else:
         t_on = t_off = np.array([])
         notes.append("No breathing burst found.")
     return Breaths(t_peak=tt[pk], t_on=np.asarray(t_on), t_off=np.asarray(t_off),
                    prominence=np.asarray(prom, dtype=float), env_t=tt, envelope=env,
-                   smooth=smooth, dominant_hz=dom, notes=notes)
+                   smooth=smooth, dominant_hz=dom, notes=notes, amplitude=amp)
 
 
 # ── per-recording settings ──────────────────────────────────────────────
@@ -351,3 +380,86 @@ def auto_tune(signal: np.ndarray, fs: float, rpeaks: "Sequence[int]",
     assert best_k is not None
     return Tuning(band=band, blank_ms=blank, k=best_k[1], rhythmicity=rh,
                   regularity=best_k[2], tried=tried)
+
+
+# ── metrics over a window ───────────────────────────────────────────────
+
+PAUSE_FACTOR = 2.0      # an interval ≥ 2× the local median interval: a pause
+SIGH_FACTOR = 2.5       # a burst ≥ 2.5× the median amplitude: a sigh
+
+# (key, name, unit) of breath_metrics, in display order. The names all say
+# "breath" / "breathing" (ecg.core.metric_families files them under Breathing).
+BREATH_METRICS: "list[tuple[str, str, str]]" = [
+    ("br_rate",     "Breathing rate (median)",   "/min"),
+    ("br_rate_mean", "Breathing rate (mean)",    "/min"),
+    ("br_iv_mean",  "Breath interval, mean",     "ms"),
+    ("br_iv_sd",    "Breath interval SD",        "ms"),
+    ("br_iv_cv",    "Breath interval CV",        "%"),
+    ("br_iv_rmssd", "Breath interval RMSSD",     "ms"),
+    ("br_burst_ms", "Breath burst duration",     "ms"),
+    ("br_amp",      "Breath burst amplitude",    ""),
+    ("br_pauses",   "Breathing pauses (n)",      ""),
+    ("br_pause_rate", "Breathing pauses",        "/min"),
+    ("br_sighs",    "Breath sighs (n)",          ""),
+    ("br_n",        "Breaths (n)",               ""),
+]
+
+
+def _local_median(iv: np.ndarray, half: int = 4) -> np.ndarray:
+    return np.array([np.median(iv[max(0, j - half):j + half + 1]) for j in range(len(iv))])
+
+
+def pauses_and_sighs(res: Breaths) -> "tuple[np.ndarray, np.ndarray]":
+    """(boolean per interval: a pause, boolean per breath: a sigh)."""
+    iv = res.intervals
+    pause = iv >= PAUSE_FACTOR * _local_median(iv) if len(iv) > 2 else np.zeros(len(iv), bool)
+    pr = res.amplitude if len(res.amplitude) == res.n else res.prominence
+    med = float(np.median(pr)) if len(pr) else 0.0
+    sigh = (pr >= SIGH_FACTOR * med if len(pr) > 2 and med > 0
+            else np.zeros(len(pr), bool))
+    return pause, sigh
+
+
+def breath_metrics(res: "Optional[Breaths]", t_lo: float = 0.0,
+                   t_hi: "Optional[float]" = None) -> "dict[str, float]":
+    """BREATH_METRICS of the breaths whose peak lies in [t_lo, t_hi) (seconds
+    from the start of the trace; t_hi None = its end). An interval counts
+    when both its breaths are inside; nan where too few breaths."""
+    out = {k: float("nan") for k, _n, _u in BREATH_METRICS}
+    if res is None or not res.n:
+        out["br_n"] = 0.0
+        return out
+    hi = float(res.env_t[-1]) if t_hi is None else float(t_hi)
+    m = (res.t_peak >= t_lo) & (res.t_peak < hi)
+    n = int(m.sum())
+    out["br_n"] = float(n)
+    pause_all, sigh_all = pauses_and_sighs(res)
+    idx = np.flatnonzero(m)
+    out["br_sighs"] = float(sigh_all[idx].sum()) if n else 0.0
+    if n:
+        out["br_burst_ms"] = float(np.median(res.duration_ms[idx]))
+        amp = res.amplitude if len(res.amplitude) == res.n else res.prominence
+        out["br_amp"] = float(np.median(amp[idx]))
+    # intervals whose two breaths are in the window
+    iv_m = m[:-1] & m[1:]
+    iv = res.intervals[iv_m]
+    if len(iv) >= 1:
+        out["br_rate"] = 60.0 / float(np.median(iv))
+        out["br_rate_mean"] = 60.0 / float(np.mean(iv))
+        out["br_iv_mean"] = 1000.0 * float(np.mean(iv))
+        out["br_pauses"] = float(pause_all[iv_m].sum())
+        dur_min = (min(hi, float(res.t_peak[idx[-1]])) - max(t_lo, float(res.t_peak[idx[0]]))) / 60
+        out["br_pause_rate"] = out["br_pauses"] / dur_min if dur_min > 0 else float("nan")
+    if len(iv) >= 2:
+        out["br_iv_sd"] = 1000.0 * float(np.std(iv, ddof=1))
+        out["br_iv_cv"] = 100.0 * float(np.std(iv, ddof=1) / np.mean(iv))
+        d = np.diff(iv)
+        out["br_iv_rmssd"] = 1000.0 * float(np.sqrt(np.mean(d * d)))
+    return out
+
+
+def rate_series(res: Breaths) -> "tuple[np.ndarray, np.ndarray]":
+    """(time of each breath from the second, breaths / min of its interval)."""
+    if res.n < 2:
+        return np.array([]), np.array([])
+    return res.t_peak[1:], 60.0 / res.intervals

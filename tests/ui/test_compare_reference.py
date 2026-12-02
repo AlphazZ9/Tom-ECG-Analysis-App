@@ -241,8 +241,8 @@ def test_pairs_mode_draws_one_tachogram_panel_per_pair(tab, monkeypatch):
     drawn = []
     real = cs.draw_rr_tachograms
 
-    def _spy(fig, segs, colors, comparators=None, names=None):
-        axes = real(fig, segs, colors, comparators, names)
+    def _spy(fig, segs, colors, comparators=None, names=None, quantity="rr"):
+        axes = real(fig, segs, colors, comparators, names, quantity)
         drawn.append(axes)
         return axes
     monkeypatch.setattr(cs, "draw_rr_tachograms", _spy)
@@ -264,3 +264,33 @@ def test_pairs_mode_draws_one_tachogram_panel_per_pair(tab, monkeypatch):
     frame.update()
     assert len(drawn[-1]) == 1
 
+
+
+def test_breathing_rows_once_breaths_are_found(tab):
+    """Breaths found on the current peaks (Breathing tab): a Breathing
+    section in the table, its values per segment, and in the export."""
+    from ecg.experimental.respiration import Breaths
+    app, frame = tab
+    _run(app, frame, [("S1", 0, 300), ("S2", 300, 600)])
+    assert "BREATHING" not in _table_text(frame)
+    # 2 Hz breathing during S1, 3 Hz during S2
+    t = np.r_[np.arange(0.25, 300, 0.5), np.arange(300.2, 600, 1 / 3)]
+    n = len(t)
+    app.analysis.breathing = Breaths(
+        t_peak=t, t_on=t - 0.05, t_off=t + 0.05, prominence=np.ones(n), env_t=np.array([0., 600.]),
+        envelope=np.zeros(2), smooth=np.zeros(2), dominant_hz=2.0, amplitude=np.ones(n))
+    app.detection = SimpleNamespace(rpeaks_ok=app._rpeaks_ok)
+    app.analysis.breathing_basis = len(app._rpeaks_ok)
+    app._refresh_compare_breathing()
+    txt = _table_text(frame)
+    assert "BREATHING" in txt and "Breathing rate (median)" in txt
+    res = app.analysis.last_comparison
+    assert res.segs[0]["br_rate"] == pytest.approx(120, abs=0.5)
+    assert res.segs[1]["br_rate"] == pytest.approx(180, abs=0.5)
+    assert ("br_rate", "Breathing rate (median)", "/min") in list(res.metrics)
+    from ecg.io.segment_export import comparison_frame
+    assert any("Breathing rate" in str(v) for v in comparison_frame(res).iloc[:, 0])
+    # breaths found on other peaks: not used for a new run
+    app.analysis.breathing_basis = 3
+    _run(app, frame, [("S1", 0, 300), ("S2", 300, 600)])
+    assert "br_rate" not in app.analysis.last_comparison.segs[0]

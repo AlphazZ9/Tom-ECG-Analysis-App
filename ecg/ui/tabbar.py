@@ -33,6 +33,8 @@ HEAD_GAP = 4
 # The heads' side padding when a window is too narrow for the mockup's 16 px
 # (eight tabs on a 1280 px screen).
 HEAD_PAD_TIGHT = 10
+# ... and when even that is too wide (nine tabs on a 1280 px screen).
+HEAD_PAD_MIN = 6
 
 
 def state_color(state: str) -> str:
@@ -242,7 +244,7 @@ class TabBar(ctk.CTkFrame):
         """The legend is packed before the heads (it docks right), so on a
         narrow window it took the heads' room and squeezed the last tabs.
         First its texts go (the glyphs stay, and each head's hint says its
-        state in words), then the heads' padding narrows from 16 to 10 px;
+        state in words), then the heads' padding narrows from 16 to 10, then 6 px;
         both come back when the window is wide again. This changes only on a
         window resize (or a tab added), never while working."""
         try:
@@ -262,8 +264,10 @@ class TabBar(ctk.CTkFrame):
                 compact, pad = False, HEAD_PAD
             elif fits(HEAD_PAD, False):
                 compact, pad = True, HEAD_PAD
-            else:
+            elif fits(HEAD_PAD_TIGHT, False):
                 compact, pad = True, HEAD_PAD_TIGHT
+            else:
+                compact, pad = True, HEAD_PAD_MIN
             if compact != self._legend_compact:
                 self._legend_compact = compact
                 for glyph, text in self._legend:

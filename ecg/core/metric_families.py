@@ -28,6 +28,7 @@ FREQUENCY = "HRV frequency domain"
 NONLINEAR = "HRV non-linear"
 ASYMMETRY = "RR asymmetry"
 AUTONOMIC = "Autonomic"
+BREATHING = "Breathing"
 INTERVALS = "ECG intervals"
 EVENTS = "Abnormal events"
 QUALITY = "Quality"
@@ -38,7 +39,7 @@ OTHER = "Other"
 # frequency, non-linear) after the heart rate, then the other modules; the
 # amount of data (beats, duration, blocks) last: it is not an outcome.
 FAMILIES = (HEART_RATE, TIME_DOMAIN, FREQUENCY, NONLINEAR, ASYMMETRY, AUTONOMIC,
-            INTERVALS, EVENTS, QUALITY, DATA, OTHER)
+            BREATHING, INTERVALS, EVENTS, QUALITY, DATA, OTHER)
 
 # MetricRow.group -> family. The RR exclusion rows sit in "Heart rate" in the
 # metric table (they come from the same report), but are about data quality.
@@ -75,6 +76,9 @@ _NK_FREQ = re.compile(r"^HRV_(ULF|VLF|LF|HF|VHF|TP|LFHF|LFn|HFn|LnHF|\w*peak)$")
 _I = re.IGNORECASE
 # (family, pattern), tried in this order.
 _RULES = (
+    # First: "Breathing pauses" or "Breath burst duration" are breathing, not
+    # Abnormal events or Data analysed.
+    (BREATHING, re.compile(r"\bbreath", _I)),
     (QUALITY, re.compile(r"quality|correlation|exclud|artifact|artefact|removed|coverage|"
                          r"poor-shape|below 0\.9|\bbound\b|duplicate|non-physio|ectopic", _I)),
     (AUTONOMIC, re.compile(r"\br?c[sp]i\b|\bsd0[12]\b|\bd0\b|^d$|\bccd\b|autonomic", _I)),

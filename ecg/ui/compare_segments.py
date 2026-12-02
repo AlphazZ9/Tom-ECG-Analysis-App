@@ -63,7 +63,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("ecg")
 
-_VIEWS = ("rr", "poincare")
+_VIEWS = ("rr", "hr", "poincare")
 
 
 _NO_CONFIG = "(no configuration saved)"
@@ -209,7 +209,7 @@ def normalize_compare_setup(raw: "Any") -> "Optional[dict]":
     UI rebuild), checked: {"rows": [[label, from, to], ...] (1 to
     MAX_SEGMENTS, from / to a number or, typed but not valid, the text),
     "block_s" (text), "ref" (a segment index, PAIRWISE or PAIRS), "view"
-    ("rr" / "poincare"), "jitter" (bool), "run": the windows and block
+    ("rr" / "hr" / "poincare"), "jitter" (bool), "run": the windows and block
     length of the comparison shown ({"rows": [[label, lo, hi]...],
     "block_s"}) or None, "ran": whether there is one, "stim": the Stim at
     entry, text, "" when empty}. None when *raw* is not one (an older session: the
@@ -293,11 +293,13 @@ def tachogram_groups(n: int, comparators: "Optional[list[Optional[int]]]" = None
 
 def draw_rr_tachograms(fig, segs: "list[dict]", colors: "list[str]",
                        comparators: "Optional[list[Optional[int]]]" = None,
-                       names: "Optional[list[str]]" = None) -> list:
-    """The RR tachograms of *segs* on *fig*, one after the other (not
+                       names: "Optional[list[str]]" = None, quantity: str = "rr") -> list:
+    """The RR tachograms (*quantity* "rr") or the HR tachograms ("hr": the
+    instantaneous heart rate, 60000 / RR, bpm) of *segs* on *fig*, one after
+    the other (not
     superimposed): the segments of a panel placed end to end in the order
     of their start, a dashed line between them, each with its name, its
-    real time span and its mean RR (dashed). In Pairs mode one panel per
+    real time span and its mean (dashed). In Pairs mode one panel per
     pair, stacked, sharing the RR scale so the pairs compare at a glance
     (the Y-scale bar and the wheel zoom then act on every panel). Returns
     the axes."""
@@ -316,19 +318,22 @@ def draw_rr_tachograms(fig, segs: "list[dict]", colors: "list[str]",
             t, r = np.asarray(s["t_rr"], dtype=float), np.asarray(s["rr_ms"], dtype=float)
             if not (len(t) and len(r)):
                 continue
+            if quantity == "hr":
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    r = np.where(r > 0, 60000.0 / r, np.nan)
             span = float(t[-1] - t[0]) or 1.0
             gap = gap if gap is not None else 0.02 * span
             if n_ and ticks:
                 ax.axvline(x0 - gap / 2, color=PLOT.get("muted", "#888"), lw=0.8, ls="--")
             x = t - t[0] + x0
             ax.plot(x, r, color=c, lw=1.0, alpha=0.9, label=names[i])
-            ax.hlines(float(np.mean(r)), x0, x0 + span, color=c, lw=1.0, ls="--", alpha=0.6)
+            ax.hlines(float(np.nanmean(r)), x0, x0 + span, color=c, lw=1.0, ls="--", alpha=0.6)
             ax.text(x0 + span / 2, 1.0, f"{names[i]}  ({t[0]:.0f}–{t[-1]:.0f} s)",
                     transform=ax.get_xaxis_transform(), ha="center", va="bottom",
                     fontsize=8, color=c, clip_on=False)
             ticks.append((x0, t[0]))
             x0 += span + gap
-        ax.set_ylabel("RR (ms)", fontsize=9)
+        ax.set_ylabel("HR (bpm)" if quantity == "hr" else "RR (ms)", fontsize=9)
         if len(groups) > 1:
             ax.set_title(f"{names[grp[1]]} vs {names[grp[0]]}" if len(grp) == 2
                          else names[grp[0]], loc="left", fontsize=9, pad=14)
@@ -1022,7 +1027,8 @@ class CompareSegmentsMixin:
             if _state["segs"] is not None:
                 _redraw_plot()
 
-        for mode, text in (("rr", "RR tachograms"), ("poincare", "Poincaré")):
+        for mode, text in (("rr", "RR tachograms"), ("hr", "HR tachograms"),
+                           ("poincare", "Poincaré")):
             b = ctk.CTkButton(view_bar, text=text, width=0, command=lambda m=mode: _set_view(m),
                               **{**button_style("secondary"), **toggle_style(mode == "rr")})
             b.pack(side="left", padx=(0, SPACE_S))
@@ -1105,6 +1111,44 @@ class CompareSegmentsMixin:
 
         _METRICS: "list[tuple[str, str, str]]" = list(self._SEGMENT_TABLE_METRICS)
 
+        def _metrics_now(segs: "list[dict]") -> "list[tuple[str, str, str]]":
+            """The table's metrics: the Breathing rows too once the segments
+            carry them (breaths found on the Breathing tab)."""
+            from ecg.experimental.respiration import BREATH_METRICS
+            if any("br_n" in s_ for s_ in segs):
+                return _METRICS + list(BREATH_METRICS)
+            return list(_METRICS)
+
+        def _add_breathing(segs: "list[dict]") -> bool:
+            """Each segment's breathing metrics, from the breaths of the
+            Breathing tab when they were found on the current peaks; True
+            when added (any former ones are removed otherwise)."""
+            from ecg.experimental.respiration import BREATH_METRICS, breath_metrics
+            br = getattr(self.analysis, "breathing", None)
+            det = getattr(self, "detection", None)
+            rp_now = getattr(det, "rpeaks_ok", None)
+            n_now = 0 if rp_now is None else len(rp_now)
+            ok = br is not None and getattr(self.analysis, "breathing_basis", None) == n_now
+            for s_ in segs:
+                for key, _n, _u in BREATH_METRICS:
+                    s_.pop(key, None)
+                if ok:
+                    s_.update(breath_metrics(br, float(s_.get("t_lo", 0.0)),
+                                             float(s_.get("t_hi", 0.0))))
+            return ok
+
+        def _refresh_breathing_rows() -> None:
+            """New breaths (Breathing tab): the table of the last run gains or
+            updates its Breathing rows."""
+            if not tbl.winfo_exists() or not _state.get("segs"):
+                return
+            _add_breathing(_state["segs"])
+            res_ = self.analysis.last_comparison
+            if res_ is not None:
+                res_.metrics = _metrics_now(_state["segs"])
+            _render_comparison()
+        self._refresh_compare_breathing = _refresh_breathing_rows
+
         def _fmt(v: "Any") -> str:
             try:
                 fv = float(v)
@@ -1120,7 +1164,7 @@ class CompareSegmentsMixin:
             return (100.0 * (vb - va) / abs(va)
                     if np.isfinite(va) and np.isfinite(vb) and abs(va) > 1e-9 else float("nan"))
 
-        _COUNT_KEYS = {"n_beats", "n_blocks", "duration_s"}
+        _COUNT_KEYS = {"n_beats", "n_blocks", "duration_s", "br_n", "br_pauses", "br_sighs"}
 
         def _fmt_cell(key: str, v: float) -> str:
             if key in _COUNT_KEYS and np.isfinite(v) and float(v).is_integer():
@@ -1207,7 +1251,7 @@ class CompareSegmentsMixin:
             # One section per metric family (Heart rate, HRV time domain...),
             # each under its header, the metrics in their order inside.
             n_lines = 1 + n_head
-            sections = by_family(_METRICS, lambda m: family_of(m[1]))
+            sections = by_family(_metrics_now(segs), lambda m: family_of(m[1]))
             for fam, items in sections:
                 tbl.insert("end", "\n" + fam.upper(), "family")
                 n_lines += 1 + len(items)
@@ -1244,11 +1288,11 @@ class CompareSegmentsMixin:
                 tbl.insert("end", "\t" + txt, ("delta",) + line)
 
         def _rr_drawer(segs: "list[dict]", colors: "list[str]",
-                       comps: "Optional[list[Optional[int]]]" = None):
-            """The RR tachograms of *segs*, as a draw function: end to end,
-            or one panel per pair when *comps* are Pairs (draw_rr_tachograms)."""
+                       comps: "Optional[list[Optional[int]]]" = None, quantity: str = "rr"):
+            """The RR (or HR) tachograms of *segs*, as a draw function: end to
+            end, or one panel per pair when *comps* are Pairs (draw_rr_tachograms)."""
             names = _seg_names(segs)
-            return lambda fig: draw_rr_tachograms(fig, segs, colors, comps, names)
+            return lambda fig: draw_rr_tachograms(fig, segs, colors, comps, names, quantity)
 
         def _redraw_plot() -> None:
             segs = _state["segs"]
@@ -1261,7 +1305,7 @@ class CompareSegmentsMixin:
                     fig, segs, colors, jitter=self._compare_jitter, ncols=ncols))
             else:
                 _view["ncols"] = None
-                plot_slot.update(_rr_drawer(segs, colors, _cur_comps(segs)))
+                plot_slot.update(_rr_drawer(segs, colors, _cur_comps(segs), _view["mode"]))
 
         def _show_flags(flags: "list[list[str]]") -> None:
             for r, fl in zip(seg_rows, flags):
@@ -1339,7 +1383,7 @@ class CompareSegmentsMixin:
             res_.comparators, res_.cmps, res_.flags = list(comps), cmps, flags
             _render_comparison()
             # Pairs draws one tachogram panel per pair, the other modes one.
-            if _view["mode"] == "rr":
+            if _view["mode"] in ("rr", "hr"):
                 _redraw_plot()
 
         cb_ref.configure(command=_on_ref_pick)
@@ -1438,11 +1482,12 @@ class CompareSegmentsMixin:
                 return
             run_spec = {"rows": [[str(lbl), float(lo), float(hi)] for lbl, lo, hi in windows],
                         "block_s": float(block_s)}
+            _add_breathing(segs)
             _state.update(segs=segs, cmps=cmps, flags=flags, run=run_spec)
             # Kept for the exports here and the main ones (Report tab),
             # with the recording state it rests on (_current_comparison).
             self.analysis.last_comparison = ComparisonResult(
-                segs=segs, metrics=list(_METRICS), cmps=cmps, flags=flags,
+                segs=segs, metrics=_metrics_now(segs), cmps=cmps, flags=flags,
                 template="", subject=_subject(),
                 filepath=self.signal.filepath or "", event=None,
                 artefact_margin_s=None, block_s=block_s,
@@ -1570,7 +1615,7 @@ class CompareSegmentsMixin:
             if res_ is None:
                 return
             path = filedialog.asksaveasfilename(
-                parent=win, title="Save the comparison figures (tachograms and Poincaré)",
+                parent=win, title="Save the comparison figures (RR / HR tachograms and Poincaré)",
                 defaultextension=".png", initialfile=_base_name() + ".png",
                 confirmoverwrite=False,
                 filetypes=[("PNG image (300 dpi)", "*.png"), ("PDF (vector)", "*.pdf"),
@@ -1595,6 +1640,8 @@ class CompareSegmentsMixin:
             for suffix, figsize, draw in (
                     ("_tachograms", (10, 4 if n_tacho == 1 else 3 * n_tacho),
                      _rr_drawer(segs_, colors, res_.comps)),
+                    ("_hr_tachograms", (10, 4 if n_tacho == 1 else 3 * n_tacho),
+                     _rr_drawer(segs_, colors, res_.comps, "hr")),
                     ("_poincare", (4 * p_cols, 4.6 * n_rows),
                      lambda fig: draw_poincare_set(fig, segs_, colors, title=_subject(),
                                                    jitter=self._compare_jitter,
@@ -1679,7 +1726,7 @@ class CompareSegmentsMixin:
                  "Its whole-recording metrics, time course, annotations and event-locked "
                  "results go to the same table, for the Group tab."),
                 ("Figures…", _export_figures,
-                 "The tachograms and the Poincaré plots, 300 dpi PNG or vector PDF / SVG"),
+                 "The RR and HR tachograms and the Poincaré plots, 300 dpi PNG or vector PDF / SVG"),
                 ("📋  Copy table", _copy_table,
                  "The metric table as tab-separated text: paste it into Excel or Prism"),
                 ("Prism…", _export_prism,

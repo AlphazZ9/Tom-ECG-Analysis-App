@@ -83,3 +83,45 @@ def test_blanking_window_covers_the_qrs():
     # the synthetic QRS spans −3 to +6 ms, plus the ringing of the 50 Hz
     # high-pass around it; well short of the 35 ms default after the R
     assert 5.0 <= pre <= 30.0 and 10.0 <= post <= 30.0
+
+
+def test_breath_metrics_over_windows():
+    from ecg.experimental.respiration import BREATH_METRICS, breath_metrics
+    x, pk, t_b = _trace(dur=60.0)
+    r = detect_breaths(x, FS, pk)
+    whole = breath_metrics(r)
+    assert set(whole) == {k for k, _n, _u in BREATH_METRICS}
+    assert whole["br_rate"] == pytest.approx(120, abs=4)
+    assert whole["br_n"] == r.n and whole["br_iv_cv"] < 10
+    first = breath_metrics(r, 0.0, 30.0)
+    assert abs(first["br_n"] - 60) <= 2 and first["br_rate"] == pytest.approx(120, abs=4)
+    empty = breath_metrics(r, 100.0, 200.0)
+    assert empty["br_n"] == 0 and np.isnan(empty["br_rate"])
+    assert breath_metrics(None)["br_n"] == 0
+
+
+def test_a_pause_and_a_sigh_are_found():
+    from ecg.experimental.respiration import breath_metrics, pauses_and_sighs
+    x, pk, t_b = _trace(dur=40.0, seed=2)
+    rng = np.random.default_rng(9)
+    # a 1.5 s pause: no burst between 20 and 21.5 s (remove the bursts there)
+    for tb in t_b[(t_b > 20.05) & (t_b < 21.45)]:
+        a, b = int((tb - 0.07) * FS), int((tb + 0.07) * FS)
+        x[a:b] = 0.02 * rng.standard_normal(b - a)
+    # a sigh: one burst 4× stronger
+    tb = t_b[10]
+    a, b = int((tb - 0.06) * FS), int((tb + 0.06) * FS)
+    x[a:b] += 1.0 * rng.standard_normal(b - a) * np.hanning(b - a)
+    r = detect_breaths(x, FS, pk)
+    pause, sigh = pauses_and_sighs(r)
+    assert pause.sum() == 1 and 21.4 < r.t_peak[1:][pause][0] < 22.0   # the breath ending it
+    assert sigh.sum() >= 1 and np.min(np.abs(r.t_peak[sigh] - tb)) < 0.05
+    m = breath_metrics(r)
+    assert m["br_pauses"] == 1 and m["br_sighs"] >= 1
+
+
+def test_breathing_is_its_own_family():
+    from ecg.core.metric_families import BREATHING, family_of
+    from ecg.experimental.respiration import BREATH_METRICS
+    assert {family_of(n) for _k, n, _u in BREATH_METRICS} == {BREATHING}
+    assert family_of("Pause duration") != BREATHING and family_of("Mean RR") != BREATHING
