@@ -413,7 +413,9 @@ value without the 2 % most extreme pairs — a few missed or extra beats drive
 it: check the peaks before using that segment.
 
 **RR tachograms / Poincaré** switches the plot. The tachograms are
-superimposed on one plot (time within each segment), except when **Δ %
+drawn one after the other on one plot, in time order (Pre then Post, a dashed
+line between them, each labelled with its name and window, its mean RR as a
+dashed line), except when **Δ %
 against:** is *Pairs (2 vs 1, 4 vs 3, 6 vs 5)*: each pair then gets its own
 panel ("Post Stim 1min vs Pre Stim 1min"; an odd last segment alone), so
 windows of different pairs and durations are never drawn together; the panels

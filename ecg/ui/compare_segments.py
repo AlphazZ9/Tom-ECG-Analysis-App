@@ -279,7 +279,7 @@ def tachogram_groups(n: int, comparators: "Optional[list[Optional[int]]]" = None
     """The segments each RR tachogram panel shows: in Pairs mode
     (comparators_reference == PAIRS) one panel per pair, (comparator,
     segment), and an odd segment left alone in its own; otherwise one panel
-    with every segment superimposed."""
+    with every segment, end to end."""
     if n <= 0:
         return []
     if comparators is not None and len(comparators) == n \
@@ -294,11 +294,13 @@ def tachogram_groups(n: int, comparators: "Optional[list[Optional[int]]]" = None
 def draw_rr_tachograms(fig, segs: "list[dict]", colors: "list[str]",
                        comparators: "Optional[list[Optional[int]]]" = None,
                        names: "Optional[list[str]]" = None) -> list:
-    """The RR tachograms of *segs* on *fig*: all superimposed on one axes,
-    or, in Pairs mode, one axes per pair (the two superimposed, titled
-    "B vs A") stacked vertically, sharing the RR scale so the pairs compare
-    at a glance (the Y-scale bar and the wheel zoom then act on every
-    panel). Time is within each segment. Returns the axes."""
+    """The RR tachograms of *segs* on *fig*, one after the other (not
+    superimposed): the segments of a panel placed end to end in the order
+    of their start, a dashed line between them, each with its name, its
+    real time span and its mean RR (dashed). In Pairs mode one panel per
+    pair, stacked, sharing the RR scale so the pairs compare at a glance
+    (the Y-scale bar and the wheel zoom then act on every panel). Returns
+    the axes."""
     names = list(names) if names is not None else [str(s.get("label", "")) for s in segs]
     groups = tachogram_groups(len(segs), comparators)
     if not groups:
@@ -306,25 +308,34 @@ def draw_rr_tachograms(fig, segs: "list[dict]", colors: "list[str]",
     axes = list(np.atleast_1d(fig.subplots(len(groups), 1, sharey=True, squeeze=False)).ravel())
     for ax, grp in zip(axes, groups):
         style_axes(ax)
-        drawn = False
-        for i in grp:
+        order = sorted(grp, key=lambda i: (float(segs[i]["t_rr"][0])
+                                           if len(segs[i]["t_rr"]) else float("inf")))
+        x0, gap, ticks = 0.0, None, []
+        for n_, i in enumerate(order):
             s, c = segs[i], colors[i % len(colors)]
-            t, r = s["t_rr"], s["rr_ms"]
-            if len(t) and len(r):
-                ax.plot(t - t[0], r, color=c, lw=1.0, alpha=0.85, label=names[i])
-                ax.axhline(float(np.mean(r)), color=c, lw=1.0, ls="--", alpha=0.5)
-                drawn = True
+            t, r = np.asarray(s["t_rr"], dtype=float), np.asarray(s["rr_ms"], dtype=float)
+            if not (len(t) and len(r)):
+                continue
+            span = float(t[-1] - t[0]) or 1.0
+            gap = gap if gap is not None else 0.02 * span
+            if n_ and ticks:
+                ax.axvline(x0 - gap / 2, color=PLOT.get("muted", "#888"), lw=0.8, ls="--")
+            x = t - t[0] + x0
+            ax.plot(x, r, color=c, lw=1.0, alpha=0.9, label=names[i])
+            ax.hlines(float(np.mean(r)), x0, x0 + span, color=c, lw=1.0, ls="--", alpha=0.6)
+            ax.text(x0 + span / 2, 1.0, f"{names[i]}  ({t[0]:.0f}–{t[-1]:.0f} s)",
+                    transform=ax.get_xaxis_transform(), ha="center", va="bottom",
+                    fontsize=8, color=c, clip_on=False)
+            ticks.append((x0, t[0]))
+            x0 += span + gap
         ax.set_ylabel("RR (ms)", fontsize=9)
-        if len(groups) == 1:
-            ax.set_title("RR intervals — segments superimposed", loc="left", fontsize=9)
-        elif len(grp) == 2:
-            ax.set_title(f"{names[grp[1]]} vs {names[grp[0]]}", loc="left", fontsize=9)
-        else:
-            ax.set_title(names[grp[0]], loc="left", fontsize=9)
-        if drawn:
-            ax.legend(framealpha=0, fontsize=8, labelcolor=PLOT.get("text", "#222"))
+        if len(groups) > 1:
+            ax.set_title(f"{names[grp[1]]} vs {names[grp[0]]}" if len(grp) == 2
+                         else names[grp[0]], loc="left", fontsize=9, pad=14)
+        if x0 > 0:
+            ax.set_xlim(0, x0)
     for ax in axes:
-        ax.set_xlabel("Time within segment (s)", fontsize=9)
+        ax.set_xlabel("Time within each segment, segments end to end (s)", fontsize=9)
     return axes
 
 
@@ -1234,7 +1245,7 @@ class CompareSegmentsMixin:
 
         def _rr_drawer(segs: "list[dict]", colors: "list[str]",
                        comps: "Optional[list[Optional[int]]]" = None):
-            """The RR tachograms of *segs*, as a draw function: superimposed,
+            """The RR tachograms of *segs*, as a draw function: end to end,
             or one panel per pair when *comps* are Pairs (draw_rr_tachograms)."""
             names = _seg_names(segs)
             return lambda fig: draw_rr_tachograms(fig, segs, colors, comps, names)
