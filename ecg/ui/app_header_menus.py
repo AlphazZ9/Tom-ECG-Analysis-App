@@ -49,15 +49,15 @@ class HeaderMenusMixin:
         self.more_menu = Popover(self)
         b = self.more_menu.body
         for text, command in (
-                ("⚙  Parameters…", self._open_params_dialog),
-                ("🎨  Theme…", self._open_theme_dialog),
-                ("☀/☾  Light / dark mode", self._toggle_dark_live)):
+                ("Parameters…", self._open_params_dialog),
+                ("Theme…", self._open_theme_dialog),
+                ("Light / dark mode", self._toggle_dark_live)):
             menu_button(b, text, self._menu_command(self.more_menu, command))
         ctk.CTkFrame(b, height=1, fg_color=BORDER).pack(fill="x", pady=SPACE_XS)
         for text, command in (
                 ("⌨  Keyboard shortcuts  (F1)", self._show_shortcuts_help),
                 ("↺  Reset to mouse ECG defaults", self._reset_params),
-                ("🗑  Clear session cache", self._delete_session)):
+                ("Clear session cache", self._delete_session)):
             menu_button(b, text, self._menu_command(self.more_menu, command))
 
         self.recent_menu = Popover(self, on_open=self._fill_recent_menu)
@@ -154,7 +154,7 @@ class HeaderMenusMixin:
 
         ctk.CTkButton(
             b,
-            text="📝  Notes (this recording)…",
+            text="Notes (this recording)…",
             anchor="w",
             command=self._menu_command(
                           self.recording_sheet, self._open_notes_dialog),

@@ -664,9 +664,9 @@ statistical protocol to the computed indices:
    **annotation**: its **start** is the event onset. Pick all annotations
    or one label in **Events**.
 2. Set **Pre** / **Post** (30 s / 30 s by default) and click
-   **⟳ Compute event-locked**. The per-event table gives the mean of CSI,
+   **Compute event-locked**. The per-event table gives the mean of CSI,
    CPI, HR, D, SD1, SD2 (and LF / HF) over each window and the post − pre
-   delta (**📋 Copy for Excel** copies one row per event). The plot shows
+   delta (**Copy for Excel** copies one row per event). The plot shows
    the group median ± MAD across the recording's events on a −pre…+post
    time axis with the onset at 0, z-scored per recording for display as in
    the paper's figures (**z-score** toggle; the table and tests always use
@@ -682,7 +682,7 @@ statistical protocol to the computed indices:
    population sample. It gives z, the test's p (scipy: exact for small
    samples) and p(z), the normal p of that z (MATLAB `signrank`'s
    approximate p) — the two can fall on either side of 0.05.
-4. **💾 Save to cohort registry** stores the per-event pre / post / delta
+4. **Save to cohort registry** stores the per-event pre / post / delta
    values in the local SQLite registry with the **Subject ID** and
    **Project** of the Recording sheet and the configuration (method, window, ks, kp, pre /
    post) — one row per event and method / window. With the *All* filter,
@@ -699,7 +699,7 @@ CSI and CPI are linear in the gains, so for any pre / post pair
 ΔCSI = −ΔD + ks · ΔSD2 and ΔCPI = ΔD + kp · ΔSD1 (the re-centring constants
 cancel): the stored per-event deltas of D, SD1 and SD2 recompute the
 contrast for any k without reprocessing a recording.
-**⚖ Calibrate ks/kp…** reads the registry (filtered by label and project,
+**Calibrate ks/kp…** reads the registry (filtered by label and project,
 one method / window configuration at a time — never mixed) and plots the
 paired Wilcoxon Z (post vs pre) of CSI and CPI for k = 1–20. It opens on
 the label with the most events — one condition contrast, as the paper's
@@ -738,8 +738,8 @@ Read the curve with three caveats, all shown in the dialog:
 The table gives, at the current gains, n, the median ± MAD before and
 after, z, p, p(z) and the Bonferroni-adjusted p over the two indices.
 **Apply ks = …, kp = …** writes the knee values into the Autonomic view's
-ks / kp entries; nothing is recomputed until you press **⟳ Compute** (then
-⟳ Compute event-locked) — until then the view's status says the entries
+ks / kp entries; nothing is recomputed until you press **Compute** (then
+Compute event-locked) — until then the view's status says the entries
 differ from the displayed result.
 
 ### Exports

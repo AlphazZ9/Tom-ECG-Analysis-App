@@ -26,6 +26,7 @@ from ecg.ui.event_locked_view import (
 )
 from ecg.ui.freshness import UP_TO_DATE, stale_banner_text
 from ecg.ui.plots import CanvasSlot
+from ecg.ui.popover import help_button
 from ecg.ui.tab_keys import (
     MODE_AUTONOMIC, MODE_EPOCHS, MODE_EVENT_LOCKED, MODE_MODULES, MODE_SLIDING,
     TAB_BREATHING, TAB_COMPARE, TAB_GROUP, TAB_REPORT, TAB_TIME_COURSE, TIME_COURSE_MODES, time_course_mode,
@@ -87,7 +88,7 @@ class TabTimeCourseMixin:
         self._time_banner_text.grid(row=0, column=1, sticky="ew", pady=SPACE_XS)
         self.btn_time_recompute = ctk.CTkButton(
             self._time_banner,
-            text="⟳  Recompute",
+            text="Recompute",
             command=self._recompute_time_mode,
             **button_style("primary"),
         )
@@ -256,7 +257,7 @@ class TabTimeCourseMixin:
     def _windowed_compute_button(self: ECGApp, bar, command) -> ctk.CTkButton:
         btn = ctk.CTkButton(
             bar,
-            text="⟳  Compute",
+            text="Compute",
             command=command,
             **button_style("primary"),
         )
@@ -269,7 +270,8 @@ class TabTimeCourseMixin:
         for metric, label in _WINDOW_METRICS:
             cb = ctk.CTkCheckBox(bar, text=label, font=FONT_SMALL, text_color=MUTED,
                                  fg_color=BLUE, checkmark_color="white",
-                                 border_color=BORDER2, width=16)
+                                 border_color=BORDER2, width=16, checkbox_width=18,
+                                 checkbox_height=18, corner_radius=4, border_width=2)
             if metric in defaults:
                 cb.select()
             cb.pack(side="left", padx=(SPACE_S, 0))
@@ -289,10 +291,6 @@ class TabTimeCourseMixin:
         plot_frame.grid_columnconfigure(0, weight=1)
         self._slots[slot] = CanvasSlot(plot_frame, 14, height_in, toolbar=False,
                                        placeholder=placeholder, collapse_empty=True)
-        ctk.CTkLabel(
-            parent, text=ctrl.WINDOWED_LEGEND, font=FONT_HINT, text_color=MUTED, anchor="w",
-            justify="left", wraplength=int(1100 * THEME.font_scale),
-        ).grid(row=row + 1, column=0, sticky="ew", padx=SPACE_M)
         bar = ctk.CTkFrame(parent, fg_color="transparent")
         bar.grid(row=row + 2, column=0, sticky="ew", padx=SPACE_M, pady=(SPACE_XS, 0))
         ctk.CTkLabel(bar, text=table_name, font=FONT_SMALL, text_color=MUTED).pack(side="left")
@@ -303,12 +301,14 @@ class TabTimeCourseMixin:
         box.grid(row=row + 3, column=0, sticky="ew", padx=SPACE_M, pady=(0, SPACE_S))
         btn = ctk.CTkButton(
             bar,
-            text="📋  Copy for Excel",
+            text="Copy for Excel",
             width=160,
             command=lambda: self._copy_tsv(box),
             **button_style("secondary"),
         )
         btn.pack(side="right", padx=(0, SPACE_XS))
+        # How to read the plot: read once, so behind "?" rather than under it.
+        help_button(bar, "Reading the plot", ctrl.WINDOWED_LEGEND, padx=(0, SPACE_S))
         return btn, box
 
     def _build_time_view_epochs(self: ECGApp, parent: ctk.CTkFrame) -> None:
@@ -449,7 +449,7 @@ class TabTimeCourseMixin:
 
         self.btn_auto_compute = ctk.CTkButton(
             run,
-            text="⟳  Compute",
+            text="Compute",
             command=self._compute_autonomic,
             **button_style("primary"),
         )
@@ -490,7 +490,7 @@ class TabTimeCourseMixin:
             self._roll_metrics[metric] = cb
         btn_lw = ctk.CTkButton(
             article_bar,
-            text="⟳  Compute in Sliding",
+            text="Compute in Sliding",
             command=self._compute_rolling_hrv,
             **button_style("secondary"),
         )
@@ -522,7 +522,7 @@ class TabTimeCourseMixin:
                      text_color=MUTED).pack(side="left")
         btn_copy = ctk.CTkButton(
             hdr,
-            text="📋  Copy for Excel",
+            text="Copy for Excel",
             width=160,
             command=lambda: self._copy_tsv(self.txt_autonomic),
             **button_style("secondary"),
@@ -542,7 +542,7 @@ class TabTimeCourseMixin:
     def _calibrate_button(self: ECGApp, parent) -> ctk.CTkButton:
         btn = ctk.CTkButton(
             parent,
-            text="⚖  Calibrate ks/kp…",
+            text="Calibrate ks/kp…",
             command=self._open_calibration,
             **button_style("primary"),
         )
@@ -607,7 +607,7 @@ class TabTimeCourseMixin:
 
         self.btn_evt_compute = ctk.CTkButton(
             bar,
-            text="⟳  Compute event-locked",
+            text="Compute event-locked",
             command=self._compute_event_locked,
             **button_style("primary"),
         )
@@ -676,7 +676,7 @@ class TabTimeCourseMixin:
         bar2.grid(row=3, column=0, sticky="ew")
         btn_save = ctk.CTkButton(
             bar2,
-            text="💾  Save to cohort registry",
+            text="Save to cohort registry",
             command=self._save_event_locked,
             **button_style("primary"),
         )
@@ -703,7 +703,7 @@ class TabTimeCourseMixin:
         # hand, with their own block statistics and Excel export.
         btn_segments = ctk.CTkButton(
             bar3,
-            text="⚖  Compare segments →",
+            text="Compare segments →",
             command=self._open_compare_segments,
             **button_style("primary"),
         )
@@ -724,7 +724,7 @@ class TabTimeCourseMixin:
         self.btn_evt_details.pack(side="left")
         btn_copy = ctk.CTkButton(
             hdr,
-            text="📋  Copy for Excel",
+            text="Copy for Excel",
             width=160,
             command=lambda: self._copy_tsv(self.txt_event_locked),
             **button_style("secondary"),

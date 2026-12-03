@@ -32,7 +32,7 @@ class ParamsDialogMixin:
     def _open_params_dialog(self: ECGApp) -> None:
         """Open a dedicated floating parameters window with all settings clearly grouped."""
         win = ctk.CTkToplevel(self)
-        win.title("⚙  Parameters")
+        win.title("Parameters")
         win.geometry("540x720")
         win.configure(fg_color=PANEL)
         win.resizable(True, True)
@@ -81,13 +81,13 @@ class ParamsDialogMixin:
             return sw
 
         # ── FILE & SUBJECT ─────────────────────────────────────────────────
-        f0 = _sec("📁  File & Subject", BLUE_DARK)
+        f0 = _sec("File & Subject", BLUE_DARK)
         dlg_channel = _row_entry(f0, "Channel name",    "ent_channel")
         dlg_subject = _row_entry(f0, "Subject ID",      "ent_subject")
         ctk.CTkFrame(f0, height=6, fg_color="transparent").pack()
 
         # ── SIGNAL ────────────────────────────────────────────────────────
-        f1 = _sec("📡  Signal", ORANGE_DARK)
+        f1 = _sec("Signal", ORANGE_DARK)
         dlg_fs      = _row_entry(f1, "Sampling rate (Hz)", "ent_fs")
         dlg_t_start = _row_entry(f1, "Start crop (s)",     "ent_t_start")
         dlg_t_end   = _row_entry(f1, "End crop (s)",       "ent_t_end")
@@ -95,7 +95,7 @@ class ParamsDialogMixin:
         ctk.CTkFrame(f1, height=6, fg_color="transparent").pack()
 
         # ── FILTERS ───────────────────────────────────────────────────────
-        f2 = _sec("🔧  Filters", PURPLE)
+        f2 = _sec("Filters", PURPLE)
         dlg_filtering = _row_switch(f2, "Filtering", "sw_filtering")
         dlg_notch     = _row_switch(f2, "Notch 50 Hz", "sw_notch")
         dlg_invert    = _row_switch(f2, "Invert signal polarity", "sw_invert_signal")
@@ -131,7 +131,7 @@ class ParamsDialogMixin:
         # detector had never actually used. They now have exactly one home:
         # the Signal & Detection bar. The SG+Derivative sub-params are
         # mirrored here too (their own home: the Filters popover).
-        f3 = _sec("🔍  Detection (SG options)", RED)
+        f3 = _sec("Detection (SG options)", RED)
         ctk.CTkLabel(f3, text="Min / Max RR, Method and Threshold: the detection bar of Signal & Detection.",
                      font=FONT_KPI_LABEL, text_color=LIGHT,
                      anchor="w", wraplength=480, justify="left").pack(**px, pady=(SPACE_S, 0), fill="x")
@@ -153,7 +153,7 @@ class ParamsDialogMixin:
         dlg_artifact = _row_switch(f4, "Auto-correct when you click Analyze (OFF by default)", "sw_artifact")
         ctk.CTkLabel(
             f4,
-            text="OFF recommended — use '🔍 Review Artifacts' button for full interactive control.\n"
+            text="OFF recommended — use 'Review Artifacts' button for full interactive control.\n"
                  "Auto-correct removes detected ectopic/non-physiological beats without review.",
             font=FONT_KPI_LABEL, text_color=LIGHT,
             anchor="w", wraplength=480, justify="left",

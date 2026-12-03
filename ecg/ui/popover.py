@@ -172,3 +172,29 @@ def menu_button(parent, text: str, command: Callable[[], None]) -> ctk.CTkButton
                         corner_radius=6, command=command)
     btn.pack(fill="x", pady=(0, SPACE_XS))
     return btn
+
+
+def help_button(parent, title: str, text: str, *, side: "str | None" = "right",
+                padx=(4, 0)) -> ctk.CTkButton:
+    """A small "?" button in *parent* opening a Popover with *text*: the
+    place for explanations read once (how to read a plot, what a mark
+    means) that would otherwise sit on screen under every result.
+
+    side=None leaves the button unplaced (for a grid layout).
+    The Popover is kept on the button as ``.help_popover`` (its body can
+    take more widgets) and the text label as ``.help_label``.
+    """
+    from ecg.ui.theme import button_style, FONT_HINT, FONT_SMALL
+    pop = Popover(parent.winfo_toplevel(), title=title)
+    lbl = ctk.CTkLabel(pop.body, text=text, font=FONT_HINT, text_color=TEXT, anchor="w",
+                       justify="left", wraplength=480)
+    lbl.pack(fill="x")
+    btn = ctk.CTkButton(parent, text="?", width=26,
+                        **button_style("secondary", height=26, font=FONT_SMALL,
+                                       corner_radius=13))
+    btn.configure(command=lambda: pop.toggle(btn))
+    if side is not None:
+        btn.pack(side=side, padx=padx)
+    btn.help_popover = pop
+    btn.help_label = lbl
+    return btn

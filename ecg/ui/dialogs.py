@@ -538,7 +538,7 @@ class ArtifactReviewDialog(ctk.CTkToplevel):
 
         ctk.CTkButton(
             nav,
-            text="⚡  Remove All",
+            text="Remove All",
             width=130,
             command=self._remove_all,
             **button_style("primary"),
@@ -913,21 +913,21 @@ class AnnotationManagerDialog(ctk.CTkToplevel):
         ).pack(side="left", padx=(0, 6))
         ctk.CTkButton(
             bar,
-            text="✏  Edit selected",
+            text="Edit selected",
             width=130,
             command=self._edit,
             **button_style("secondary"),
         ).pack(side="left", padx=2)
         ctk.CTkButton(
             bar,
-            text="🗑  Delete selected",
+            text="Delete selected",
             width=140,
             command=self._delete,
             **button_style("danger"),
         ).pack(side="left", padx=(6, 0))
         btn_suggest = ctk.CTkButton(
             bar,
-            text="✨  Suggest from channels…",
+            text="Suggest from channels…",
             width=0,
             command=self._suggest,
             **button_style("secondary"),
@@ -1189,14 +1189,14 @@ class NoiseRegionManagerDialog(ctk.CTkToplevel):
         ).pack(side="left", padx=(0, 6))
         ctk.CTkButton(
             bar,
-            text="✏  Edit selected",
+            text="Edit selected",
             width=130,
             command=self._edit,
             **button_style("secondary"),
         ).pack(side="left", padx=2)
         ctk.CTkButton(
             bar,
-            text="🗑  Delete selected",
+            text="Delete selected",
             width=140,
             command=self._delete,
             **button_style("danger"),
@@ -1354,7 +1354,7 @@ class MLTrainingDialog(ctk.CTkToplevel):
         self.grab_set()
         self.focus_force()
 
-        ctk.CTkLabel(self, text="🤖  ML R-Peak Detector", font=FONT_TITLE,
+        ctk.CTkLabel(self, text="ML R-Peak Detector", font=FONT_TITLE,
                      text_color=TEXT, anchor="w").pack(fill="x", padx=20, pady=(20, 4))
         ctk.CTkLabel(
             self, text="The ML detector learns what an R-peak looks like from "
@@ -1654,7 +1654,7 @@ class MethodAgreementDialog(ctk.CTkToplevel):
         # ── Header ───────────────────────────────────────────────────
         hdr = ctk.CTkFrame(self, fg_color=PANEL, corner_radius=0)
         hdr.pack(fill="x", side="top")
-        ctk.CTkLabel(hdr, text="🔍  Cross-Method Agreement", font=FONT_BTN_PRIMARY,
+        ctk.CTkLabel(hdr, text="Cross-Method Agreement", font=FONT_BTN_PRIMARY,
                      text_color=TEXT, anchor="w").pack(fill="x", padx=16, pady=(12, 2))
         ctk.CTkLabel(
             hdr, text=f"{pct_confirmed:.0f}% of {n_beats} beats confirmed by "
@@ -1800,7 +1800,7 @@ class CohortTrendsDialog(ctk.CTkToplevel):
         self.lift()
         self.focus_force()
 
-        ctk.CTkLabel(self, text="📈  Cohort Trends", font=FONT_BTN_PRIMARY,
+        ctk.CTkLabel(self, text="Cohort Trends", font=FONT_BTN_PRIMARY,
                      text_color=TEXT, anchor="w").pack(fill="x", padx=16, pady=(14, 2))
         ctk.CTkLabel(
             self, text="Heart rate, SDNN, and RMSSD across every saved "
@@ -1918,7 +1918,7 @@ class CalibrationDialog(ctk.CTkToplevel):
     and says so. "Apply" writes the knees into the Autonomic view's
     entries -- after a confirmation when a knee sits on a reversed Z(k)
     stretch or labels are pooled -- and nothing is recomputed until
-    ⟳ Compute is pressed there; the tests at gains chosen on these events
+    Compute is pressed there; the tests at gains chosen on these events
     are then marked in-sample. All statistics are pure helpers in
     ecg.ui.event_locked_view; this window only reads its widgets and
     draws. Non-modal, so the main window stays usable.
@@ -1953,7 +1953,7 @@ class CalibrationDialog(ctk.CTkToplevel):
     # ── UI ───────────────────────────────────────────────────────────────
 
     def _build(self, project: str) -> None:
-        ctk.CTkLabel(self, text="⚖  Calibrate ks / kp on the cohort registry",
+        ctk.CTkLabel(self, text="Calibrate ks / kp on the cohort registry",
                      font=FONT_BTN_PRIMARY, text_color=TEXT, anchor="w"
                      ).pack(fill="x", padx=16, pady=(14, 2))
         ctk.CTkLabel(
@@ -2035,7 +2035,7 @@ class CalibrationDialog(ctk.CTkToplevel):
         self._btn_apply.pack(side="left")
         ctk.CTkButton(
             bottom,
-            text="📋  Copy results",
+            text="Copy results",
             command=self._copy,
             **button_style("secondary"),
         ).pack(side="left", padx=(8, 0))
@@ -2059,7 +2059,7 @@ class CalibrationDialog(ctk.CTkToplevel):
         self._lbl_apply = ctk.CTkLabel(
             self, text=("Apply writes the knee values into the Autonomic view's ks / kp "
                         "entries; it does not recompute anything until you press "
-                        "⟳ Compute there (and then ⟳ Compute event-locked)."),
+                        "Compute there (and then Compute event-locked)."),
             font=FONT_HINT, text_color=MUTED, anchor="w", justify="left", wraplength=1020)
         self._lbl_apply.pack(side="bottom", fill="x", padx=16)
 
@@ -2139,8 +2139,8 @@ class CalibrationDialog(ctk.CTkToplevel):
             filt = " matching the filters" if (label or project) else ""
             self._set_text(
                 f"  No valid event-locked row in the cohort registry{filt}.\n\n"
-                "  For each recording: Time course > Autonomic > ⟳ Compute, then below it "
-                "⟳ Compute event-locked, then 💾 Save to cohort registry (with the "
+                "  For each recording: Time course > Autonomic > Compute, then below it "
+                "Compute event-locked, then Save to cohort registry (with the "
                 "Subject ID and Project set in the Recording sheet: click the file name in the header).")
         else:
             self._set_text(calibration_text(cal))
@@ -2190,7 +2190,7 @@ class CalibrationDialog(ctk.CTkToplevel):
         ins = in_sample(self._cal) if self._cal is not None else {}
         self._lbl_apply.configure(
             text=(f"✓ ks = {ks:g}, kp = {kp:g} written to the Autonomic view — not "
-                  "applied yet: press ⟳ Compute there to recompute CSI / CPI. The "
+                  "applied yet: press Compute there to recompute CSI / CPI. The "
                   "tests below are now at these gains"
                   + (" — IN-SAMPLE (chosen on these same events, so their p-values "
                      "are optimistic): select another project or label to test them."

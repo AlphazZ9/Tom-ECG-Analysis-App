@@ -47,7 +47,7 @@ if not hasattr(np, "trapz"):
 from PIL import Image, ImageTk
 from ecg.io.session import session_exists
 from ecg.ui.theme import (
-    THEME, apply_theme_config, NK_AVAILABLE, APP_ICON_PATH, APP_ICON_DIR, APP_ICON_ICO, PANEL, BLUE, GREEN,
+    THEME, apply_theme_config, NK_AVAILABLE, APP_ICON_PATH, APP_ICON_DIR, APP_ICON_ICO, PANEL, BLUE, GREEN, BG, BORDER,
 )
 from ecg.ui.dialogs import ThemeDialog
 
@@ -190,6 +190,15 @@ class ECGApp(
         # Recording sheet, ▾ recent files, ⋯ menu), the context strip
         # (analysis window), the Signal & Detection bar and quality panel, and
         # Report > More.
+        # The status bar along the bottom edge, packed before the workspace so
+        # it keeps its row when the window is short: the app's one-line
+        # feedback channel, with the room the crowded tab row never left it.
+        self.status_bar = ctk.CTkFrame(self, fg_color=BG, corner_radius=0, height=26,
+                                       border_width=0)
+        self.status_bar.pack(side="bottom", fill="x")
+        self.status_bar.pack_propagate(False)
+        ctk.CTkFrame(self.status_bar, fg_color=BORDER, height=1,
+                     corner_radius=0).pack(side="top", fill="x")
         self.main = ctk.CTkFrame(self, fg_color=PANEL, corner_radius=0)
         self.main.pack(side="top", fill="both", expand=True)
         self._build_context_strip(self.main)
@@ -214,7 +223,7 @@ class ECGApp(
         self.tabs.pack(fill="both", expand=True)
         for name in TAB_ORDER:
             self.tabs.add(name)
-        self._build_status_label(self.tabs.bar)
+        self._build_status_label(self.status_bar)
 
         # Tabs whose widgets nothing else reads are built when first opened:
         # their builders wait here (ecg.ui.tab_time_course._on_main_tab_changed).

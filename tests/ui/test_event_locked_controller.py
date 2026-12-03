@@ -366,7 +366,7 @@ def test_apply_gains_writes_the_entries_without_recomputing():
     assert (app.ent_auto_ks.get(), app.ent_auto_kp.get()) == ("4", "9")
     assert app.analysis.autonomic_result is res
     assert "not applied yet" in statuses[-1][0] and statuses[-1][1] == ORANGE
-    assert "⟳ Compute" in app.lbl_auto_status.text
+    assert "Compute" in app.lbl_auto_status.text
     assert app.event_ctrl.current_gains() == (4.0, 9.0)
 
 

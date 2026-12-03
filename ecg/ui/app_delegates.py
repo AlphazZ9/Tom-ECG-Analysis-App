@@ -187,11 +187,19 @@ class DelegatesMixin:
         text = Path(fp).name if fp else "No file loaded"
         # Channel and rate are known once the signal is read; a channel can be
         # named after the whole file: its last part says which one it is.
+        suffix = ""
         if fp and self.signal.channel is not None:
             channel = str(self.signal.channel)
             if len(channel) > 12:
                 channel = channel.rsplit("_", 1)[-1]
-            text += f" · {channel} · {self.signal.fs:g} Hz"
+            suffix = f" · {channel} · {self.signal.fs:g} Hz"
+        # A long name keeps its start and its end (the extension), cut in the
+        # middle so that the channel and rate fit the chip, never clipped.
+        room = max(14, 32 - len(suffix))
+        if len(text) > room:
+            tail = min(11, room // 2)
+            text = text[:room - tail - 1] + "…" + text[-tail:]
+        text += suffix
         # And the animal, set in the Recording sheet this chip opens.
         ent = getattr(self, "ent_subject", None)
         subject = ent.get().strip() if ent is not None else ""
@@ -1024,7 +1032,7 @@ class DelegatesMixin:
                      text_color=TEXT, anchor="w").pack(side="left", padx=SPACE_L, pady=SPACE_M)
         ctk.CTkButton(
             hdr,
-            text="📈 Cohort Trends",
+            text="Cohort Trends",
             command=self._open_cohort_trends,
             **button_style("secondary"),
         ).pack(side="right", padx=SPACE_L, pady=SPACE_M)
@@ -1065,7 +1073,7 @@ class DelegatesMixin:
             make_sparkline(top, spark_vals, width=80, height=22,
                            color=BLUE).pack(side="right", padx=(0, 10))
             if notes:
-                ctk.CTkLabel(card, text=f"📝 {notes[:90]}",
+                ctk.CTkLabel(card, text=f"{notes[:90]}",
                              font=FONT_KPI_LABEL, text_color=LIGHT,
                              anchor="w").pack(padx=SPACE_M, pady=(0, SPACE_S), fill="x")
 
@@ -1336,7 +1344,7 @@ class DelegatesMixin:
         win.configure(fg_color=BG)
         win.grab_set(); win.lift()
 
-        ctk.CTkLabel(win, text="📝  Experiment notes",
+        ctk.CTkLabel(win, text="Experiment notes",
                      font=FONT_SIDEBAR_HDR, text_color=TEXT,
                      anchor="w").pack(padx=SPACE_L, pady=(SPACE_L, SPACE_S), fill="x")
         ctk.CTkLabel(win, text="Saved per recording (animal ID, drug, dose, time…)",

@@ -33,7 +33,8 @@ from ecg.io.subject_name import normalise_sex
 from ecg.ui.group_tab_figure import draw_group_tab_figure
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.tab_keys import TAB_GROUP
-from ecg.ui.widgets import FamilyCombo, PillGroup
+from ecg.ui.popover import help_button
+from ecg.ui.widgets import FamilyCombo, PillGroup, autohide_scrollbar
 from ecg.ui.theme import (
     BG, BORDER, BORDER2, CARD, GREEN, MUTED, ORANGE, RED, TEXT, THEME, BLUE, CARD_PAD,
     FONT_HINT, FONT_SECTION_HDR, FONT_SMALL, PAGE_GAP, PAGE_PAD_X, PAGE_PAD_Y, SPACE_M,
@@ -245,6 +246,7 @@ class TabGroupMixin:
                                         scrollbar_button_color=BORDER,
                                         scrollbar_button_hover_color=BORDER2)
         holder.grid(row=0, column=0, sticky="nsew")
+        autohide_scrollbar(holder)
         self._build_group_page(holder)
 
     # ── the recording open → the group table ─────────────────────────────
@@ -358,11 +360,10 @@ class TabGroupMixin:
         _hdr_an, an_body = _card("Animals")
         an_grid = ctk.CTkFrame(an_body, fg_color="transparent")
         an_grid.pack(fill="x")
-        ctk.CTkLabel(an_body, text=(
-            "Group: type a name (Control, CNO…) or pick one; Sex comes from the file name or the "
-            "Recording sheet. Unticked animals are left out of every analysis. Saved in the table."),
-            font=FONT_HINT, text_color=MUTED, anchor="w", justify="left").pack(fill="x",
-                                                                            pady=(SPACE_S, 0))
+        help_button(_hdr_an, "Animals",
+                    "Group: type a name (Control, CNO…) or pick one.\n"
+                    "Sex comes from the file name or the Recording sheet.\n"
+                    "Unticked animals are left out of every analysis. Saved in the table.")
 
         # ── Compare ──
         _hdr_c, c_body = _card("Compare")
@@ -827,18 +828,18 @@ class TabGroupMixin:
         for key, text, cmd, tiptext in (
                 ("open", "Open Excel…", _open,
                  "Open a group table (.xlsx): one animal per recording"),
-                ("sessions", "⤓  From saved sessions…", _from_sessions,
+                ("sessions", "From saved sessions…", _from_sessions,
                  "Make the group from every saved session of a project (the Project field "
                  "of the Recording sheet), without reopening the files and without an Excel "
                  "file: whole-recording metrics, time course, annotations and event-locked "
                  "results. Save as Excel… keeps it as a file."),
-                ("add", "➕  Add open recording…", _add_open,
+                ("add", "Add open recording…", _add_open,
                  "Write the recording open to the table: its whole-recording metrics and time "
                  "course (after Analyze), its annotations, its event-locked results (saved to "
                  "the registry) and its Compare segments result. A recording already in it is "
                  "replaced; its group stays."),
                 ("reload", "Reload", _reload, "Read the Excel file again (rows added since count)"),
-                ("save", "💾  Save as Excel…", _save_as, "Write the table to a new .xlsx file"),
+                ("save", "Save as Excel…", _save_as, "Write the table to a new .xlsx file"),
                 ("close", "✕  Close", _close,
                  "Close the table (the Excel file is kept as it is)")):
             b = ctk.CTkButton(row, text=text, width=0, command=cmd, **button_style("secondary"))
@@ -1113,7 +1114,7 @@ class TabGroupMixin:
             from ecg.ui.compare_segments import prism_menu
             prism_menu(win, btn_prism, _prism_new, _prism_fill)
 
-        btn_stats = ctk.CTkButton(r_btns, text="📊  Statistics… (Excel)", width=0,
+        btn_stats = ctk.CTkButton(r_btns, text="Statistics… (Excel)", width=0,
                                   command=_save_stats, state="disabled",
                                   **button_style("secondary"))
         btn_fig = ctk.CTkButton(r_btns, text="Figure…", width=0, command=_save_figure,

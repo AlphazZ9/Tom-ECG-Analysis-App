@@ -22,6 +22,7 @@ import numpy as np
 import pandas as pd
 from ecg.core.metric_families import by_family, family_of
 from ecg.core.models import MouseECG
+from ecg.ui.widgets import autohide_scrollbar
 from ecg.ui.theme import (
     BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, LIGHT, PLOT, RED, BLUE,
     GREEN, ORANGE, PURPLE, TEAL, TEAL_DARK, GREEN_DARK, ORANGE_DARK, SPACE_XS, SPACE_S,
@@ -479,6 +480,7 @@ class CompareSegmentsMixin:
             page, fg_color=BG, corner_radius=0, scrollbar_button_color=BORDER,
             scrollbar_button_hover_color=BORDER2)
         self._compare_holder.grid(row=0, column=0, sticky="nsew")
+        autohide_scrollbar(self._compare_holder)
         self._compare_built_for = None
         self._refresh_compare_tab()
 
@@ -1719,7 +1721,7 @@ class CompareSegmentsMixin:
         _prism_btn: "list[ctk.CTkButton]" = []
         # Right to left: the header packs them from its right edge.
         for text, cmd, tiptext in (
-                ("➕  Add to group table…", _add_to_group,
+                ("Add to group table…", _add_to_group,
                  "One row per recording (subject, sex, file, every metric and the "
                  "quality of each segment): the table for a paired / repeated-measures "
                  "test across animals. Every segment is stored, whatever the Δ % "
@@ -1731,13 +1733,13 @@ class CompareSegmentsMixin:
                  "results go to the same table, for the Group tab."),
                 ("Figures…", _export_figures,
                  "The RR and HR tachograms and the Poincaré plots, 300 dpi PNG or vector PDF / SVG"),
-                ("📋  Copy table", _copy_table,
+                ("Copy table", _copy_table,
                  "The metric table as tab-separated text: paste it into Excel or Prism"),
                 ("Prism…", _export_prism,
                  "GraphPad Prism: the metric table, one table per metric (a column per "
                  "segment; per pair in Pairs mode), the HR block means, the RR series and "
                  "the Poincaré pairs; the windows and quality in the project notes."),
-                ("📊  Excel…", _export_excel,
+                ("Excel…", _export_excel,
                  "Workbook: Comparison (Δ % against the reference chosen above the table), "
                  "Quality, Summary, "
                  "Blocks, then the RR series and Poincaré pairs of each segment. "
@@ -1831,7 +1833,7 @@ class CompareSegmentsMixin:
         ctk.CTkLabel(hdr, text="GROUP — ALL ANIMALS", font=FONT_SECTION_HDR,
                      text_color=MUTED).pack(side="left")
         ctk.CTkLabel(hdr, text="The tests across animals (one pair or all pairs, by group or "
-                               "sex) are in the Group tab: ➕ Add to group table above, then "
+                               "sex) are in the Group tab: Add to group table above, then "
                                "open it there.", font=FONT_SMALL, text_color=MUTED,
                      anchor="w").pack(side="left", padx=(SPACE_M, SPACE_M))
         tabs = getattr(self, "tabs", None)
@@ -2030,7 +2032,7 @@ class CompareSegmentsMixin:
         ui["inputs"] = inputs
         if not path:
             _combos([])
-            _nothing("No group table yet: ➕ Add to group table above, or open one in the "
+            _nothing("No group table yet: Add to group table above, or open one in the "
                      "Group tab.")
             return
         name = os.path.basename(path)
@@ -2041,7 +2043,7 @@ class CompareSegmentsMixin:
         seg = got["sheets"].get(gd.SHEET_SEGMENTS)
         if seg is None or seg.empty:
             _combos([])
-            _nothing(f"{name} has no segments yet (no Group sheet): ➕ Add to group table "
+            _nothing(f"{name} has no segments yet (no Group sheet): Add to group table "
                      "above.")
             return
         choices = segment_choices(seg)

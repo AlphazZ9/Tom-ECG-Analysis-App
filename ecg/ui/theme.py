@@ -84,7 +84,7 @@ class ThemeConfig:
             # avoids reintroducing the seam that BG-vs-PANEL used to cause.
             BG="#F4F5F7", PANEL="#FFFFFF", CARD="#FFFFFF",
             BORDER="#DCE0E5", BORDER2="#C7CDD4",
-            TEXT="#1B222C", MUTED="#5B6472", LIGHT="#939DA8",
+            TEXT="#1B222C", MUTED="#4F5866", LIGHT="#7E8895",   # contrast on white: 7.2 / 3.6
             RED="#D64545",  BLUE="#2D6CDF", GREEN="#2E9E5B", ORANGE="#E08A2A",
             plot_signal="#2D6CDF", plot_rpeak="#2E9E5B", plot_filtered="#6A1B9A",
             # Mockup tokens: context strip, hairlines inside cards, the
@@ -97,7 +97,7 @@ class ThemeConfig:
             is_dark=True,
             BG="#14171C", PANEL="#1B1F26", CARD="#1B1F26",
             BORDER="#2B3138", BORDER2="#3A4149",
-            TEXT="#E7EAEE", MUTED="#9BA5B2", LIGHT="#656E79",
+            TEXT="#E7EAEE", MUTED="#A7B0BC", LIGHT="#7A838E",
             RED="#E5695F",  BLUE="#5B8DF5", GREEN="#4CBA7C", ORANGE="#E8A552",
             plot_signal="#5B8DF5", plot_rpeak="#4CBA7C", plot_filtered="#9125D2",
             STRIP_BG="#1C2635", HAIRLINE="#232831", ACCENT_TEXT="#8FB2F8",
@@ -460,8 +460,8 @@ SPACE_L  = 12
 SPACE_XL = 16
 
 # ── Control and surface sizes, from the mockup ───────────────────────────
-BTN_H       = 36    # every button
-BTN_H_LG    = 40    # header commands, mode pills
+BTN_H       = 30    # every button (compact: one density across the tabs)
+BTN_H_LG    = 32    # header commands, mode pills
 TAB_H       = 44    # tab heads
 RADIUS      = 6     # buttons, entries, chips, plot frames, stat cells
 CARD_RADIUS = 8     # cards

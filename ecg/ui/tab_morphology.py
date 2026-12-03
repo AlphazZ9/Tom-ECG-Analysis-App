@@ -26,6 +26,7 @@ from ecg.core.models import (QT_NOT_REPORTED_TEXT, QT_REPORTED, QTC_FORMULA_LABE
 from ecg.core.wave_template import WaveTemplate
 from ecg.ui.freshness import NOT_COMPUTED, UP_TO_DATE, ModuleFreshness, stale_banner_text
 from ecg.ui.tabbar import STATE_GLYPHS, state_color
+from ecg.ui.widgets import autohide_scrollbar
 from ecg.ui.theme import (
     THEME, BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, ORANGE, GREEN, RED, PURPLE, BLUE,
     PURPLE_DARK, SPACE_XS, SPACE_S, SPACE_M, SPACE_L, FONT_LABEL, FONT_SMALL,
@@ -37,6 +38,7 @@ from ecg.ui.theme import (
 )
 from ecg.ui.theme import combo_style, input_style
 from ecg.ui.theme import button_style, disabled_style
+from ecg.ui.popover import help_button
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.tab_keys import TAB_MORPHOLOGY
 from ecg.ui.wave_editor import WaveTemplateMiniEditor, dragged_landmark, hit_landmark
@@ -215,6 +217,7 @@ class TabMorphologyMixin:
         page = ctk.CTkScrollableFrame(t, fg_color=BG, scrollbar_button_color=BORDER,
                                       scrollbar_button_hover_color=BORDER2)
         page.grid(row=0, column=0, sticky="nsew")
+        autohide_scrollbar(page)
         page.grid_columnconfigure(0, weight=1)
 
         self._build_morph_steps(page, 0)
@@ -264,7 +267,7 @@ class TabMorphologyMixin:
                      font=FONT_SECTION_HDR, text_color=MUTED).pack(side="left")
         btn_landmarks = ctk.CTkButton(
             hdr,
-            text="⚙  Landmarks",
+            text="Landmarks",
             command=self._open_wave_template_editor,
             **button_style("primary"),
         )
@@ -360,7 +363,7 @@ class TabMorphologyMixin:
         # computes measurements, it isn't a warning state.
         self.btn_run_ivl = ctk.CTkButton(
             bar2,
-            text="⚡  Measure intervals",
+            text="Measure intervals",
             command=self._run_intervals,
             state="disabled",
             **{**button_style("secondary"), **disabled_style()},
@@ -387,10 +390,15 @@ class TabMorphologyMixin:
             wraplength=int(420 * THEME.font_scale))
         self.lbl_ivl_stale.grid(row=4, column=0, sticky="ew")
         self.lbl_ivl_stale.grid_remove()
+        # How to read the medians (the ensemble window, why no QT): read
+        # once, so behind "?" at the end of the Measure row.
+        help_text = ("" if QT_REPORTED else QT_NOT_REPORTED_TEXT + ".")
+        self.btn_ivl_help = help_button(bar2, "Reading the intervals", help_text,
+                                        side="right", padx=(SPACE_S, 0))
         self.lbl_ivl_ensemble = ctk.CTkLabel(
-            col, text="", font=FONT_HINT, text_color=MUTED, anchor="w", justify="left",
-            wraplength=int(420 * THEME.font_scale))
-        self.lbl_ivl_ensemble.grid(row=5, column=0, sticky="ew")
+            self.btn_ivl_help.help_popover.body, text="", font=FONT_HINT, text_color=TEXT,
+            anchor="w", justify="left", wraplength=480)
+        self.lbl_ivl_ensemble.pack(fill="x", pady=(SPACE_S, 0))
         self._ensemble_hint_key: Any = None
 
         tbl = ctk.CTkFrame(col, fg_color=CARD, corner_radius=RADIUS, border_width=1,
@@ -426,10 +434,7 @@ class TabMorphologyMixin:
             # No QTc-RR diagnostic while QT is not reported: what it shows is
             # the QTc (models.QT_REPORTED). Its slot is absent: every caller
             # reads it with .get().
-            self.lbl_qtc_rr = None
-            ctk.CTkLabel(col, text=QT_NOT_REPORTED_TEXT + ".", font=FONT_HINT, text_color=MUTED,
-                         anchor="w", justify="left", wraplength=int(420 * THEME.font_scale),
-                         ).grid(row=7, column=0, sticky="ew", pady=(SPACE_S, 0))
+            self.lbl_qtc_rr = None      # its note is behind the "?" above
             return
         ctk.CTkLabel(col, text="QTc vs RR  ·  a flat line means the correction removed "
                                "the rate dependence",

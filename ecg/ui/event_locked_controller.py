@@ -44,12 +44,12 @@ log = logging.getLogger("ecg")
 
 class EventLockedController:
     IDLE_TEXT = ("  Compute the Autonomic indices above, add annotations "
-                 "(onset = their start), then ⟳ Compute event-locked")
+                 "(onset = their start), then Compute event-locked")
     # invalidate() reasons -> label text (None: the idle hint)
     _STALE_TEXT = {
         "peaks":       "  Peaks changed — compute the Autonomic mode, then event-locked, again",
-        "autonomic":   "  Autonomic indices recomputed — click ⟳ Compute event-locked again",
-        "annotations": "  Annotations changed — click ⟳ Compute event-locked again",
+        "autonomic":   "  Autonomic indices recomputed — click Compute event-locked again",
+        "annotations": "  Annotations changed — click Compute event-locked again",
     }
 
     def __init__(self, app: "ECGApp") -> None:
@@ -406,7 +406,7 @@ class EventLockedController:
 
     def apply_gains(self, ks: float, kp: float) -> None:
         """Write *ks* / *kp* into the Autonomic view's entries. Nothing is
-        recomputed until ⟳ Compute is pressed (the status says so)."""
+        recomputed until Compute is pressed (the status says so)."""
         app = self.app
         for attr, value in (("ent_auto_ks", ks), ("ent_auto_kp", kp)):
             w = getattr(app, attr, None)
@@ -418,7 +418,7 @@ class EventLockedController:
             except Exception as exc:
                 log.debug("apply_gains: %s: %s", attr, exc)
         msg = (f"ks = {float(ks):g}, kp = {float(kp):g} written to the Autonomic view — "
-               "not applied yet: press ⟳ Compute to recompute CSI / CPI with them")
+               "not applied yet: press Compute to recompute CSI / CPI with them")
         lbl = getattr(app, "lbl_auto_status", None)
         if lbl is not None:
             lbl.configure(text=f"  {msg}", text_color=_theme.ORANGE)

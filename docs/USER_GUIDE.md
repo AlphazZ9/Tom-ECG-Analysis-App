@@ -70,6 +70,12 @@ from, Subject ID, Project, crop start / end, notes and the session status.
 Esc or a click outside closes it, like every menu and popover. The **▾**
 beside **Open** lists the recent files, then "All recent recordings…".
 
+The **status bar** along the bottom edge of the window says what just
+happened (green: done; orange: needs your attention; red: an error); hover a
+message cut short to read it whole. Explanations you only need once (how to
+read a plot, what a mark or a severity means) sit behind the small **?**
+buttons next to the views they concern.
+
 ---
 
 ## Loading a recording
@@ -380,7 +386,7 @@ mode — see
 
 ### Compare segments (Ctrl+M)
 
-A tab of its own, after Time course; Ctrl+M or **⚖ Compare segments →** (Time
+A tab of its own, after Time course; Ctrl+M or **Compare segments →** (Time
 course > Autonomic, Event-locked part) opens it. It is built for the recording and
 its peaks: the windows you typed stay while they do not change, and it is rebuilt
 when a new file is opened or the peaks are edited.
@@ -428,7 +434,7 @@ fills a Prism template (see *GraphPad Prism: tables and templates* below);
 **Figures…** saves the tachograms and the Poincaré plots (300 dpi PNG, or vector
 PDF / SVG). The Report tab's Excel, ZIP and Prism exports include the last
 comparison too ("Seg …" sheets, "Segments — …" tables), as long as the
-recording and its peaks are those it was computed on. **➕ Add to group table…** adds this recording to an
+recording and its peaks are those it was computed on. **Add to group table…** adds this recording to an
 .xlsx with one row per recording (subject, sex, file, template — empty now, then per segment its
 times, valid RR %, pairs, QC and every metric, columns named after the segment
 labels; the same recording again replaces its row): use the same windows and
@@ -513,18 +519,18 @@ table**, not the recording open, so it works with no recording loaded. Nothing
 is opened at start-up; the group comes from one of two sources:
 
 - **📂 Open Excel…**: a group table (.xlsx) made before;
-- **⤓ From saved sessions…**: every saved session of a project (the *Project*
+- **From saved sessions…**: every saved session of a project (the *Project*
   field of the Recording sheet), without reopening the files and without an
   Excel file: whole-recording metrics, time course, annotations and
   event-locked results; a session saved before Analyze is listed as left out.
-  The table is held in memory (*not saved*): **💾 Save as Excel…** keeps it.
+  The table is held in memory (*not saved*): **Save as Excel…** keeps it.
 
 **✕** at the end of an animal's line removes it from the table (every sheet);
 **✕ Close** closes the table (the Excel file is kept as it is).
 
 **Filling the table.** For the segments, or one recording at a time, open it,
 run what you need, then click
-**➕ Add open recording…** (Group tab) or **➕ Add to group table…** (Compare
+**Add open recording…** (Group tab) or **Add to group table…** (Compare
 segments). Both write the same table:
 
 | Sheet | What | Comes from |
@@ -590,7 +596,7 @@ twice counts twice, and a note names it (its Prism rows and curves are named
   the bins of any multiple of 5 s are exact around the time 0, even when the
   stimulation is not on a 5 s mark. A table made before this (or a recording
   annotated after it was added) is aligned within ±2.5 s only, with a note:
-  add those recordings again (**➕ Add open recording…** or **⤓ Import a
+  add those recordings again (**Add open recording…** or **Import a
   project…**) for exact alignment. So is a time course that goes past the
   −2 h / +4 h kept around the annotation, and a recording whose annotation
   bins had to be left out to keep the sheet under Excel's row limit (very
@@ -647,7 +653,7 @@ analysis window, the **Min / Max RR** bounds of the detection bar and the beats 
 by artifact correction, like every other HRV view. The result records the
 analysis window it was computed on: after you change the window, the
 status line turns orange ("computed on the analysis window …, now …") until
-you press **⟳ Compute** again, and so does a change of the entries (e.g. ks /
+you press **Compute** again, and so does a change of the entries (e.g. ks /
 kp written by the calibration dialog) that is not applied yet.
 
 ### What is computed
@@ -708,7 +714,7 @@ Calibrate them on your cohort (see *Calibrating ks / kp* below).
 
 ### LF / HF (SPWVD)
 
-Tick **LF/HF (SPWVD)** before **⟳ Compute** to add a fifth panel with
+Tick **LF/HF (SPWVD)** before **Compute** to add a fifth panel with
 time-resolved LF and HF power from the smoothed pseudo Wigner–Ville
 distribution (a port of `compute_PWVD.m`, Orini et al. 2012 kernel): RR
 spline-resampled at 20 Hz, LF / HF summed over the HRV band preset (mouse
@@ -737,7 +743,7 @@ Choose **Event-locked** in the selector of Time course.
 
 1. **Mark the events.** Add one annotation per condition change (injection,
    stimulus…) with the **Annotations** chip of the Signal & Detection bar;
-   its **start** time is the event onset. **✨ Suggest from channels…** (in the
+   its **start** time is the event onset. **Suggest from channels…** (in the
    Annotations dialog) lists the events of the file's other channels — the
    keyboard / marker channels (one per key or code) and the trains of
    stimulus pulses of a TTL channel — for you to tick, rename and add
@@ -749,11 +755,11 @@ Choose **Event-locked** in the selector of Time course.
    stimulation period is an annotation too (sessions saved with the former
    *Pacing* chip open with their periods as annotations).
    Give events of the same kind the same label.
-2. **Compute the Autonomic indices** (⟳ Compute in the bar above).
+2. **Compute the Autonomic indices** (Compute in the bar above).
 3. **Choose the events and windows.** **Events** = *All*, one label, or
    *(unlabelled)*; **Pre** / **Post** = the windows before and after each
    onset (30 s / 30 s, as in the paper).
-4. **⟳ Compute event-locked.** The plot shows CSI, CPI, HR (and LF / HF)
+4. **Compute event-locked.** The plot shows CSI, CPI, HR (and LF / HF)
    around the onset (vertical line at 0): the bold line is the median
    across this recording's events, the shaded band ± the median absolute
    deviation, the faint lines the individual events. **z-score (display)**
@@ -762,7 +768,7 @@ Choose **Event-locked** in the selector of Time course.
    event, the onset, HR Δ, CSI and CPI pre → post and whether it is valid.
    **Every series and the within-recording test** opens the full list: pre, post
    and delta for HR, D, SD1, SD2, CSI, CPI (and LF / HF), and the Wilcoxon;
-   **📋 Copy for Excel** copies one row per event. An
+   **Copy for Excel** copies one row per event. An
    event is **valid** when **no other annotation starts inside its pre or
    post window or at its onset** (the paper's minimum duration per
    condition; every annotation counts, also those the Events filter leaves
@@ -779,7 +785,7 @@ Choose **Event-locked** in the selector of Time course.
    not population inference. **p** is the test's p (exact for small
    samples), **p(z)** the normal p of the z shown (MATLAB `signrank`'s
    approximate p); near 0.05 they can disagree.
-6. **💾 Save to cohort registry.** Fill in **Subject ID** and **Project** in
+6. **Save to cohort registry.** Fill in **Subject ID** and **Project** in
    the Recording sheet (click the file chip) first: they are stored with
    every event, together with the method, window, ks, kp and pre / post
    windows. **Set the Subject ID for each animal**: the Recording sheet keeps
@@ -799,7 +805,7 @@ event-locked result (the panel says why); compute it again.
 
 ### Calibrating ks / kp
 
-Once several animals are in the registry, click **⚖ Calibrate ks/kp…**:
+Once several animals are in the registry, click **Calibrate ks/kp…**:
 
 1. Filter by **Label** (the contrast to calibrate on, e.g. the drug) and
    **Project** (pre-filled with the current project; empty = all), then
@@ -850,8 +856,8 @@ Once several animals are in the registry, click **⚖ Calibrate ks/kp…**:
 5. **Apply ks = …, kp = …** writes the knee values into the Autonomic
    view's ks / kp entries (a gain with no knee is kept); it first asks for
    confirmation when a knee lies on a reversed stretch or labels are
-   pooled. **It does not recompute anything**: press **⟳ Compute**, then
-   **⟳ Compute event-locked**, to see the indices with the new gains (until
+   pooled. **It does not recompute anything**: press **Compute**, then
+   **Compute event-locked**, to see the indices with the new gains (until
    then the Autonomic status says the entries differ from the displayed
    result). Report the gains together with the cohort they were calibrated
    on.
@@ -904,7 +910,7 @@ The tab goes in three steps; the chip of the step you are on has a blue border.
 1. **Mean beat**, from Analyze all.
 2. **Check landmarks on the template.** Drag a landmark on the mean beat: its line
    moves the centre of its search window, a window edge resizes it. The change goes to
-   this recording's template, as in the **⚙ Landmarks** dialog (which adds Auto-calibrate,
+   this recording's template, as in the **Landmarks** dialog (which adds Auto-calibrate,
    Refine from delineation and template files). After a drag, the moved landmark is in
    colour and a grey line shows where it was for the intervals on screen; those stay
    as measured, and step 3 turns out of date, until you measure again. Nothing records
@@ -1402,7 +1408,7 @@ length).
 
 <img src="screenshots/13_parameters_dialog.png" width="420" alt="Parameters dialog, top section">
 
-Open **⚙ Parameters** (**⋯** menu of the header, right side) for every setting that
+Open **Parameters** (**⋯** menu of the header, right side) for every setting that
 affects analysis: channel/subject metadata, sampling rate override,
 filter cutoffs, and detection thresholds. Metrics use mouse-calibrated
 algorithms, but protocol-specific reference ranges are not currently
@@ -1425,7 +1431,7 @@ data for your strain and experimental conditions.
   Report tab. Time course > Autonomic
   results add their own Excel sheets and Prism tables (see
   [Exports](#exports) in the Autonomic section).
-- **💾 Save to cohort registry** (Time course > Event-locked) keeps
+- **Save to cohort registry** (Time course > Event-locked) keeps
   each recording's per-event autonomic results in the local registry, for
   the cohort calibration of ks / kp.
 - If you're building a training set for the ML R-peak detector, **Add
@@ -1463,8 +1469,9 @@ time:
 - **Distributions**: the breath intervals with the pause threshold, and the
   burst amplitudes (log scale) with the sigh threshold.
 
-The annotations (shaded, with their label), the noisy regions (grey) and the
-Spike2 markers (dotted, with their key) are drawn on the Trace and the Rate.
+The annotations (shaded, with their label) are drawn on the Trace and the
+Rate; the Spike2 marker channels and the noisy regions are not, so the
+breaths stay readable.
 
 **Pauses and sighs, checked by you.** A **pause** is an interval between two
 breaths at least 2× the median of the ~9 intervals around it (a missing

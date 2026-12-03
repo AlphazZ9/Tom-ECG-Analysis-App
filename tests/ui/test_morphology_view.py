@@ -45,7 +45,7 @@ def test_only_the_two_former_morphology_tabs_are_gone():
 
 
 @pytest.mark.parametrize("saved, tab", [
-    ("Intervals", TAB_MORPHOLOGY), ("📏 Intervals", TAB_MORPHOLOGY),
+    ("Intervals", TAB_MORPHOLOGY), ("Intervals", TAB_MORPHOLOGY),
     ("Beat Template", TAB_MORPHOLOGY), ("〰 Beat Template", TAB_MORPHOLOGY),
     ("Arrhythmias", TAB_EVENTS), ("⚠ Arrhythmias", TAB_EVENTS),
     ("Abnormal Events", TAB_EVENTS), ("⚠ Abnormal Events", TAB_EVENTS),

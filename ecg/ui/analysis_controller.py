@@ -1655,8 +1655,8 @@ class AnalysisController:
     # Rough SPWVD cost (s of compute per s of recording) for the progress
     # message only: ~7 s per 10 min at 20 Hz / 4096 bins (60 s margins).
     _SPWVD_S_PER_S = 0.012
-    AUTONOMIC_IDLE_TEXT = "  Click ⟳ Compute — uses the detected peaks"
-    AUTONOMIC_PEAKS_STALE_TEXT = "  Peaks changed — click ⟳ Compute again"
+    AUTONOMIC_IDLE_TEXT = "  Click Compute — uses the detected peaks"
+    AUTONOMIC_PEAKS_STALE_TEXT = "  Peaks changed — click Compute again"
 
     @staticmethod
     def autonomic_min_peaks(min_pairs: int) -> int:
@@ -1860,7 +1860,7 @@ class AnalysisController:
         stale = self.autonomic_stale_reasons()
         if stale:
             text = (text.removesuffix("  ✓") + "  ·  ⚠ " + "; ".join(stale)
-                    + " — press ⟳ Compute")
+                    + " — press Compute")
             color = ORANGE
         self._set_autonomic_label(text, color)
         return text, color
@@ -1944,7 +1944,7 @@ class AnalysisController:
             if not self._same_peaks(app.detection.rpeaks_ok, peaks_ref):
                 log.info("compute_autonomic: stale result discarded (peaks changed)")
                 self._set_autonomic_label(
-                    "  Peaks changed during the computation — click ⟳ Compute again",
+                    "  Peaks changed during the computation — click Compute again",
                     ORANGE)
                 app._set_status("Autonomic indices discarded — the peaks changed "
                                 "while computing.", ORANGE)
@@ -2193,7 +2193,7 @@ class AnalysisController:
         # analyse_core -- disclose it, in orange, with the bounds actually used.
         n_excl  = int(hr_res.get("n_excluded", 0) or 0)
         excl_str = f"  |  {rr_exclusion_text(hr_res)}" if n_excl else ""
-        status_color = ORANGE if n_excl else GREEN
+        status_color = GREEN   # done; the exclusions are in the text
         self.app._set_status(
             f"Core analysis done — {n_used} peaks analysed{win_str} / {n_valid} valid"
             f"{art_str}{excl_str}  |  rendering…", status_color)
@@ -2318,14 +2318,16 @@ class AnalysisController:
                 text, color = self._freq_status(result, just_computed=True)
                 self.app.lbl_freq_status.configure(  # type: ignore[union-attr]
                     text=text, text_color=color)
-            # Final status keeps the core results' RR-exclusion note (and
-            # its orange): this runs right after Analyze and used to replace
-            # that disclosure with a plain green "done".
+            # Final status keeps the core results' RR-exclusion note: this
+            # runs right after Analyze and used to replace that disclosure
+            # with a plain "done".
             excl_note = self.exclusion_status_note()
             if withheld:
                 final = (f"Frequency HRV withheld — {withheld}{excl_note}", ORANGE)
             else:
-                final = (f"Frequency HRV done{excl_note}", ORANGE if excl_note else GREEN)
+                # Done is green; the exclusion note rides along (its orange
+                # is on the tachogram's "excluded" label, where it applies).
+                final = (f"Frequency HRV done{excl_note}", GREEN)
 
             def _finish() -> None:
                 self.app._set_status(*final)
@@ -2419,8 +2421,7 @@ class AnalysisController:
             excl_note = self.exclusion_status_note()   # same as run_freq
 
             def _finish() -> None:
-                self.app._set_status(f"Non-linear HRV done{excl_note}",
-                                     ORANGE if excl_note else GREEN)
+                self.app._set_status(f"Non-linear HRV done{excl_note}", GREEN)
                 if then is not None:
                     then()
 
@@ -2547,7 +2548,7 @@ class AnalysisController:
         named is the one the intervals used, recorded in their attrs."""
         # analyse_core's placeholder is a non-empty frame with RR_ms alone.
         if ivl is None or ivl.empty or "QT_ms" not in ivl.columns:
-            return "  Core done — click to delineate P/Q/S/T waves", ORANGE
+            return "  Core done — click Measure intervals to delineate P/Q/S/T waves", MUTED
         used = ivl.attrs.get("wave_template")
         wt = (WaveTemplate.from_dict(used) if isinstance(used, dict)
               else self.app.analysis.wave_template)
@@ -2848,8 +2849,8 @@ class AnalysisController:
             self.app.tabs.set(TAB_TIME_COURSE)
             self.app.after(50, lambda: self.app._show_time_mode(MODE_EPOCHS))
             # Can be the last step of an Analyze (auto epochs): keep the core
-            # results' exclusion disclosure (and its orange) rather than
-            # ending on plain green -- an excluded interval in the tail after
+            # results' exclusion disclosure rather than ending on a plain
+            # "done" -- an excluded interval in the tail after
             # the last whole epoch, or straddling two epochs, is in no epoch
             # but still excluded from the core HRV.
             skip_note = f" · {n_skipped} skipped" if n_skipped else ""
@@ -2858,7 +2859,7 @@ class AnalysisController:
             core_note = self.exclusion_status_note()
             self.app._set_status(
                 f"Epoch analysis done — {n_ep} epochs{skip_note}{excl_note}{core_note}",
-                ORANGE if (n_excl_ep or core_note) else GREEN)
+                GREEN)
 
         self._mark_running("epochs")
         self.app._start_async_result(self.app.btn_compute_epochs, "Computing…", _worker, _done)
