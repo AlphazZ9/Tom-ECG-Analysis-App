@@ -1469,8 +1469,9 @@ time:
 - **Distributions**: the breath intervals with the pause threshold, and the
   burst amplitudes (log scale) with the sigh threshold.
 
-The annotations (shaded, with their label), the noisy regions (grey) and the
-Spike2 markers (dotted, with their key) are drawn on the Trace and the Rate.
+The annotations (shaded, with their label) are drawn on the Trace and the
+Rate; the Spike2 marker channels and the noisy regions are not, so the
+breaths stay readable.
 
 **Pauses and sighs, checked by you.** A **pause** is an interval between two
 breaths at least 2× the median of the ~9 intervals around it (a missing

@@ -44,8 +44,7 @@ log = logging.getLogger("ecg")
 
 VIEW_S = 10.0           # seconds of trace shown at a time
 RATE_SMOOTH = 9         # breaths in the running median of the rate line
-NOISE_COL = "#5F6368"    # the noisy regions' grey (as on the Detection plot)
-MAX_MARKS = 400         # Spike2 markers drawn at most (a keyboard channel can hold many)
+NOISE_COL = "#5F6368"    # rejected candidates (the noisy regions' grey of Detection)
 
 # The three views of the plot card: one or two graphs at a time.
 V_TRACE, V_RATE, V_DIST = "Trace", "Rate over time", "Distributions"
@@ -101,19 +100,15 @@ def recording_inputs(app: "Any") -> "tuple[np.ndarray, float, np.ndarray, float]
 
 
 def _events(app: "Any") -> "dict[str, Any]":
-    """The annotations, noisy regions and Spike2 markers of the recording, in
-    the trace's time (the stand-in apps of the tests may have none)."""
+    """The annotations of the recording, in the trace's time (the stand-in
+    apps of the tests may have none). Only them: the Spike2 marker channels
+    and the noisy regions crowded the breaths out."""
     an = getattr(app, "analysis", None)
-    sig = getattr(app, "signal", None)
-    return {"ann": list(getattr(an, "annotations", None) or ()),
-            "noise": list(getattr(an, "noise_regions", None) or ()),
-            "markers": dict(getattr(sig, "markers", None) or {}),
-            "codes": dict(getattr(sig, "marker_codes", None) or {})}
+    return {"ann": list(getattr(an, "annotations", None) or ())}
 
 
 def _draw_events(ax: Any, ev: "Optional[dict]", lo: float, hi: float, labels: bool = True) -> int:
-    """Annotations (shaded, labelled), noisy regions (grey) and Spike2 markers
-    (dotted, with their key) between *lo* and *hi*; returns how many."""
+    """The annotations (shaded, labelled) between *lo* and *hi*; returns how many."""
     if not ev:
         return 0
     P = th.PLOT
@@ -133,28 +128,6 @@ def _draw_events(ax: Any, ev: "Optional[dict]", lo: float, hi: float, labels: bo
                     clip_on=True, bbox=dict(boxstyle="round,pad=0.15", fc=P["axes"], ec=col,
                                             alpha=0.85, lw=0.6))
         n += 1
-    for r in ev.get("noise", ()):
-        ts, te = float(r.get("t_start", 0.0)), float(r.get("t_end", 0.0))
-        if te < lo or ts > hi:
-            continue
-        ax.axvspan(ts, te, color=NOISE_COL, alpha=0.18, lw=0, zorder=0)
-        if labels:
-            ax.text(max(ts, lo), 0.02, " " + (r.get("note") or "noise"),
-                    transform=ax.get_xaxis_transform(), ha="left", va="bottom", fontsize=7,
-                    color=NOISE_COL, zorder=8, clip_on=True)
-        n += 1
-    codes = ev.get("codes", {})
-    for ch, times in ev.get("markers", {}).items():
-        tt = np.asarray(times, dtype=float)
-        sel = np.flatnonzero((tt >= lo) & (tt <= hi))[:MAX_MARKS]
-        cc = codes.get(ch, ())
-        for j in sel:
-            ax.axvline(tt[j], color=P["muted"], lw=0.8, ls=":", alpha=0.9, zorder=5)
-            code = cc[j] if j < len(cc) and cc[j] else ""
-            if labels and code:
-                ax.text(tt[j], 0.98, code, transform=ax.get_xaxis_transform(), ha="center",
-                        va="top", fontsize=7, color=P["muted"], zorder=8, clip_on=True)
-        n += len(sel)
     return n
 
 

@@ -151,3 +151,25 @@ def test_pauses_and_sighs_are_counted_once_confirmed(root):
     app._breathing_goto_kind("sigh")
     app._breathing_decide(None)
     assert resp.decision(c, app.analysis.breathing_review) is None
+
+
+def test_only_the_annotations_are_drawn():
+    # Spike2 marker channels and noisy regions crowded the breaths out:
+    # Breathing draws the annotations alone.
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from ecg.ui.tab_breathing import _draw_events, _events
+
+    app = SimpleNamespace(
+        analysis=SimpleNamespace(
+            annotations=[{"t_start": 2.0, "t_end": 4.0, "label": "CNO", "color": "#1F77B4"}],
+            noise_regions=[{"t_start": 5.0, "t_end": 6.0, "note": "cable"}]),
+        signal=SimpleNamespace(markers={"keyboard": [1.0, 3.0, 7.0]},
+                               marker_codes={"keyboard": ["a", "b", "c"]}))
+    ev = _events(app)
+    assert set(ev) == {"ann"}
+    fig, ax = plt.subplots()
+    assert _draw_events(ax, ev, 0.0, 10.0) == 1
+    assert [t.get_text().strip() for t in ax.texts] == ["CNO"]
+    plt.close(fig)
