@@ -32,6 +32,7 @@ from ecg.ui.popover import Popover
 from ecg.ui.theme import (
     BG, BORDER, CARD, FONT_BADGE, FONT_BTN_PRIMARY, FONT_HINT, FONT_MICRO, FONT_SMALL, MUTED,
     ORANGE, PAGE_PAD_X, PAGE_PAD_Y, SPACE_S, TEXT, button_style, card_style, input_style,
+    toggle_style,
     cell_style, FONT_KPI_LABEL, FONT_KPI_VALUE,
 )
 from ecg.ui.widgets import PillGroup
@@ -44,6 +45,7 @@ log = logging.getLogger("ecg")
 
 VIEW_S = 10.0           # seconds of trace shown at a time
 RATE_SMOOTH = 9         # breaths in the running median of the rate line
+TEXT_DARK = "#3C4043"     # breaths removed by the user (× on the activity)
 NOISE_COL = "#5F6368"    # rejected candidates (the noisy regions' grey of Detection)
 
 # The three views of the plot card: one or two graphs at a time.
@@ -57,11 +59,12 @@ _TILES = (
     ("br_iv_cv", "Interval CV", "%", "{:.1f}"),
     ("br_iv_rmssd", "Interval RMSSD", "ms", "{:.0f}"),
     ("br_burst_ms", "Burst duration", "ms", "{:.0f}"),
-    ("br_pauses", "Pauses", "", "{:.0f}"),
-    ("br_sighs", "Sighs", "", "{:.0f}"),
+    ("review", "To review", "", "{:.0f}"),
 )
-PAUSE_RULE = f"interval ≥ {resp.PAUSE_FACTOR:g}× the median of the ~9 around it"
-SIGH_RULE = f"burst ≥ {resp.SIGH_FACTOR:g}× the median burst amplitude"
+LONG_RULE = f"interval ≥ {resp.LONG_FACTOR:g}× the median of the ~9 around it"
+LARGE_RULE = f"burst ≥ {resp.LARGE_FACTOR:g}× the median amplitude"
+KIND_NAME = {"interval": "long interval", "burst": "large burst"}
+FLAG_COL = "#B26A00"      # a flagged event not looked at yet (amber, dark)
 
 HELP = (
     "Breaths are found as the bursts of fast activity between the beats (the "
@@ -71,15 +74,19 @@ HELP = (
     "with the clearest breathing rhythm and the sensitivity k giving one regular "
     "burst per cycle. Find breaths uses the settings as typed (lower k finds weaker "
     "bursts).\n\n"
-    f"Pause: an interval between two breaths at least {resp.PAUSE_FACTOR:g}× the median "
-    "of the ~9 intervals around it (a missing breath, a short apnoea). Compared with "
-    "its neighbours, not the whole recording, so a slowing breathing is not a "
-    "series of pauses.\n"
-    f"Sigh: a burst at least {resp.SIGH_FACTOR:g}× the median amplitude of the bursts "
-    "(a much deeper breath).\n"
-    "Both are only proposed: noise (a movement, the cable) can look like a sigh, a "
-    "missed burst like a pause. Check each one (Check bar under the views); only the "
-    "confirmed ones are counted, here and in Compare segments.\n\n"
+    "Events to review: the breathing is irregular at places, and two rules flag "
+    "them: a long interval (at least "
+    f"{resp.LONG_FACTOR:g}× the median of the ~9 intervals around it: a missed burst, a "
+    "gap) and a large burst (at least "
+    f"{resp.LARGE_FACTOR:g}× the median amplitude: a deep breath, or noise from a "
+    "movement or the cable). Each one is kept in the analysis until you exclude it "
+    "(Review bar under the views): an excluded interval leaves the interval "
+    "statistics; an excluded burst leaves every statistic, with the two intervals it "
+    "bounds (not bridged). Here and in Compare segments.\n\n"
+    "Edit breaths (Trace view): a click where a breath was missed adds one, on the "
+    "top of the activity nearby; a click on a breath (its dot) removes it. The edits "
+    "are kept by time: they apply again when the breaths are found with other "
+    "settings, and every count, the Check bar, Compare segments and the CSV use them.\n\n"
     "Still being developed: not saved in the session."
 )
 
@@ -144,11 +151,13 @@ def _style(ax: Any) -> None:
 
 
 def _cand_look(c: dict, ok: "Optional[bool]") -> "tuple[str, str]":
-    """(colour, text) of a pause / sigh: to check, confirmed or rejected."""
+    """(colour, text) of a flagged event: to review, kept or excluded."""
+    name = KIND_NAME[c["kind"]]
     if ok is False:
-        return NOISE_COL, ("not a pause" if c["kind"] == "pause" else "artefact")
-    col = th.RED if c["kind"] == "pause" else th.AMBER_DARK
-    return col, c["kind"] + ("" if ok else " ?")
+        return NOISE_COL, "excluded"
+    if ok:
+        return th.GREEN, "kept"
+    return FLAG_COL, name + " ?"
 
 
 def _legend(ax: Any, handles: "Optional[list]" = None) -> None:
@@ -164,17 +173,18 @@ def _legend(ax: Any, handles: "Optional[list]" = None) -> None:
 
 def _cand_handles() -> list:
     from matplotlib.patches import Patch
-    return [Patch(fc=th.AMBER_DARK, alpha=0.45, label="sigh"),
-            Patch(fc="none", ec=th.RED, hatch="///", label="pause"),
-            Patch(fc="none", ec=NOISE_COL, hatch="xx", label="rejected")]
+    return [Patch(fc="none", ec=FLAG_COL, hatch="///", label="to review"),
+            Patch(fc="none", ec=th.GREEN, label="kept"),
+            Patch(fc="none", ec=NOISE_COL, hatch="xx", label="excluded")]
 
 
 def draw_trace(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: float,
                view: float, cands: "Sequence[dict]" = (), review: "Sequence[dict]" = (),
-               current: "Optional[dict]" = None, ev: "Optional[dict]" = None) -> None:
+               current: "Optional[dict]" = None, ev: "Optional[dict]" = None,
+               edits: "Sequence[dict]" = ()) -> None:
     """The ECG with the bursts (shaded) and the activity envelope with one dot
-    per breath, *view* .. *view* + VIEW_S s from the trace start; the pauses
-    and sighs (to check, confirmed, rejected) and the events."""
+    per breath, *view* .. *view* + VIEW_S s from the trace start; the flagged
+    events (to review, kept, excluded) and the annotations."""
     P = th.PLOT
     gs = fig.add_gridspec(2, 1, height_ratios=(1.15, 1.0))
     ax1 = fig.add_subplot(gs[0])
@@ -195,12 +205,11 @@ def draw_trace(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: floa
         cur = current is not None and current["kind"] == c["kind"] and current["t"] == c["t"]
         lw = 2.2 if cur else 0.9
         if ok is False:
-            kw = dict(fc="none", ec=col, hatch="xx", lw=lw)
-        elif c["kind"] == "sigh":
-            kw = dict(fc=col, alpha=0.45 if ok else 0.25, ec=col, lw=lw)
+            kw = dict(fc=NOISE_COL, alpha=0.18, ec=NOISE_COL, hatch="xx", lw=lw)
+        elif ok:
+            kw = dict(fc="none", ec=col, lw=lw)
         else:
-            kw = dict(fc=col if ok else "none", alpha=0.15 if ok else 1.0, ec=col, hatch="///",
-                      lw=lw)
+            kw = dict(fc="none", ec=col, hatch="///", lw=lw)
         for ax in (ax1, ax2):
             ax.axvspan(t0 + c["t"], t0 + c["t_end"], zorder=1, **kw)
         ax1.text(t0 + (c["t"] + c["t_end"]) / 2, 0.97, text, transform=ax1.get_xaxis_transform(),
@@ -215,8 +224,27 @@ def draw_trace(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: floa
     ax2.plot(t0 + res.env_t[m], res.smooth[m] + base, lw=1.2, color=P["signal"],
              label="smoothed")
     pm = (res.t_peak >= a) & (res.t_peak <= b)
-    ax2.plot(t0 + res.t_peak[pm], np.interp(res.t_peak[pm], res.env_t, res.smooth) + base,
+    man = res.manual if len(res.manual) == res.n else np.zeros(res.n, bool)
+    found = pm & ~man
+    ax2.plot(t0 + res.t_peak[found], np.interp(res.t_peak[found], res.env_t, res.smooth) + base,
              "o", ms=4, color=th.ORANGE_DARK, label="breath (top of its burst)")
+    added = pm & man
+    if added.any() or any(e.get("op") == "add" for e in edits):
+        ax2.plot(t0 + res.t_peak[added],
+                 np.interp(res.t_peak[added], res.env_t, res.smooth) + base, "o", ms=7,
+                 mfc="none", mew=1.8, color=th.GREEN, label="added by you", zorder=10)
+        for p in res.t_peak[added]:
+            ax1.axvline(t0 + p, color=th.GREEN, lw=1.0, alpha=0.8, zorder=4)
+    # removed and not put back (a breath added there since shows as added)
+    gone = [float(e["t"]) for e in edits
+            if e.get("op") == "remove" and a <= float(e.get("t", -1)) <= b
+            and not (res.n and np.min(np.abs(res.t_peak - float(e["t"]))) <= resp.EDIT_MATCH_S)]
+    if gone or any(e.get("op") == "remove" for e in edits):
+        g = np.asarray(gone, dtype=float)
+        ax2.plot(t0 + g, np.interp(g, res.env_t, res.smooth) + base if len(g) else g, "x",
+                 ms=8, mew=2.0, color=TEXT_DARK, label="removed by you", zorder=10)
+        for p in g:
+            ax1.axvline(t0 + p, color=TEXT_DARK, lw=1.0, ls=":", alpha=0.8, zorder=4)
     ax2.set_ylabel("Activity")
     ax2.set_xlabel("Time (s)")
     for ax in (ax1, ax2):
@@ -229,11 +257,12 @@ def draw_trace(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: floa
     ax1.set_xlim(t0 + a, t0 + b)
 
 
-def rate_trend(res: "resp.Breaths", n: int = RATE_SMOOTH) -> "tuple[np.ndarray, np.ndarray]":
+def rate_trend(res: "resp.Breaths", n: int = RATE_SMOOTH,
+               review: "Sequence[dict]" = ()) -> "tuple[np.ndarray, np.ndarray]":
     """(time, breaths / min): the running median of *n* breaths of the rate,
     the line of the rate over time (one breath's rate jumps too much to
     read)."""
-    t_r, rate = resp.rate_series(res)
+    t_r, rate = resp.rate_series(res, review)
     if len(rate) < 3:
         return t_r, rate
     from scipy.ndimage import median_filter
@@ -246,11 +275,12 @@ def draw_rate(fig: Any, res: "resp.Breaths", t0: float, view: float = 0.0,
               ev: "Optional[dict]" = None) -> None:
     """The breathing rate over the recording (a line: the median of
     RATE_SMOOTH breaths, over the rate of each breath, faint) with the heart
-    rate, the pauses and sighs and the events. One graph."""
+    rate, the flagged events and the annotations. One graph; the intervals
+    excluded are left out."""
     P = th.PLOT
     ax = fig.add_subplot(111)
-    t_r, rate = resp.rate_series(res)
-    tt, trend = rate_trend(res)
+    t_r, rate = resp.rate_series(res, review)
+    tt, trend = rate_trend(res, review=review)
     lo_t, hi_t = t0, t0 + float(res.env_t[-1]) if len(res.env_t) else t0 + 1.0
     if len(rate):
         ax.plot(t0 + t_r, rate, lw=0.5, color=P["signal"], alpha=0.25,
@@ -267,12 +297,15 @@ def draw_rate(fig: Any, res: "resp.Breaths", t0: float, view: float = 0.0,
     for c in cands:
         ok = resp.decision(c, review)
         col, _text = _cand_look(c, ok)
-        mk = "v" if c["kind"] == "sigh" else "|"
+        mk = "v" if c["kind"] == "burst" else "|"
         ax.plot([t0 + c["t"]], [0.97], mk, transform=ax.get_xaxis_transform(), ms=9,
                 mew=2, color=col, mfc=col if ok else "none", zorder=9, clip_on=False)
     from matplotlib.lines import Line2D
-    extra = [Line2D([], [], ls="none", marker="v", color=th.AMBER_DARK, ms=7, label="sigh"),
-             Line2D([], [], ls="none", marker="|", mew=2, color=th.RED, ms=9, label="pause")]
+    extra = [Line2D([], [], ls="none", marker="v", color=FLAG_COL, ms=7, label="large burst"),
+             Line2D([], [], ls="none", marker="|", mew=2, color=FLAG_COL, ms=9,
+                    label="long interval"),
+             Line2D([], [], ls="none", marker="|", mew=2, color=NOISE_COL, ms=9,
+                    label="excluded")]
     ax.set_ylabel("Breaths / min")
     ax.set_xlabel("Time (s)  ·  click to see the trace there")
     if rpeaks is not None and len(rpeaks) > 2:
@@ -300,56 +333,55 @@ def draw_rate(fig: Any, res: "resp.Breaths", t0: float, view: float = 0.0,
 
 def draw_distributions(fig: Any, res: "resp.Breaths", cands: "Sequence[dict]" = (),
                        review: "Sequence[dict]" = ()) -> None:
-    """The breath intervals with the pause threshold, and the burst amplitudes
-    (log scale) with the sigh threshold: the two rules, drawn."""
+    """The breath intervals and the burst amplitudes (log scale), each with
+    the threshold that flags an event: the two rules, drawn."""
     P = th.PLOT
     ax = fig.add_subplot(121)
     bx = fig.add_subplot(122)
-    n_c = {k: [0, 0] for k in ("pause", "sigh")}         # [confirmed, to check]
+    n_c = {k: [0, 0] for k in ("interval", "burst")}     # [flagged, excluded]
     for c in cands:
-        ok = resp.decision(c, review)
-        if ok is None:
+        n_c[c["kind"]][0] += 1
+        if resp.decision(c, review) is False:
             n_c[c["kind"]][1] += 1
-        elif ok:
-            n_c[c["kind"]][0] += 1
     iv = res.intervals * 1000.0
     if len(iv):
         med = float(np.median(iv))
-        hi = max(float(np.percentile(iv, 99.5)) * 1.1, resp.PAUSE_FACTOR * med * 1.15)
+        hi = max(float(np.percentile(iv, 99.5)) * 1.1, resp.LONG_FACTOR * med * 1.15)
         ax.hist(iv[iv <= hi], bins=60, color=P["signal"], alpha=0.8)
         ax.axvline(med, ls="--", lw=0.9, color=P["muted"])
-        ax.axvline(resp.PAUSE_FACTOR * med, lw=1.6, color=th.RED)
+        ax.axvline(resp.LONG_FACTOR * med, lw=1.6, color=FLAG_COL)
         ax.text(med, 1.0, "median ", transform=ax.get_xaxis_transform(), ha="right",
                 va="top", fontsize=7, color=P["muted"])
-        ax.text(resp.PAUSE_FACTOR * med, 0.97,
-                f" pause: ≥ {resp.PAUSE_FACTOR:g}× the median\n (of the ~9 intervals around)",
+        ax.text(resp.LONG_FACTOR * med, 0.97,
+                f" flagged: ≥ {resp.LONG_FACTOR:g}× the median\n (of the ~9 intervals around)",
                 transform=ax.get_xaxis_transform(), ha="left", va="top", fontsize=7,
-                color=th.RED)
+                color=FLAG_COL)
         ax.set_xlim(0, hi)
-    ax.set_title(f"Intervals between breaths  ·  pauses: {n_c['pause'][0]} confirmed, "
-                 f"{n_c['pause'][1]} to check", loc="left", fontsize=9)
+    ax.set_title(f"Intervals between breaths  ·  long: {n_c['interval'][0]} flagged, "
+                 f"{n_c['interval'][1]} excluded", loc="left", fontsize=9)
     ax.set_xlabel("Breath interval (ms)")
     ax.set_ylabel("Count")
     amp = res.amplitude if len(res.amplitude) == res.n else res.prominence
     amp = amp[np.isfinite(amp) & (amp > 0)]
     if len(amp) > 1:
         ma = float(np.median(amp))
-        lo_, hi_ = float(amp.min()), max(float(amp.max()), resp.SIGH_FACTOR * ma) * 1.1
+        lo_, hi_ = float(amp.min()), max(float(amp.max()), resp.LARGE_FACTOR * ma) * 1.1
         bx.hist(amp, bins=np.geomspace(lo_, hi_, 60), color=P["muted"], alpha=0.8)
         bx.set_xscale("log")
         bx.axvline(ma, ls="--", lw=0.9, color=P["muted"])
-        bx.axvline(resp.SIGH_FACTOR * ma, lw=1.6, color=th.AMBER_DARK)
+        bx.axvline(resp.LARGE_FACTOR * ma, lw=1.6, color=FLAG_COL)
         bx.text(ma, 1.0, "median ", transform=bx.get_xaxis_transform(), ha="right",
                 va="top", fontsize=7, color=P["muted"])
-        bx.text(resp.SIGH_FACTOR * ma, 0.97,
-                f" sigh: ≥ {resp.SIGH_FACTOR:g}× the median", transform=bx.get_xaxis_transform(),
-                ha="left", va="top", fontsize=7, color=th.AMBER_DARK)
+        bx.text(resp.LARGE_FACTOR * ma, 0.97,
+                f" flagged: ≥ {resp.LARGE_FACTOR:g}× the median",
+                transform=bx.get_xaxis_transform(), ha="left", va="top", fontsize=7,
+                color=FLAG_COL)
         from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
         bx.xaxis.set_major_locator(LogLocator(subs=(1.0, 2.0, 5.0)))
         bx.xaxis.set_major_formatter(FuncFormatter(lambda v, _p: f"{v:g}"))
         bx.xaxis.set_minor_formatter(NullFormatter())
-    bx.set_title(f"Burst amplitudes  ·  sighs: {n_c['sigh'][0]} confirmed, "
-                 f"{n_c['sigh'][1]} to check", loc="left", fontsize=9)
+    bx.set_title(f"Burst amplitudes  ·  large: {n_c['burst'][0]} flagged, "
+                 f"{n_c['burst'][1]} excluded", loc="left", fontsize=9)
     bx.set_xlabel("Burst amplitude (EMG activity, log scale)")
     bx.set_ylabel("Count")
     for a_ in (ax, bx):
@@ -359,7 +391,8 @@ def draw_distributions(fig: Any, res: "resp.Breaths", cands: "Sequence[dict]" = 
 def draw_breathing(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: float,
                    view: float, rpeaks: "Optional[np.ndarray]" = None,
                    which: str = V_TRACE, review: "Sequence[dict]" = (),
-                   current: "Optional[dict]" = None, ev: "Optional[dict]" = None) -> None:
+                   current: "Optional[dict]" = None, ev: "Optional[dict]" = None,
+                   edits: "Sequence[dict]" = ()) -> None:
     """The view *which* of the breaths (V_TRACE, V_RATE or V_DIST)."""
     cands = resp.candidates(res)
     if which == V_RATE:
@@ -367,7 +400,7 @@ def draw_breathing(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: 
     elif which == V_DIST:
         draw_distributions(fig, res, cands, review)
     else:
-        draw_trace(fig, res, x, fs, t0, view, cands, review, current, ev)
+        draw_trace(fig, res, x, fs, t0, view, cands, review, current, ev, edits)
 
 
 class BreathingTabMixin:
@@ -390,6 +423,7 @@ class BreathingTabMixin:
         self._br_busy = False
         self._br_which = V_TRACE
         self._br_cand_i = 0
+        self._br_edit = False
         small = dict(height=26, font=FONT_SMALL)
 
         # one line: the settings, the actions, ? and the status
@@ -437,7 +471,7 @@ class BreathingTabMixin:
                                         wraplength=520)
         self.lbl_br_tune.pack(fill="x", pady=(SPACE_S, 0))
 
-        # compact tiles; Pauses and Sighs say their rule and what is left to check
+        # compact tiles; To review: the flagged events left to look at
         # The stat cells of Signal quality: grey cells in a white card, the
         # same label / value / note fonts.
         tiles_card = ctk.CTkFrame(page, **card_style())
@@ -446,7 +480,7 @@ class BreathingTabMixin:
         tiles.pack(fill="x", padx=SPACE_S, pady=SPACE_S)
         self._br_tiles: "dict[str, Any]" = {}
         for i, (key, label, unit, _f) in enumerate(_TILES):
-            wide = key in ("br_pauses", "br_sighs")
+            wide = key == "review"
             tiles.grid_columnconfigure(i, weight=3 if wide else 2, uniform=None)
             tile = ctk.CTkFrame(tiles, **cell_style())
             tile.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 6, 0))
@@ -460,9 +494,8 @@ class BreathingTabMixin:
                                            anchor="w", justify="left", height=22)
             tile.note_label.grid(row=1, column=1, sticky="w", padx=(0, 10), pady=(0, 6))
             if wide:
-                kind = "pause" if key == "br_pauses" else "sigh"
                 for w in (tile, *tile.winfo_children()):
-                    w.bind("<Button-1>", lambda _e, k=kind: self._breathing_goto_kind(k))
+                    w.bind("<Button-1>", lambda _e: self._breathing_goto_todo())
                     try:
                         w.configure(cursor="hand2")
                     except (ValueError, tk.TclError):
@@ -481,13 +514,24 @@ class BreathingTabMixin:
         for text, d in (("◀◀", -6.0), ("◀", -1.0), ("▶", 1.0), ("▶▶", 6.0)):
             ctk.CTkButton(self._br_nav, text=text, width=34, command=lambda d=d: self._breathing_step(d),
                           **button_style("secondary", **small)).pack(side="left", padx=(0, 4))
+        # Editing the breaths: on, a click on the trace adds or removes one
+        self.btn_br_edit = ctk.CTkButton(nav, text="Edit breaths", width=0,
+                                         command=self._toggle_breathing_edit,
+                                         **{**button_style("secondary", **small),
+                                            **toggle_style(False)})
+        self.btn_br_edit.pack(side="right")
+        self.btn_br_edit_undo = ctk.CTkButton(nav, text="Undo edit", width=0,
+                                              command=self._undo_breathing_edit,
+                                              **button_style("link", **small))
+        self.lbl_br_edits = ctk.CTkLabel(nav, text="", font=FONT_HINT, text_color=MUTED)
+        self.lbl_br_edits.pack(side="right", padx=(0, 6))
         self.lbl_br_view = ctk.CTkLabel(nav, text="", font=FONT_HINT, text_color=MUTED)
         self.lbl_br_view.pack(side="left", padx=(6, 0))
 
-        # Check bar: one pause / sigh at a time, confirmed or rejected
+        # Review bar: one flagged event at a time, kept or excluded
         self._br_check = ctk.CTkFrame(plot, fg_color=BG, corner_radius=8)
         chk = self._br_check
-        ctk.CTkLabel(chk, text="CHECK", font=FONT_BADGE, text_color=MUTED
+        ctk.CTkLabel(chk, text="REVIEW", font=FONT_BADGE, text_color=MUTED
                      ).pack(side="left", padx=(10, 8), pady=4)
         ctk.CTkButton(chk, text="◀", width=30, command=lambda: self._breathing_goto(-1),
                       **button_style("secondary", **small)).pack(side="left", padx=(0, 4))
@@ -496,11 +540,11 @@ class BreathingTabMixin:
         self.lbl_br_cand = ctk.CTkLabel(chk, text="", font=FONT_SMALL, text_color=TEXT,
                                         anchor="w")
         self.lbl_br_cand.pack(side="left", padx=(0, 10))
-        self.btn_br_yes = ctk.CTkButton(chk, text="✓ Real sigh", width=0,
+        self.btn_br_yes = ctk.CTkButton(chk, text="Keep in the analysis", width=0,
                                         command=lambda: self._breathing_decide(True),
                                         **button_style("primary", **small))
         self.btn_br_yes.pack(side="left", padx=(0, 4))
-        self.btn_br_no = ctk.CTkButton(chk, text="✗ Artefact", width=0,
+        self.btn_br_no = ctk.CTkButton(chk, text="Exclude", width=0,
                                        command=lambda: self._breathing_decide(False),
                                        **button_style("secondary", **small))
         self.btn_br_no.pack(side="left", padx=(0, 4))
@@ -532,7 +576,7 @@ class BreathingTabMixin:
         return getattr(self.analysis, "breathing", None)
 
     def _breathing_review(self: ECGApp) -> "list[dict]":
-        """The user's decisions on the pauses and sighs (kept by time, for the
+        """The user's decisions on the flagged events (kept by time, for the
         recording open)."""
         rv = getattr(self.analysis, "breathing_review", None)
         if rv is None:
@@ -575,29 +619,26 @@ class BreathingTabMixin:
         review = self._breathing_review()
         met = resp.breath_metrics(res, review=review)
         cands = resp.candidates(res)
-        todo = {"pause": 0, "sigh": 0}
-        for c in cands:
-            if resp.decision(c, review) is None:
-                todo[c["kind"]] += 1
+        decided = [resp.decision(c, review) for c in cands]
+        n_todo = sum(d is None for d in decided)
+        n_excl = sum(d is False for d in decided)
+        met["review"] = float(n_todo) if res is not None else float("nan")
         for key, _l, unit, fmt in _TILES:
             v = met.get(key, float("nan"))
             tile = self._br_tiles[key]
             tile.value_label.configure(text=fmt.format(v) if np.isfinite(v) else "—")
-            if key in ("br_pauses", "br_sighs"):
-                kind = "pause" if key == "br_pauses" else "sigh"
-                rule = PAUSE_RULE if kind == "pause" else SIGH_RULE
-                n_todo = todo[kind]
-                tile.note_label.configure(
-                    text=(f"confirmed · {n_todo} to check\n" if n_todo else "confirmed\n") + rule,
-                    text_color=ORANGE if n_todo else MUTED)
-                tile.value_label.configure(
-                    text_color=(th.RED if kind == "pause" else th.AMBER_DARK)
-                    if np.isfinite(v) and v > 0 else TEXT)
+            if key == "review":
+                head = (f"of {len(cands)} flagged · {n_excl} excluded" if cands
+                        else "nothing flagged")
+                tile.note_label.configure(text=head + "\n" + LONG_RULE + " · " + LARGE_RULE,
+                                          text_color=MUTED)
+                tile.value_label.configure(text_color=ORANGE if n_todo else TEXT)
         tu = getattr(self.analysis, "breathing_tuning", None)
         self.lbl_br_tune.configure(text=("Auto-tuned for this recording: " + tu.text())
                                    if tu is not None else "Settings as typed (no auto-tune).")
         self.btn_br_csv.configure(state="normal" if res is not None and res.n else "disabled")
         self._update_breathing_check(cands, review)
+        self._update_breathing_edit_bar()
         if res is None:
             if not getattr(self, "_br_busy", False):
                 self.lbl_br_status.configure(text="", text_color=MUTED)
@@ -648,28 +689,109 @@ class BreathingTabMixin:
         review = list(self._breathing_review())
         cur = self._breathing_cand()
         ev = _events(self)
+        edits = list(self._breathing_edits())
         self._slots["breathing"].update(
             lambda fig: draw_breathing(fig, res, np.asarray(x), fs, t0, view, rp, which,
-                                       review, cur, ev))
+                                       review, cur, ev, edits))
 
     def _breathing_step(self: ECGApp, d: float) -> None:
         self._br_view = getattr(self, "_br_view", 0.0) + d * VIEW_S
         self._draw_breathing()
 
     def _breathing_click(self: ECGApp, event: Any) -> None:
-        """A click on the rate: the trace at that time."""
-        if getattr(self, "_br_which", V_TRACE) != V_RATE or event.inaxes is None \
-                or event.xdata is None or event.button != 1:
+        """A click on the rate: the trace at that time. On the trace, while
+        Edit breaths is on: add a breath there, or remove the one clicked."""
+        which = getattr(self, "_br_which", V_TRACE)
+        if event.inaxes is None or event.xdata is None or event.button != 1:
             return
         tb = getattr(self._slots["breathing"], "toolbar", None)
         if tb is not None and getattr(tb, "mode", ""):
             return                                  # zooming / panning
         t = self.signal.time
         t0 = float(t[0]) if t is not None and len(t) else 0.0
+        if which == V_TRACE and getattr(self, "_br_edit", False):
+            self._edit_breath_at(float(event.xdata) - t0)
+            return
+        if which != V_RATE:
+            return
         self._br_view = float(event.xdata) - t0 - VIEW_S / 2
         self._breathing_show(V_TRACE)
 
-    # ── checking the pauses and sighs ─────────────────────────────
+    # ── breaths edited by the user ────────────────────────────────
+
+    def _breathing_edits(self: ECGApp) -> "list[dict]":
+        ed = getattr(self.analysis, "breathing_edits", None)
+        if ed is None:
+            ed = []
+            try:
+                self.analysis.breathing_edits = ed
+            except AttributeError:
+                pass
+        return ed
+
+    def _apply_breathing_edits(self: ECGApp) -> None:
+        """breathing = the breaths as found with the user's edits applied."""
+        det = getattr(self.analysis, "breathing_detected", None)
+        if det is None:
+            det = self.analysis.breathing
+            self.analysis.breathing_detected = det
+        self.analysis.breathing = resp.apply_edits(det, self._breathing_edits())
+
+    def _after_breathing_edit(self: ECGApp) -> None:
+        self._apply_breathing_edits()
+        self._refresh_breathing_tab()
+        refresh = getattr(self, "_refresh_compare_breathing", None)
+        if refresh is not None:
+            refresh()
+
+    def _toggle_breathing_edit(self: ECGApp) -> None:
+        self._br_edit = not getattr(self, "_br_edit", False)
+        self.btn_br_edit.configure(**toggle_style(self._br_edit, warn=True))
+        if self._br_edit and getattr(self, "_br_which", V_TRACE) != V_TRACE:
+            self._breathing_show(V_TRACE)
+        self._update_breathing_edit_bar()
+
+    def _edit_breath_at(self: ECGApp, t: float) -> None:
+        """Add a breath at *t* (s from the trace start), or remove the one there."""
+        res = self._breathing_current()
+        if res is None:
+            return
+        what = resp.toggle_edit(self._breathing_edits(), res, t)
+        if what == "exists":
+            self.lbl_br_edits.configure(
+                text="a breath is already at the top of the activity there: "
+                     "click its dot to remove it", text_color=ORANGE)
+            return
+        self._after_breathing_edit()
+
+    def _undo_breathing_edit(self: ECGApp) -> None:
+        ed = self._breathing_edits()
+        if ed:
+            ed.pop()
+            self._after_breathing_edit()
+
+    def _update_breathing_edit_bar(self: ECGApp) -> None:
+        if not hasattr(self, "lbl_br_edits"):
+            return
+        ed = self._breathing_edits()
+        n_add = sum(e.get("op") == "add" for e in ed)
+        n_rem = len(ed) - n_add
+        parts = ([f"{n_add} added"] if n_add else []) + ([f"{n_rem} removed"] if n_rem else [])
+        on = getattr(self, "_br_edit", False)
+        if on:
+            text = "click: add a breath · click a dot: remove it"
+            if parts:
+                text = " · ".join(parts) + "  —  " + text
+        else:
+            text = " · ".join(parts) + (" by you" if parts else "")
+        self.lbl_br_edits.configure(text=text, text_color=ORANGE if on else MUTED)
+        if ed:
+            if not self.btn_br_edit_undo.winfo_manager():
+                self.btn_br_edit_undo.pack(side="right", padx=(0, 4), before=self.lbl_br_edits)
+        elif self.btn_br_edit_undo.winfo_manager():
+            self.btn_br_edit_undo.pack_forget()
+
+    # ── reviewing the flagged events ──────────────────────────────
 
     def _breathing_cand(self: ECGApp) -> "Optional[dict]":
         cands = resp.candidates(self._breathing_current())
@@ -690,22 +812,20 @@ class BreathingTabMixin:
         ok = resp.decision(c, review)
         t = self.signal.time
         t0 = float(t[0]) if t is not None and len(t) else 0.0
-        what = (f"{c['ratio']:.1f}× the median interval around it" if c["kind"] == "pause"
+        what = (f"{c['ratio']:.1f}× the median interval around it" if c["kind"] == "interval"
                 else f"{c['ratio']:.1f}× the median burst")
-        status = {None: "to check", True: "confirmed", False: "rejected"}[ok]
+        status = {None: "to review (kept for now)", True: "kept", False: "excluded"}[ok]
         self.lbl_br_cand.configure(
-            text=f"{c['kind'].capitalize()} {self._br_cand_i + 1} of {len(cands)} · "
+            text=f"{KIND_NAME[c['kind']].capitalize()} {self._br_cand_i + 1} of {len(cands)} · "
                  f"{t0 + c['t']:.2f} s · {what} · {status}",
             text_color=ORANGE if ok is None else TEXT)
-        self.btn_br_yes.configure(text="✓ Real pause" if c["kind"] == "pause" else "✓ Real sigh")
-        self.btn_br_no.configure(text="✗ Not a pause" if c["kind"] == "pause"
-                                 else "✗ Artefact (noise)")
+
         n_todo = sum(resp.decision(k, review) is None for k in cands)
-        self.lbl_br_left.configure(text=f"{n_todo} left to check" if n_todo
-                                   else "all checked ✓")
+        self.lbl_br_left.configure(text=f"{n_todo} left to review" if n_todo
+                                   else "all reviewed ✓")
 
     def _breathing_goto(self: ECGApp, d: int, idx: "Optional[int]" = None) -> None:
-        """The previous / next pause or sigh (or the one at *idx*), shown in
+        """The previous / next flagged event (or the one at *idx*), shown in
         the middle of the trace."""
         cands = resp.candidates(self._breathing_current())
         if not cands:
@@ -719,19 +839,18 @@ class BreathingTabMixin:
         self._update_breathing_check(cands, self._breathing_review())
         self._draw_breathing()
 
-    def _breathing_goto_kind(self: ECGApp, kind: str) -> None:
-        """The first pause / sigh still to check (else the first one)."""
+    def _breathing_goto_todo(self: ECGApp) -> None:
+        """The first flagged event still to review (else the first one)."""
         cands = resp.candidates(self._breathing_current())
-        review = self._breathing_review()
-        idx = [i for i, c in enumerate(cands) if c["kind"] == kind]
-        if not idx:
+        if not cands:
             return
-        todo = [i for i in idx if resp.decision(cands[i], review) is None]
-        self._breathing_goto(0, (todo or idx)[0])
+        review = self._breathing_review()
+        todo = [i for i, c in enumerate(cands) if resp.decision(c, review) is None]
+        self._breathing_goto(0, (todo or [0])[0])
 
     def _breathing_decide(self: ECGApp, ok: "Optional[bool]") -> None:
-        """Confirm (True), reject (False) or forget (None) the pause / sigh
-        shown; then the next one still to check."""
+        """Keep (True), exclude (False) or forget (None) the flagged event
+        shown; then the next one still to review."""
         c = self._breathing_cand()
         if c is None:
             return
@@ -829,7 +948,8 @@ class BreathingTabMixin:
                 self._set_breathing_entries(box["tune"])
             else:
                 self.analysis.breathing_tuning = None
-            self.analysis.breathing = box["res"]
+            self.analysis.breathing_detected = box["res"]
+            self.analysis.breathing = resp.apply_edits(box["res"], self._breathing_edits())
             self.analysis.breathing_basis = n_beats
             self._refresh_breathing_tab()
             refresh = getattr(self, "_refresh_compare_breathing", None)
@@ -856,18 +976,22 @@ class BreathingTabMixin:
         rows = res.rows() if res is not None else []
         t = self.signal.time
         t0 = float(t[0]) if t is not None and len(t) else 0.0
-        # each pause / sigh: "" none, "to check", "confirmed" or "rejected"
-        pause_s: "dict[int, str]" = {}
-        sigh_s: "dict[int, str]" = {}
+        # each flagged event: "" none, "to review", "kept" or "excluded"
+        iv_s: "dict[int, str]" = {}
+        burst_s: "dict[int, str]" = {}
         review = self._breathing_review()
         for c in resp.candidates(res):
-            st = {None: "to check", True: "confirmed", False: "rejected"}[resp.decision(c, review)]
-            (pause_s if c["kind"] == "pause" else sigh_s)[c["i"]] = st
+            st = {None: "to review", True: "kept", False: "excluded"}[resp.decision(c, review)]
+            (iv_s if c["kind"] == "interval" else burst_s)[c["i"]] = st
+        b_ok, i_ok, _n = (resp.kept(res, review) if res is not None and res.n
+                          else (np.ones(0, bool), np.ones(0, bool), 0))
         for i, r in enumerate(rows):
             for key in ("t_on_s", "t_peak_s", "t_off_s"):
                 r[key] = round(r[key] + t0, 4)
-            r["pause_before"] = pause_s.get(i - 1, "")
-            r["sigh"] = sigh_s.get(i, "")
+            r["long_interval_before"] = iv_s.get(i - 1, "")
+            r["large_burst"] = burst_s.get(i, "")
+            r["breath_in_analysis"] = "yes" if b_ok[i] else "no"
+            r["interval_in_analysis"] = ("" if i == 0 else "yes" if i_ok[i - 1] else "no")
         with open(path, "w", newline="", encoding="utf-8") as fh:
             w = csv.DictWriter(fh, fieldnames=list(rows[0]) if rows else ["breath"])
             w.writeheader()

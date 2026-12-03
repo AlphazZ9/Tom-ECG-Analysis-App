@@ -55,8 +55,10 @@ class Breaths:
     smooth: np.ndarray            # band-passed envelope (0.1 Hz – the low-pass fitted to the rhythm)
     dominant_hz: float
     notes: "list[str]" = field(default_factory=list)
-    # each burst's RMS above the median level (sighs keep their size here)
+    # each burst's RMS above the median level (large bursts keep their size here)
     amplitude: np.ndarray = field(default_factory=lambda: np.array([]))
+    # True for a breath the user added (apply_edits); empty: none added
+    manual: np.ndarray = field(default_factory=lambda: np.array([], dtype=bool))
 
     @property
     def n(self) -> int:
@@ -84,13 +86,14 @@ class Breaths:
     def rows(self) -> "list[dict]":
         """One dict per breath (for a CSV)."""
         iv = np.r_[np.nan, self.intervals]
+        man = self.manual if len(self.manual) == self.n else np.zeros(self.n, bool)
         return [{"breath": i + 1, "t_on_s": round(float(a), 4), "t_peak_s": round(float(p), 4),
                  "t_off_s": round(float(b), 4), "duration_ms": round(float((b - a) * 1000), 1),
                  "interval_s": None if not np.isfinite(v) else round(float(v), 4),
                  "rate_bpm": None if not np.isfinite(v) else round(60.0 / float(v), 1),
-                 "prominence": float(pr)}
-                for i, (a, p, b, v, pr) in enumerate(zip(self.t_on, self.t_peak, self.t_off,
-                                                         iv, self.prominence))]
+                 "prominence": float(pr), "added_by_user": "yes" if m else ""}
+                for i, (a, p, b, v, pr, m) in enumerate(zip(self.t_on, self.t_peak, self.t_off,
+                                                            iv, self.prominence, man))]
 
 
 def _robust_sd(x: np.ndarray) -> float:
@@ -268,13 +271,63 @@ def _local_fastest(smooth: np.ndarray, rate_range_hz: "tuple[float, float]",
     return float(min(max(np.max(good), glob), 1.25 * glob))
 
 
-def _find(tt: np.ndarray, smooth: np.ndarray, fastest_hz: float, k: float
+LOCAL_MAX_X = 3.0       # a 60 s window's rhythm counts up to 3× the whole trace's
+
+
+def _local_rhythm(smooth: np.ndarray, rate_range_hz: "tuple[float, float]",
+                  win_s: float = 60.0) -> np.ndarray:
+    """The breathing rhythm around each sample (Hz): that of the 60 s windows
+    (half overlapping) where it is clear (rhythmicity > 0.3), interpolated
+    between their centres; never below _local_fastest (the spacing it set for
+    the whole trace), at most LOCAL_MAX_X × the whole trace's rhythm. A
+    breathing that speeds up a lot over a long recording keeps one breath per
+    cycle where it is fast."""
+    floor = _local_fastest(smooth, rate_range_hz, win_s)
+    glob = _dominant(smooth, rate_range_hz)[0]
+    n = int(win_s * ENV_FS)
+    if len(smooth) < 2 * n:
+        return np.full(len(smooth), floor)
+    centres, hz = [], []
+    for i in range(0, len(smooth) - n + 1, n // 2):
+        d, r = _dominant(smooth[i:i + n], rate_range_hz)
+        if r > 0.3:
+            centres.append(i + n // 2)
+            hz.append(min(d, LOCAL_MAX_X * glob))
+    if not centres:
+        return np.full(len(smooth), floor)
+    loc = np.interp(np.arange(len(smooth)), centres, hz)
+    return np.maximum(loc, floor)
+
+
+def _space(pk: np.ndarray, prom: np.ndarray, min_gap: np.ndarray
+           ) -> "tuple[np.ndarray, np.ndarray]":
+    """Of peaks closer than *min_gap* (samples, at each peak), the most
+    prominent (find_peaks' distance rule, with a gap that varies)."""
+    keep = np.zeros(len(pk), bool)
+    kept: "list[int]" = []                 # sorted sample positions kept
+    import bisect
+    for j in np.argsort(-prom, kind="stable"):
+        p, g = int(pk[j]), float(min_gap[j])
+        k = bisect.bisect_left(kept, p)
+        if (k < len(kept) and kept[k] - p < g) or (k > 0 and p - kept[k - 1] < g):
+            continue
+        kept.insert(k, p)
+        keep[j] = True
+    return pk[keep], prom[keep]
+
+
+def _find(tt: np.ndarray, smooth: np.ndarray, fastest_hz: "float | np.ndarray", k: float
           ) -> "tuple[np.ndarray, np.ndarray]":
-    """Envelope peak indices and their prominences, one per cycle."""
-    dist = max(1, int(0.6 * ENV_FS / fastest_hz))
+    """Envelope peak indices and their prominences, one per cycle;
+    *fastest_hz*: the rhythm (one value, or one per sample) that sets the
+    smallest spacing allowed (0.6 of its period)."""
+    loc = np.broadcast_to(np.asarray(fastest_hz, dtype=float), smooth.shape)
+    dist = max(1, int(0.6 * ENV_FS / float(np.max(loc))))
     prom_min = k * (_robust_sd(smooth) or float(np.std(smooth)) or 1e-12)
     pk, props = find_peaks(smooth, distance=dist, prominence=prom_min)
     prom = props["prominences"]
+    if len(pk) > 1:
+        pk, prom = _space(pk, prom, 0.6 * ENV_FS / loc[pk])
     if len(pk) > 2:     # far weaker than the usual burst: a ripple, not a breath
         # (against the upper quartile: when half the peaks are ripples, the
         # median is a ripple too)
@@ -304,7 +357,7 @@ def detect_breaths(signal: np.ndarray, fs: float, rpeaks: "Optional[Sequence[int
     notes: "list[str]" = []
     smooth, _d = _smoothed(env, rpeaks, fs, rate_range_hz)
     dom, _r = _dominant(smooth, rate_range_hz)
-    pk, prom = _find(tt, smooth, _local_fastest(smooth, rate_range_hz), k_prominence)
+    pk, prom = _find(tt, smooth, _local_rhythm(smooth, rate_range_hz), k_prominence)
     amp = np.zeros(len(pk))
     if len(pk):
         # The burst's edges on the envelope smoothed up to 8 Hz only (the
@@ -453,7 +506,7 @@ def auto_tune(signal: np.ndarray, fs: float, rpeaks: "Sequence[int]",
         for e in envs:
             dom, _r = _dominant(e, rate_range_hz)
             tt = np.arange(len(e)) / ENV_FS
-            pk, _p = _find(tt, e, _local_fastest(e, rate_range_hz), k)
+            pk, _p = _find(tt, e, _local_rhythm(e, rate_range_hz), k)
             expected = max(1.0, dom * len(e) / ENV_FS)
             reg = _regularity(pk)
             regs.append(reg)
@@ -470,8 +523,8 @@ def auto_tune(signal: np.ndarray, fs: float, rpeaks: "Sequence[int]",
 
 # ── metrics over a window ───────────────────────────────────────────────
 
-PAUSE_FACTOR = 2.0      # an interval ≥ 2× the local median interval: a pause
-SIGH_FACTOR = 2.5       # a burst ≥ 2.5× the median amplitude: a sigh
+LONG_FACTOR = 2.0       # an interval ≥ 2× the local median interval: flagged
+LARGE_FACTOR = 2.5      # a burst ≥ 2.5× the median amplitude: flagged
 
 # (key, name, unit) of breath_metrics, in display order. The names all say
 # "breath" / "breathing" (ecg.core.metric_families files them under Breathing).
@@ -484,10 +537,8 @@ BREATH_METRICS: "list[tuple[str, str, str]]" = [
     ("br_iv_rmssd", "Breath interval RMSSD",     "ms"),
     ("br_burst_ms", "Breath burst duration",     "ms"),
     ("br_amp",      "Breath burst amplitude",    ""),
-    ("br_pauses",   "Breathing pauses (n)",      ""),
-    ("br_pause_rate", "Breathing pauses",        "/min"),
-    ("br_sighs",    "Breath sighs (n)",          ""),
     ("br_n",        "Breaths (n)",               ""),
+    ("br_excluded", "Breath events excluded (n)", ""),
 ]
 
 
@@ -495,55 +546,58 @@ def _local_median(iv: np.ndarray, half: int = 4) -> np.ndarray:
     return np.array([np.median(iv[max(0, j - half):j + half + 1]) for j in range(len(iv))])
 
 
-def pauses_and_sighs(res: Breaths) -> "tuple[np.ndarray, np.ndarray]":
-    """(boolean per interval: a pause, boolean per breath: a sigh)."""
+def flags(res: Breaths) -> "tuple[np.ndarray, np.ndarray]":
+    """(boolean per interval: a long one, boolean per breath: a large burst)."""
     iv = res.intervals
-    pause = iv >= PAUSE_FACTOR * _local_median(iv) if len(iv) > 2 else np.zeros(len(iv), bool)
+    long_ = iv >= LONG_FACTOR * _local_median(iv) if len(iv) > 2 else np.zeros(len(iv), bool)
     pr = res.amplitude if len(res.amplitude) == res.n else res.prominence
     med = float(np.median(pr)) if len(pr) else 0.0
-    sigh = (pr >= SIGH_FACTOR * med if len(pr) > 2 and med > 0
-            else np.zeros(len(pr), bool))
-    return pause, sigh
+    large = (pr >= LARGE_FACTOR * med if len(pr) > 2 and med > 0
+             else np.zeros(len(pr), bool))
+    return long_, large
 
 
-# ── pauses and sighs checked by the user ──────────────────────────
-# The rules above only propose: a burst 2.5× the median can be noise (a
-# movement, a cable), a long gap a missed burst. Each candidate is shown to the
-# user, who confirms it or rejects it; only the confirmed ones are counted. The
-# decisions are kept by time (a list of {"kind", "t", "ok"}), so they survive
-# finding the breaths again with other settings.
-MATCH_S = 0.25          # a decision applies to the candidate of its kind within this
+# ── the events flagged, included or excluded by the user ──────────
+# The rules above only flag: a long interval can be a missed burst or a real
+# gap, a large burst a deep breath or noise (a movement, the cable). The user
+# looks at each one and keeps it in the analysis or excludes it; until then
+# it is kept. The decisions are kept by time (a list of {"kind", "t", "ok"},
+# ok True: included, False: excluded), so they survive finding the breaths
+# again with other settings. An excluded interval leaves the interval
+# statistics; an excluded burst leaves every statistic, with the two
+# intervals it bounds (not bridged).
+MATCH_S = 0.25          # a decision applies to the event of its kind within this
 
 
 def candidates(res: "Optional[Breaths]") -> "list[dict]":
-    """The pauses and sighs the rules propose, in time order: {"kind": "pause"
-    | "sigh", "t": start (s from the trace start; a pause: the breath before
-    it), "t_end" (a pause: the breath after it; a sigh: its burst's end), "i"
-    (index of the breath, a pause: the one before it), "ratio" (to the median
-    it is compared with)}."""
+    """The events the rules flag, in time order: {"kind": "interval" |
+    "burst", "t": start (s from the trace start; an interval: the breath
+    before it), "t_end" (an interval: the breath after it; a burst: its end),
+    "i" (index of the breath, an interval: the one before it), "ratio" (to
+    the median it is compared with)}."""
     if res is None or not res.n:
         return []
-    pause, sigh = pauses_and_sighs(res)
+    long_, large = flags(res)
     out: "list[dict]" = []
     iv = res.intervals
-    if pause.any():
+    if long_.any():
         med = _local_median(iv)
-        for i in np.flatnonzero(pause):
-            out.append({"kind": "pause", "t": float(res.t_peak[i]),
+        for i in np.flatnonzero(long_):
+            out.append({"kind": "interval", "t": float(res.t_peak[i]),
                         "t_end": float(res.t_peak[i + 1]), "i": int(i),
                         "ratio": float(iv[i] / med[i]) if med[i] > 0 else float("nan")})
-    if sigh.any():
+    if large.any():
         pr = res.amplitude if len(res.amplitude) == res.n else res.prominence
         m = float(np.median(pr))
-        for i in np.flatnonzero(sigh):
-            out.append({"kind": "sigh", "t": float(res.t_on[i]), "t_end": float(res.t_off[i]),
+        for i in np.flatnonzero(large):
+            out.append({"kind": "burst", "t": float(res.t_on[i]), "t_end": float(res.t_off[i]),
                         "i": int(i), "ratio": float(pr[i] / m) if m > 0 else float("nan")})
     out.sort(key=lambda c: c["t"])
     return out
 
 
 def decision(cand: "dict", review: "Optional[Sequence[dict]]") -> "Optional[bool]":
-    """True confirmed, False rejected, None not checked yet."""
+    """True included, False excluded, None not looked at yet (kept)."""
     best, best_d = None, MATCH_S
     for d in review or ():
         if d.get("kind") == cand["kind"]:
@@ -561,69 +615,188 @@ def set_decision(review: "list[dict]", cand: "dict", ok: "Optional[bool]") -> No
         review.append({"kind": cand["kind"], "t": round(cand["t"], 4), "ok": bool(ok)})
 
 
-def reviewed_flags(res: Breaths, review: "Optional[Sequence[dict]]"
-                   ) -> "tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]":
-    """(confirmed pause per interval, confirmed sigh per breath, pauses to
-    check, sighs to check)."""
+def kept(res: Breaths, review: "Optional[Sequence[dict]]"
+         ) -> "tuple[np.ndarray, np.ndarray, int]":
+    """(breath in the analysis, per breath; interval in the analysis, per
+    interval; number of events excluded)."""
     n = res.n
-    cp, cs = np.zeros(max(0, n - 1), bool), np.zeros(n, bool)
-    tp, ts = cp.copy(), cs.copy()
+    b_ok, i_ok = np.ones(n, bool), np.ones(max(0, n - 1), bool)
+    n_excl = 0
     for c in candidates(res):
-        ok = decision(c, review)
-        conf, todo = (cp, tp) if c["kind"] == "pause" else (cs, ts)
-        if ok is None:
-            todo[c["i"]] = True
-        elif ok:
-            conf[c["i"]] = True
-    return cp, cs, tp, ts
+        if decision(c, review) is not False:
+            continue
+        n_excl += 1
+        i = c["i"]
+        if c["kind"] == "interval":
+            i_ok[i] = False
+        else:
+            b_ok[i] = False
+            if i - 1 >= 0:
+                i_ok[i - 1] = False
+            if i < n - 1:
+                i_ok[i] = False
+    return b_ok, i_ok, n_excl
 
 
 def breath_metrics(res: "Optional[Breaths]", t_lo: float = 0.0,
                    t_hi: "Optional[float]" = None,
                    review: "Optional[Sequence[dict]]" = None) -> "dict[str, float]":
     """BREATH_METRICS of the breaths whose peak lies in [t_lo, t_hi) (seconds
-    from the start of the trace; t_hi None = its end). An interval counts
-    when both its breaths are inside; nan where too few breaths. With
-    *review* (the user's decisions), the pauses and sighs are the confirmed
-    ones only; without, every one the rules propose."""
+    from the start of the trace; t_hi None = its end), without the events the
+    user excluded (*review*). An interval counts when both its breaths are
+    inside; nan where too few breaths."""
     out = {k: float("nan") for k, _n, _u in BREATH_METRICS}
     if res is None or not res.n:
         out["br_n"] = 0.0
+        out["br_excluded"] = 0.0
         return out
     hi = float(res.env_t[-1]) if t_hi is None else float(t_hi)
-    m = (res.t_peak >= t_lo) & (res.t_peak < hi)
-    n = int(m.sum())
-    out["br_n"] = float(n)
-    if review is None:
-        pause_all, sigh_all = pauses_and_sighs(res)
-    else:
-        pause_all, sigh_all, _tp, _ts = reviewed_flags(res, review)
+    inside = (res.t_peak >= t_lo) & (res.t_peak < hi)
+    b_ok, i_ok, _n = kept(res, review)
+    # events excluded in the window (an interval: its first breath inside)
+    out["br_excluded"] = float(sum(
+        1 for c in candidates(res) if decision(c, review) is False
+        and t_lo <= float(res.t_peak[c["i"]]) < hi))
+    m = inside & b_ok
     idx = np.flatnonzero(m)
-    out["br_sighs"] = float(sigh_all[idx].sum()) if n else 0.0
+    n = len(idx)
+    out["br_n"] = float(n)
     if n:
         out["br_burst_ms"] = float(np.median(res.duration_ms[idx]))
         amp = res.amplitude if len(res.amplitude) == res.n else res.prominence
         out["br_amp"] = float(np.median(amp[idx]))
-    # intervals whose two breaths are in the window
-    iv_m = m[:-1] & m[1:]
+    # intervals whose two breaths are in the window, not excluded
+    iv_m = inside[:-1] & inside[1:] & i_ok
     iv = res.intervals[iv_m]
     if len(iv) >= 1:
         out["br_rate"] = 60.0 / float(np.median(iv))
         out["br_rate_mean"] = 60.0 / float(np.mean(iv))
         out["br_iv_mean"] = 1000.0 * float(np.mean(iv))
-        out["br_pauses"] = float(pause_all[iv_m].sum())
-        dur_min = (min(hi, float(res.t_peak[idx[-1]])) - max(t_lo, float(res.t_peak[idx[0]]))) / 60
-        out["br_pause_rate"] = out["br_pauses"] / dur_min if dur_min > 0 else float("nan")
     if len(iv) >= 2:
         out["br_iv_sd"] = 1000.0 * float(np.std(iv, ddof=1))
         out["br_iv_cv"] = 100.0 * float(np.std(iv, ddof=1) / np.mean(iv))
-        d = np.diff(iv)
-        out["br_iv_rmssd"] = 1000.0 * float(np.sqrt(np.mean(d * d)))
+        # successive differences between two adjacent intervals both kept
+        all_iv = res.intervals
+        pair = iv_m[:-1] & iv_m[1:]
+        d = np.diff(all_iv)[pair]
+        if len(d):
+            out["br_iv_rmssd"] = 1000.0 * float(np.sqrt(np.mean(d * d)))
     return out
 
 
-def rate_series(res: Breaths) -> "tuple[np.ndarray, np.ndarray]":
-    """(time of each breath from the second, breaths / min of its interval)."""
+def rate_series(res: Breaths, review: "Optional[Sequence[dict]]" = None
+                ) -> "tuple[np.ndarray, np.ndarray]":
+    """(time of each breath from the second, breaths / min of its interval),
+    the intervals excluded by the user left out."""
     if res.n < 2:
         return np.array([]), np.array([])
-    return res.t_peak[1:], 60.0 / res.intervals
+    _b, i_ok, _n = kept(res, review)
+    return res.t_peak[1:][i_ok], 60.0 / res.intervals[i_ok]
+
+
+# ── breaths added or removed by the user ──────────────────────────
+# A noisy stretch can give a false burst, a weak breath can be missed: the
+# user removes the one and adds the other on the trace. The edits are kept by
+# time (a list of {"op": "add" | "remove", "t"}, seconds from the trace start,
+# in the order made), so they apply again after finding the breaths with
+# other settings: a removal to the breath it is within EDIT_MATCH_S of, an
+# addition unless a breath is already there.
+EDIT_MATCH_S = 0.15
+SNAP_S = 0.12           # an added breath moves to the top of the activity within this
+
+
+def _burst_at(res: Breaths, t: float, fine: np.ndarray
+              ) -> "tuple[float, float, float, float, float]":
+    """(peak, onset, offset, prominence, amplitude) of a burst put at *t*:
+    its peak at the top of the activity (smoothed to 8 Hz) within SNAP_S, its
+    edges at half its height, its amplitude scaled like the detected ones."""
+    tt = res.env_t
+    if not len(tt):
+        return t, t, t, 0.0, 0.0
+    w = int(round(SNAP_S * ENV_FS))
+    c = int(np.clip(np.searchsorted(tt, t), 0, len(tt) - 1))
+    lo, hi = max(0, c - w), min(len(tt), c + w + 1)
+    pk = lo + int(np.argmax(fine[lo:hi]))
+    _w, _h, left, right = peak_widths(fine, [pk], rel_height=0.5)
+    idx = np.arange(len(tt))
+    half = 0.3 * ENV_FS                    # a burst edge no farther than 0.3 s
+    left_, right_ = max(float(left[0]), pk - half), min(float(right[0]), pk + half)
+    t_on, t_off = float(np.interp(left_, idx, tt)), float(np.interp(right_, idx, tt))
+    if t_off <= t_on:
+        t_on, t_off = float(tt[pk]) - 0.02, float(tt[pk]) + 0.02
+    base = float(np.median(fine))
+    height = max(0.0, float(fine[pk]) - base)
+    prom = max(0.0, float(res.smooth[pk]) - float(np.median(res.smooth)))
+    # amplitude on the scale of the detected bursts: their median amplitude
+    # times this burst's height over their median height (same envelope)
+    amp = 0.0
+    if res.n and len(res.amplitude) == res.n:
+        det = np.searchsorted(tt, res.t_peak).clip(0, len(tt) - 1)
+        h_det = float(np.median(np.maximum(fine[det] - base, 0.0)))
+        if h_det > 0:
+            amp = float(np.median(res.amplitude)) * height / h_det
+    return float(tt[pk]), t_on, t_off, prom, amp
+
+
+def apply_edits(res: "Optional[Breaths]", edits: "Optional[Sequence[dict]]"
+                ) -> "Optional[Breaths]":
+    """*res* with the user's *edits* applied (see above); *res* itself when
+    there are none. The breaths added are marked in .manual."""
+    if res is None or not edits:
+        return res
+    from dataclasses import replace
+    n0 = res.n
+    amp0 = res.amplitude if len(res.amplitude) == n0 else np.zeros(n0)
+    cols = {"t_peak": list(res.t_peak), "t_on": list(res.t_on), "t_off": list(res.t_off),
+            "prominence": list(res.prominence), "amplitude": list(amp0),
+            "manual": [False] * n0}
+    fine = _smooth(res.envelope, 8.0) if len(res.envelope) else np.array([])
+    for e in edits:
+        t = float(e.get("t", np.nan))
+        if not np.isfinite(t):
+            continue
+        tp = np.asarray(cols["t_peak"])
+        j = int(np.argmin(np.abs(tp - t))) if len(tp) else -1
+        near = j >= 0 and abs(tp[j] - t) <= EDIT_MATCH_S
+        if e.get("op") == "remove":
+            if near:
+                for v in cols.values():
+                    del v[j]
+        elif e.get("op") == "add" and not near and len(fine):
+            p, on, off, pr, a = _burst_at(res, t, fine)
+            if len(tp) and np.min(np.abs(tp - p)) <= EDIT_MATCH_S:
+                continue                        # snapped onto a breath already there
+            k = int(np.searchsorted(tp, p))
+            for key, v in (("t_peak", p), ("t_on", on), ("t_off", off), ("prominence", pr),
+                           ("amplitude", a), ("manual", True)):
+                cols[key].insert(k, v)
+    out = {k: np.asarray(v, dtype=bool if k == "manual" else float) for k, v in cols.items()}
+    return replace(res, **out)
+
+
+def toggle_edit(edits: "list[dict]", res: "Optional[Breaths]", t: float) -> str:
+    """A click at *t* (s from the trace start) on the edited breaths *res*:
+    on a breath, remove it (a breath the user added: forget that addition);
+    elsewhere, add one, unless the top of the activity there is a breath
+    already. Changes *edits* in place; returns "added", "removed" or
+    "exists" (nothing changed)."""
+    if res is not None and res.n:
+        j = int(np.argmin(np.abs(res.t_peak - t)))
+        p = float(res.t_peak[j])
+        if abs(p - t) <= EDIT_MATCH_S:
+            man = res.manual if len(res.manual) == res.n else np.zeros(res.n, bool)
+            if man[j]:
+                adds = [i for i, e in enumerate(edits) if e.get("op") == "add"
+                        and abs(float(e.get("t", 1e18)) - p) <= SNAP_S + EDIT_MATCH_S]
+                if adds:
+                    best = min(adds, key=lambda i: abs(float(edits[i]["t"]) - p))
+                    del edits[best]
+                    return "removed"
+            edits.append({"op": "remove", "t": round(p, 4)})
+            return "removed"
+    if res is not None and res.n and len(res.envelope):
+        p, *_rest = _burst_at(res, t, _smooth(res.envelope, 8.0))
+        if np.min(np.abs(res.t_peak - p)) <= EDIT_MATCH_S:
+            return "exists"
+    edits.append({"op": "add", "t": round(float(t), 4)})
+    return "added"

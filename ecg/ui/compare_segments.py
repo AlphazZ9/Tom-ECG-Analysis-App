@@ -1136,7 +1136,7 @@ class CompareSegmentsMixin:
                 for key, _n, _u in BREATH_METRICS:
                     s_.pop(key, None)
                 if ok:
-                    # pauses / sighs: the ones confirmed on the Breathing tab
+                    # without the events excluded on the Breathing tab
                     s_.update(breath_metrics(br, float(s_.get("t_lo", 0.0)),
                                              float(s_.get("t_hi", 0.0)),
                                              review=getattr(self.analysis,
@@ -1170,7 +1170,7 @@ class CompareSegmentsMixin:
             return (100.0 * (vb - va) / abs(va)
                     if np.isfinite(va) and np.isfinite(vb) and abs(va) > 1e-9 else float("nan"))
 
-        _COUNT_KEYS = {"n_beats", "n_blocks", "duration_s", "br_n", "br_pauses", "br_sighs"}
+        _COUNT_KEYS = {"n_beats", "n_blocks", "duration_s", "br_n", "br_excluded"}
 
         def _fmt_cell(key: str, v: float) -> str:
             if key in _COUNT_KEYS and np.isfinite(v) and float(v).is_integer():
