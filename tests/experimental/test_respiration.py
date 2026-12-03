@@ -197,3 +197,44 @@ def test_decisions_are_kept_by_time():
     assert len(review) == 1 and resp.decision(c, review) is False
     resp.set_decision(review, c, None)
     assert review == []
+
+
+def test_breaths_added_and_removed_by_the_user():
+    from ecg.experimental.respiration import apply_edits, toggle_edit
+    x, pk, t_b = _trace()
+    det = detect_breaths(x, FS, pk)
+    edits: list = []
+    # a click on a found breath removes it
+    j = det.n // 2
+    t_gone = float(det.t_peak[j])
+    assert toggle_edit(edits, apply_edits(det, edits), t_gone + 0.05) == "removed"
+    res = apply_edits(det, edits)
+    assert res.n == det.n - 1 and np.min(np.abs(res.t_peak - t_gone)) > 0.15
+    # a click where it was adds it back, on the top of the burst
+    true = float(t_b[np.argmin(np.abs(t_b - t_gone))])
+    assert toggle_edit(edits, res, true + 0.07) == "added"
+    res = apply_edits(det, edits)
+    assert res.n == det.n
+    k = int(np.flatnonzero(res.manual)[0])
+    assert abs(res.t_peak[k] - true) < 0.06
+    assert np.all(np.diff(res.t_peak) > 0)
+    assert res.t_on[k] < res.t_peak[k] < res.t_off[k]
+    # its amplitude is on the scale of the others: not a sigh
+    assert res.amplitude[k] < 2.5 * np.median(res.amplitude)
+    assert res.rows()[k]["added_by_user"] == "yes"
+    # the edits hold on a new detection; a click on the added breath forgets it
+    assert apply_edits(detect_breaths(x, FS, pk), edits).n == det.n
+    assert toggle_edit(edits, res, float(res.t_peak[k])) == "removed"
+    assert edits == [{"op": "remove", "t": round(t_gone, 4)}]
+    # no edits: the breaths as found
+    assert apply_edits(det, []) is det
+
+
+def test_an_addition_on_a_breath_already_there_is_refused():
+    from ecg.experimental.respiration import toggle_edit
+    x, pk, _t_b = _trace()
+    det = detect_breaths(x, FS, pk)
+    edits: list = []
+    # 0.2 s from a breath: the top of the activity nearby is that breath
+    assert toggle_edit(edits, det, float(det.t_peak[5]) + 0.2) in ("exists", "removed")
+    assert all(e["op"] != "add" for e in edits)

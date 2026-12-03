@@ -209,6 +209,10 @@ class AnalysisState:
     # (ecg.experimental.respiration.set_decision); kept by time, for the
     # recording open, so finding the breaths again keeps them.
     breathing_review: list = field(default_factory=list)
+    # Breathing: the breaths as found (breathing holds them with the user's
+    # edits applied) and the edits, by time ({"op": "add" | "remove", "t"})
+    breathing_detected: Any = None
+    breathing_edits: list = field(default_factory=list)
     # Cumulative artifact report (merge_artifact_reports): "removed_samples"
     # / "removed_types" are every removal still in effect (re-applied after
     # a session restore re-detects the peaks), "break_samples" the subset

@@ -173,3 +173,42 @@ def test_only_the_annotations_are_drawn():
     assert _draw_events(ax, ev, 0.0, 10.0) == 1
     assert [t.get_text().strip() for t in ax.texts] == ["CNO"]
     plt.close(fig)
+
+
+def test_breaths_edited_on_the_trace(root, tmp_path):
+    x, pk, t_b = _trace(dur=40.0)
+    app = _app(root, x, pk)
+    app._breathing_on_open()
+    _wait(root, lambda: app.analysis.breathing is not None)
+    n0 = app.analysis.breathing.n
+    t_peak = float(app.analysis.breathing.t_peak[10])
+    # Edit breaths on: a click on a breath's dot removes it
+    app._toggle_breathing_edit()
+    assert app._br_edit and app._br_which == "Trace"
+    ev = SimpleNamespace(inaxes=object(), xdata=100.0 + t_peak, button=1)
+    app._breathing_click(ev)
+    assert app.analysis.breathing.n == n0 - 1
+    assert app._br_tiles["br_n"].value_label.cget("text") == str(n0 - 1)
+    assert "1 removed" in app.lbl_br_edits.cget("text")
+    assert app.btn_br_edit_undo.winfo_manager()
+    # ... a click there again adds it back (marked as added)
+    app._breathing_click(ev)
+    res = app.analysis.breathing
+    assert res.n == n0 and res.manual.sum() == 1
+    # the edits apply again after finding the breaths anew
+    app._run_breathing()
+    _wait(root, lambda: not app._br_busy)
+    assert app.analysis.breathing.manual.sum() == 1
+    app.write_breathing_csv(str(tmp_path / "b.csv"))
+    with open(tmp_path / "b.csv", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    assert sum(r["added_by_user"] == "yes" for r in rows) == 1
+    # Undo: back to the removal alone, then to the breaths as found
+    app._undo_breathing_edit()
+    assert app.analysis.breathing.n == n0 - 1
+    app._undo_breathing_edit()
+    assert app.analysis.breathing.n == n0 and not app.btn_br_edit_undo.winfo_manager()
+    # off: a click on the trace changes nothing
+    app._toggle_breathing_edit()
+    app._breathing_click(ev)
+    assert app.analysis.breathing.n == n0

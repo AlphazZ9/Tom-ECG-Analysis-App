@@ -1296,6 +1296,8 @@ class SignalController:
         self.app.analysis.breathing_tuning     = None
         self.app.analysis.breathing_basis      = None
         self.app.analysis.breathing_review     = []
+        self.app.analysis.breathing_detected   = None
+        self.app.analysis.breathing_edits      = []
         refresh_br = getattr(self.app, "_refresh_breathing_tab", None)
         if refresh_br is not None:
             refresh_br()

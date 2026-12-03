@@ -32,6 +32,7 @@ from ecg.ui.popover import Popover
 from ecg.ui.theme import (
     BG, BORDER, CARD, FONT_BADGE, FONT_BTN_PRIMARY, FONT_HINT, FONT_MICRO, FONT_SMALL, MUTED,
     ORANGE, PAGE_PAD_X, PAGE_PAD_Y, SPACE_S, TEXT, button_style, card_style, input_style,
+    toggle_style,
     cell_style, FONT_KPI_LABEL, FONT_KPI_VALUE,
 )
 from ecg.ui.widgets import PillGroup
@@ -44,6 +45,7 @@ log = logging.getLogger("ecg")
 
 VIEW_S = 10.0           # seconds of trace shown at a time
 RATE_SMOOTH = 9         # breaths in the running median of the rate line
+TEXT_DARK = "#3C4043"     # breaths removed by the user (× on the activity)
 NOISE_COL = "#5F6368"    # rejected candidates (the noisy regions' grey of Detection)
 
 # The three views of the plot card: one or two graphs at a time.
@@ -80,6 +82,10 @@ HELP = (
     "Both are only proposed: noise (a movement, the cable) can look like a sigh, a "
     "missed burst like a pause. Check each one (Check bar under the views); only the "
     "confirmed ones are counted, here and in Compare segments.\n\n"
+    "Edit breaths (Trace view): a click where a breath was missed adds one, on the "
+    "top of the activity nearby; a click on a breath (its dot) removes it. The edits "
+    "are kept by time: they apply again when the breaths are found with other "
+    "settings, and every count, the Check bar, Compare segments and the CSV use them.\n\n"
     "Still being developed: not saved in the session."
 )
 
@@ -171,7 +177,8 @@ def _cand_handles() -> list:
 
 def draw_trace(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: float,
                view: float, cands: "Sequence[dict]" = (), review: "Sequence[dict]" = (),
-               current: "Optional[dict]" = None, ev: "Optional[dict]" = None) -> None:
+               current: "Optional[dict]" = None, ev: "Optional[dict]" = None,
+               edits: "Sequence[dict]" = ()) -> None:
     """The ECG with the bursts (shaded) and the activity envelope with one dot
     per breath, *view* .. *view* + VIEW_S s from the trace start; the pauses
     and sighs (to check, confirmed, rejected) and the events."""
@@ -215,8 +222,27 @@ def draw_trace(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: floa
     ax2.plot(t0 + res.env_t[m], res.smooth[m] + base, lw=1.2, color=P["signal"],
              label="smoothed")
     pm = (res.t_peak >= a) & (res.t_peak <= b)
-    ax2.plot(t0 + res.t_peak[pm], np.interp(res.t_peak[pm], res.env_t, res.smooth) + base,
+    man = res.manual if len(res.manual) == res.n else np.zeros(res.n, bool)
+    found = pm & ~man
+    ax2.plot(t0 + res.t_peak[found], np.interp(res.t_peak[found], res.env_t, res.smooth) + base,
              "o", ms=4, color=th.ORANGE_DARK, label="breath (top of its burst)")
+    added = pm & man
+    if added.any() or any(e.get("op") == "add" for e in edits):
+        ax2.plot(t0 + res.t_peak[added],
+                 np.interp(res.t_peak[added], res.env_t, res.smooth) + base, "o", ms=7,
+                 mfc="none", mew=1.8, color=th.GREEN, label="added by you", zorder=10)
+        for p in res.t_peak[added]:
+            ax1.axvline(t0 + p, color=th.GREEN, lw=1.0, alpha=0.8, zorder=4)
+    # removed and not put back (a breath added there since shows as added)
+    gone = [float(e["t"]) for e in edits
+            if e.get("op") == "remove" and a <= float(e.get("t", -1)) <= b
+            and not (res.n and np.min(np.abs(res.t_peak - float(e["t"]))) <= resp.EDIT_MATCH_S)]
+    if gone or any(e.get("op") == "remove" for e in edits):
+        g = np.asarray(gone, dtype=float)
+        ax2.plot(t0 + g, np.interp(g, res.env_t, res.smooth) + base if len(g) else g, "x",
+                 ms=8, mew=2.0, color=TEXT_DARK, label="removed by you", zorder=10)
+        for p in g:
+            ax1.axvline(t0 + p, color=TEXT_DARK, lw=1.0, ls=":", alpha=0.8, zorder=4)
     ax2.set_ylabel("Activity")
     ax2.set_xlabel("Time (s)")
     for ax in (ax1, ax2):
@@ -359,7 +385,8 @@ def draw_distributions(fig: Any, res: "resp.Breaths", cands: "Sequence[dict]" = 
 def draw_breathing(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: float,
                    view: float, rpeaks: "Optional[np.ndarray]" = None,
                    which: str = V_TRACE, review: "Sequence[dict]" = (),
-                   current: "Optional[dict]" = None, ev: "Optional[dict]" = None) -> None:
+                   current: "Optional[dict]" = None, ev: "Optional[dict]" = None,
+                   edits: "Sequence[dict]" = ()) -> None:
     """The view *which* of the breaths (V_TRACE, V_RATE or V_DIST)."""
     cands = resp.candidates(res)
     if which == V_RATE:
@@ -367,7 +394,7 @@ def draw_breathing(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: 
     elif which == V_DIST:
         draw_distributions(fig, res, cands, review)
     else:
-        draw_trace(fig, res, x, fs, t0, view, cands, review, current, ev)
+        draw_trace(fig, res, x, fs, t0, view, cands, review, current, ev, edits)
 
 
 class BreathingTabMixin:
@@ -390,6 +417,7 @@ class BreathingTabMixin:
         self._br_busy = False
         self._br_which = V_TRACE
         self._br_cand_i = 0
+        self._br_edit = False
         small = dict(height=26, font=FONT_SMALL)
 
         # one line: the settings, the actions, ? and the status
@@ -481,6 +509,17 @@ class BreathingTabMixin:
         for text, d in (("◀◀", -6.0), ("◀", -1.0), ("▶", 1.0), ("▶▶", 6.0)):
             ctk.CTkButton(self._br_nav, text=text, width=34, command=lambda d=d: self._breathing_step(d),
                           **button_style("secondary", **small)).pack(side="left", padx=(0, 4))
+        # Editing the breaths: on, a click on the trace adds or removes one
+        self.btn_br_edit = ctk.CTkButton(nav, text="Edit breaths", width=0,
+                                         command=self._toggle_breathing_edit,
+                                         **{**button_style("secondary", **small),
+                                            **toggle_style(False)})
+        self.btn_br_edit.pack(side="right")
+        self.btn_br_edit_undo = ctk.CTkButton(nav, text="Undo edit", width=0,
+                                              command=self._undo_breathing_edit,
+                                              **button_style("link", **small))
+        self.lbl_br_edits = ctk.CTkLabel(nav, text="", font=FONT_HINT, text_color=MUTED)
+        self.lbl_br_edits.pack(side="right", padx=(0, 6))
         self.lbl_br_view = ctk.CTkLabel(nav, text="", font=FONT_HINT, text_color=MUTED)
         self.lbl_br_view.pack(side="left", padx=(6, 0))
 
@@ -598,6 +637,7 @@ class BreathingTabMixin:
                                    if tu is not None else "Settings as typed (no auto-tune).")
         self.btn_br_csv.configure(state="normal" if res is not None and res.n else "disabled")
         self._update_breathing_check(cands, review)
+        self._update_breathing_edit_bar()
         if res is None:
             if not getattr(self, "_br_busy", False):
                 self.lbl_br_status.configure(text="", text_color=MUTED)
@@ -648,26 +688,107 @@ class BreathingTabMixin:
         review = list(self._breathing_review())
         cur = self._breathing_cand()
         ev = _events(self)
+        edits = list(self._breathing_edits())
         self._slots["breathing"].update(
             lambda fig: draw_breathing(fig, res, np.asarray(x), fs, t0, view, rp, which,
-                                       review, cur, ev))
+                                       review, cur, ev, edits))
 
     def _breathing_step(self: ECGApp, d: float) -> None:
         self._br_view = getattr(self, "_br_view", 0.0) + d * VIEW_S
         self._draw_breathing()
 
     def _breathing_click(self: ECGApp, event: Any) -> None:
-        """A click on the rate: the trace at that time."""
-        if getattr(self, "_br_which", V_TRACE) != V_RATE or event.inaxes is None \
-                or event.xdata is None or event.button != 1:
+        """A click on the rate: the trace at that time. On the trace, while
+        Edit breaths is on: add a breath there, or remove the one clicked."""
+        which = getattr(self, "_br_which", V_TRACE)
+        if event.inaxes is None or event.xdata is None or event.button != 1:
             return
         tb = getattr(self._slots["breathing"], "toolbar", None)
         if tb is not None and getattr(tb, "mode", ""):
             return                                  # zooming / panning
         t = self.signal.time
         t0 = float(t[0]) if t is not None and len(t) else 0.0
+        if which == V_TRACE and getattr(self, "_br_edit", False):
+            self._edit_breath_at(float(event.xdata) - t0)
+            return
+        if which != V_RATE:
+            return
         self._br_view = float(event.xdata) - t0 - VIEW_S / 2
         self._breathing_show(V_TRACE)
+
+    # ── breaths edited by the user ────────────────────────────────
+
+    def _breathing_edits(self: ECGApp) -> "list[dict]":
+        ed = getattr(self.analysis, "breathing_edits", None)
+        if ed is None:
+            ed = []
+            try:
+                self.analysis.breathing_edits = ed
+            except AttributeError:
+                pass
+        return ed
+
+    def _apply_breathing_edits(self: ECGApp) -> None:
+        """breathing = the breaths as found with the user's edits applied."""
+        det = getattr(self.analysis, "breathing_detected", None)
+        if det is None:
+            det = self.analysis.breathing
+            self.analysis.breathing_detected = det
+        self.analysis.breathing = resp.apply_edits(det, self._breathing_edits())
+
+    def _after_breathing_edit(self: ECGApp) -> None:
+        self._apply_breathing_edits()
+        self._refresh_breathing_tab()
+        refresh = getattr(self, "_refresh_compare_breathing", None)
+        if refresh is not None:
+            refresh()
+
+    def _toggle_breathing_edit(self: ECGApp) -> None:
+        self._br_edit = not getattr(self, "_br_edit", False)
+        self.btn_br_edit.configure(**toggle_style(self._br_edit, warn=True))
+        if self._br_edit and getattr(self, "_br_which", V_TRACE) != V_TRACE:
+            self._breathing_show(V_TRACE)
+        self._update_breathing_edit_bar()
+
+    def _edit_breath_at(self: ECGApp, t: float) -> None:
+        """Add a breath at *t* (s from the trace start), or remove the one there."""
+        res = self._breathing_current()
+        if res is None:
+            return
+        what = resp.toggle_edit(self._breathing_edits(), res, t)
+        if what == "exists":
+            self.lbl_br_edits.configure(
+                text="a breath is already at the top of the activity there: "
+                     "click its dot to remove it", text_color=ORANGE)
+            return
+        self._after_breathing_edit()
+
+    def _undo_breathing_edit(self: ECGApp) -> None:
+        ed = self._breathing_edits()
+        if ed:
+            ed.pop()
+            self._after_breathing_edit()
+
+    def _update_breathing_edit_bar(self: ECGApp) -> None:
+        if not hasattr(self, "lbl_br_edits"):
+            return
+        ed = self._breathing_edits()
+        n_add = sum(e.get("op") == "add" for e in ed)
+        n_rem = len(ed) - n_add
+        parts = ([f"{n_add} added"] if n_add else []) + ([f"{n_rem} removed"] if n_rem else [])
+        on = getattr(self, "_br_edit", False)
+        if on:
+            text = "click: add a breath · click a dot: remove it"
+            if parts:
+                text = " · ".join(parts) + "  —  " + text
+        else:
+            text = " · ".join(parts) + (" by you" if parts else "")
+        self.lbl_br_edits.configure(text=text, text_color=ORANGE if on else MUTED)
+        if ed:
+            if not self.btn_br_edit_undo.winfo_manager():
+                self.btn_br_edit_undo.pack(side="right", padx=(0, 4), before=self.lbl_br_edits)
+        elif self.btn_br_edit_undo.winfo_manager():
+            self.btn_br_edit_undo.pack_forget()
 
     # ── checking the pauses and sighs ─────────────────────────────
 
@@ -829,7 +950,8 @@ class BreathingTabMixin:
                 self._set_breathing_entries(box["tune"])
             else:
                 self.analysis.breathing_tuning = None
-            self.analysis.breathing = box["res"]
+            self.analysis.breathing_detected = box["res"]
+            self.analysis.breathing = resp.apply_edits(box["res"], self._breathing_edits())
             self.analysis.breathing_basis = n_beats
             self._refresh_breathing_tab()
             refresh = getattr(self, "_refresh_compare_breathing", None)

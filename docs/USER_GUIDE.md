@@ -1469,6 +1469,17 @@ time:
 - **Distributions**: the breath intervals with the pause threshold, and the
   burst amplitudes (log scale) with the sigh threshold.
 
+**Breaths edited by you.** A noisy stretch can give a false breath, a weak
+one can be missed. Press **Edit breaths** (above the graph, it turns orange):
+on the Trace, a click where a breath was missed adds one (placed on the top
+of the activity nearby, circled in green), a click on a breath's dot removes
+it (a grey ×). **Undo edit** takes back the last one; press **Edit breaths**
+again to stop. The edits are kept by time: they apply again when the breaths
+are found with other settings (**Find breaths**, **Auto-tune**), and every
+count, the pauses and sighs to check, Compare segments and the CSV (column
+*added_by_user*) use the edited breaths. Like the checks of the pauses and
+sighs, they are kept while the recording is open, not in the session.
+
 The annotations (shaded, with their label) are drawn on the Trace and the
 Rate; the Spike2 marker channels and the noisy regions are not, so the
 breaths stay readable.
