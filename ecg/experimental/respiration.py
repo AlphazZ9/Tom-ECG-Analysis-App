@@ -316,18 +316,54 @@ def _space(pk: np.ndarray, prom: np.ndarray, min_gap: np.ndarray
     return pk[keep], prom[keep]
 
 
+FILL_PROM = 0.5         # a breath brought back: this share of its neighbours' prominence
+
+
+def _fill_between(pk: np.ndarray, prom: np.ndarray, all_pk: np.ndarray,
+                  all_prom: np.ndarray, period: np.ndarray
+                  ) -> "tuple[np.ndarray, np.ndarray]":
+    """Breaths the spacing dropped where the breathing briefly speeds up (a
+    stimulation, an arousal: twice the rhythm of the minute around it): a
+    peak in the middle of two breaths (30–70 % of the gap, each half ≥ 0.35
+    of the local period), at least half as prominent as the weaker of the
+    two, comes back; again until none does."""
+    prom_of = dict(zip(all_pk.tolist(), all_prom.tolist()))
+    for _ in range(8):
+        add = []
+        for a, b in zip(pk[:-1], pk[1:]):
+            gap, per = b - a, float(period[a])
+            if gap < 0.84 * per:
+                continue
+            m = (all_pk > a + 0.3 * gap) & (all_pk < b - 0.3 * gap)
+            if not m.any():
+                continue
+            j = int(np.argmax(np.where(m, all_prom, -1.0)))
+            c = int(all_pk[j])
+            if (all_prom[j] >= FILL_PROM * min(prom_of[int(a)], prom_of[int(b)])
+                    and min(c - a, b - c) >= 0.35 * per):
+                add.append(j)
+        if not add:
+            break
+        pk = np.r_[pk, all_pk[add]]
+        prom = np.r_[prom, all_prom[add]]
+        o = np.argsort(pk)
+        pk, prom = pk[o], prom[o]
+    return pk, prom
+
+
 def _find(tt: np.ndarray, smooth: np.ndarray, fastest_hz: "float | np.ndarray", k: float
           ) -> "tuple[np.ndarray, np.ndarray]":
     """Envelope peak indices and their prominences, one per cycle;
     *fastest_hz*: the rhythm (one value, or one per sample) that sets the
     smallest spacing allowed (0.6 of its period)."""
     loc = np.broadcast_to(np.asarray(fastest_hz, dtype=float), smooth.shape)
-    dist = max(1, int(0.6 * ENV_FS / float(np.max(loc))))
     prom_min = k * (_robust_sd(smooth) or float(np.std(smooth)) or 1e-12)
-    pk, props = find_peaks(smooth, distance=dist, prominence=prom_min)
+    pk, props = find_peaks(smooth, prominence=prom_min)
     prom = props["prominences"]
     if len(pk) > 1:
+        all_pk, all_prom = pk, prom          # the pool _fill_between draws from
         pk, prom = _space(pk, prom, 0.6 * ENV_FS / loc[pk])
+        pk, prom = _fill_between(pk, prom, all_pk, all_prom, ENV_FS / loc)
     if len(pk) > 2:     # far weaker than the usual burst: a ripple, not a breath
         # (against the upper quartile: when half the peaks are ripples, the
         # median is a ripple too)

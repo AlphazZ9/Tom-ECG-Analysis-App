@@ -219,3 +219,39 @@ def test_breaths_edited_on_the_trace(root, tmp_path):
     app._toggle_breathing_edit()
     app._breathing_click(ev)
     assert app.analysis.breathing.n == n0
+
+
+def test_rate_over_time_zooms_and_hides_the_median(root):
+    x, pk, _t_b = _trace(dur=200.0)
+    app = _app(root, x, pk)
+    app._breathing_on_open()
+    _wait(root, lambda: app.analysis.breathing is not None)
+    app._breathing_show("Rate over time")
+    assert app._br_rate_nav.winfo_manager()
+    ax = app._slots["breathing"].fig.axes[0]
+    assert ax.get_xlim() == pytest.approx((100.0, 100.0 + app.analysis.breathing.env_t[-1]),
+                                          abs=0.5)
+    assert any(t.get_text().strip() == "median" for t in ax.texts)
+    # 2 min, around the trace last looked at (the start): 0–120 s
+    app.br_rate_zoom.set("2 min")
+    app._breathing_rate_zoom("2 min")
+    ax = app._slots["breathing"].fig.axes[0]
+    assert ax.get_xlim() == pytest.approx((100.0, 220.0), abs=0.5)
+    app._breathing_rate_step(0.5)
+    assert app._slots["breathing"].fig.axes[0].get_xlim() == pytest.approx((160.0, 280.0), abs=0.5)
+    # the wheel: half the span, around the cursor
+    app._breathing_scroll(SimpleNamespace(xdata=220.0, button="up"))
+    assert app._slots["breathing"].fig.axes[0].get_xlim() == pytest.approx((190.0, 250.0), abs=0.5)
+    assert app.br_rate_zoom.get() == ""
+    # down to the whole recording again
+    for _ in range(4):
+        app._breathing_scroll(SimpleNamespace(xdata=220.0, button="down"))
+    assert app._br_rate_span is None and not app._br_rate_steps[0].cget("state") == "normal"
+    # the median line off
+    app.chk_br_median.deselect()
+    app._draw_breathing()
+    ax = app._slots["breathing"].fig.axes[0]
+    assert not any(t.get_text().strip() == "median" for t in ax.texts)
+    # the Trace view hides the rate controls
+    app._breathing_show("Trace")
+    assert not app._br_rate_nav.winfo_manager()

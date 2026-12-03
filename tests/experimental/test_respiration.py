@@ -271,3 +271,19 @@ def test_a_breathing_that_speeds_up_keeps_one_breath_per_cycle():
     fast = r.t_peak > 600.5
     assert int(fast.sum()) >= 0.95 * len(tb)               # was about half
     assert abs(int((~fast).sum()) - len(ta)) <= 2
+
+
+def test_a_brief_speed_up_keeps_one_breath_per_cycle():
+    # a stimulation: 8 s at twice the rhythm of the minute around it. The
+    # spacing set by that minute dropped every other breath; those in the
+    # middle of two breaths, as prominent, come back.
+    xa, pa, ta = _trace(dur=60.0, breath_hz=1.1, seed=4)
+    xb, pb, tb = _trace(dur=8.0, breath_hz=2.2, seed=5)
+    xc, pc, tc = _trace(dur=60.0, breath_hz=1.1, seed=6)
+    na, nb = len(xa), len(xb)
+    x = np.r_[xa, xb, xc]
+    pk = np.r_[pa, pb + na, pc + na + nb]
+    r = detect_breaths(x, FS, pk)
+    fast = (r.t_peak > 60.2) & (r.t_peak < 67.8)
+    assert int(fast.sum()) >= len(tb) - 2                    # was about half
+    assert abs(int((~fast).sum()) - len(ta) - len(tc)) <= 3  # nothing added elsewhere

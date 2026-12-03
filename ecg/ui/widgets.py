@@ -148,8 +148,9 @@ class PillGroup(ctk.CTkFrame):
         if self._command is not None:
             self._command(value)
 
-    def set(self, value: str) -> None:
-        if value not in self._buttons:
+    def set(self, value: "Optional[str]") -> None:
+        """Select the pill *value*; None: none of them."""
+        if value is not None and value not in self._buttons:
             raise ValueError(f"no pill named {value!r}")
         self._value = value
         for v, b in self._buttons.items():

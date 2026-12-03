@@ -1465,7 +1465,11 @@ a time:
   zooms);
 - **Rate over time**: the breathing rate (a line: the median of 9 breaths,
   over the faint rate of each breath, 60 / its interval) with the heart rate
-  (5 s running median); click a time to see the trace there;
+  (5 s running median) and the median rate of the whole recording (dashed;
+  **Median** shows or hides it). **All / 30 min / 10 min / 2 min** set the
+  span shown (◀ ▶ move half of it), the mouse wheel zooms in and out around
+  the cursor, and the rate axis fits what is shown; click a time to see the
+  trace there;
 - **Distributions**: the breath intervals and the burst amplitudes (log
   scale), each with the threshold that flags an event.
 
@@ -1510,6 +1514,9 @@ from all its harmonics, so slow breathing is not mistaken for twice its rate)
 and keeps one burst per cycle. The smallest spacing allowed between two
 breaths follows the rhythm of each minute of the recording, so a breathing
 that speeds up a lot over a long recording still gets one breath per burst.
+Where it speeds up for a few seconds only (a stimulation, an arousal: twice
+the rhythm of the minute around it), a peak that falls in the middle of two
+breaths and is at least half as prominent as them is kept as a breath too.
 
 **Settings chosen per recording.** The tab finds them **auto-tuned**: on up
 to four 60 s windows spread over the recording it picks
