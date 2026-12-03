@@ -245,9 +245,9 @@ class SessionController:
             )
 
         self.app._start_async(
-            self.app.btn_preview, "Checking for saved session…", "",
+            self.app.btn_preview, "Checking…", "",
             _check_worker, _check_done,
-            pass_result=True,
+            pass_result=True, busy_detail="Looking for a saved session",
         )
 
     def restore_session_worker(self, state: dict, path: "str | None" = None) -> dict:

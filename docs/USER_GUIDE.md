@@ -1271,7 +1271,10 @@ the series those values come from, without basis n or state.
   excluded RR, artifact correction, HRV bands, QTc formula, Autonomic method.
 - **What is in this report**: one line per module (Signal quality, Rhythm & HRV,
   Time course, Autonomic CSI/CPI, Intervals, Events) with its state, its key
-  result and an **Include** tick. A line out of date says why next to its value.
+  result and an **Include** tick (greyed for a line not computed: nothing to
+  include). A line out of date says why next to its value. A last line shows the
+  Breathing tab's state and result; still experimental, it is not in the
+  exports yet.
 - **Export Excel**, **GraphPad Prism**, **PDF report**, **Copy text** and
   **Save .txt**. **More ▾** holds the other exports: RR intervals CSV, Figures
   (each in PNG 300 dpi, PDF and SVG, on white whatever the theme, 17.5 cm wide

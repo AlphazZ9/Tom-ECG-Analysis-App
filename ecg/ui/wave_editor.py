@@ -221,7 +221,7 @@ class WaveTemplateMiniEditor(ctk.CTkToplevel):
 
         ctk.CTkButton(
             bar,
-            text="📂 Load…",
+            text="Load…",
             width=80,
             command=self._load_file,
             **button_style("secondary"),

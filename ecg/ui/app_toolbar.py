@@ -21,6 +21,8 @@ from ecg.ui.theme import (
     APP_ICON_DIR,
 )
 
+from ecg.ui.tabbar import LEGEND_ORDER, STATE_GLYPHS
+
 log = logging.getLogger("ecg")
 
 # Width of the header's progress slot (px): the bar and its stage label.
@@ -264,6 +266,21 @@ class ToolbarMixin:
         # shift in response to its own .configure(text=...) call, which would
         # re-trigger this handler and risk a layout feedback loop.
         bar.bind("<Configure>", lambda _e: self._refresh_status_text(), add="+")
+        # Cut short to fit: the whole message on hover.
+        self._bind_float_tip(self.lbl_status, self._status_tip_text, delay_ms=250)
+        # The legend's glyphs, once their texts gave the heads the room.
+        legend_tip = "  ·  ".join(f"{STATE_GLYPHS[s]} {s}" for s in LEGEND_ORDER)
+        for glyph, _text in getattr(self.tabs, "_legend", ()):
+            self._bind_float_tip(glyph, lambda: legend_tip if self.tabs._legend_compact else "",
+                                 delay_ms=250)
+
+    def _status_tip_text(self: ECGApp) -> str:
+        """The status message when the readout shows it cut short ("…")."""
+        lbl = self.lbl_status
+        raw = getattr(self, "_status_display_raw", "") or ""
+        if lbl is None or lbl.cget("text") == raw:
+            return ""
+        return raw
 
     def _set_btn_enabled(self: ECGApp, btn, enabled: bool, kind: str = "primary") -> None:
         """Enable/disable *btn* and swap its look to match: its *kind* of

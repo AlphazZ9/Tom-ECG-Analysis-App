@@ -288,7 +288,7 @@ class TabTimeCourseMixin:
         plot_frame.grid_rowconfigure(0, weight=1)
         plot_frame.grid_columnconfigure(0, weight=1)
         self._slots[slot] = CanvasSlot(plot_frame, 14, height_in, toolbar=False,
-                                       placeholder=placeholder)
+                                       placeholder=placeholder, collapse_empty=True)
         ctk.CTkLabel(
             parent, text=ctrl.WINDOWED_LEGEND, font=FONT_HINT, text_color=MUTED, anchor="w",
             justify="left", wraplength=int(1100 * THEME.font_scale),

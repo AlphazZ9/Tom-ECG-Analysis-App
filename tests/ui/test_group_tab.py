@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 import customtkinter as ctk  # type: ignore[import-untyped]
+from ecg.ui.widgets import PillGroup
 
 from ecg.io import db
 from ecg.io import group_compare as gc
@@ -406,10 +407,9 @@ def test_a_status_message_is_cleared_by_the_next_run(root, tmp_path):
     combos[0]._command("Vehicle")
     # The save runs the analysis: its message stays through that run...
     assert any("group saved" in t for t in _labels(frame, "✓"))
-    seg = next(w for w in _walk(frame) if isinstance(w, ctk.CTkSegmentedButton)
-               and gc.BY_NONE in w._value_list)
-    seg.set(gc.BY_NONE)
-    seg._command(gc.BY_NONE)
+    seg = next(w for w in _walk(frame) if isinstance(w, PillGroup)
+               and gc.BY_NONE in w._buttons)
+    seg._click(gc.BY_NONE)
     # ...and is gone after the next one.
     assert not any("group saved" in t for t in _labels(frame, "✓"))
     assert gc.ALL_LABEL in _results_text(frame)
@@ -425,9 +425,8 @@ def test_the_added_message_is_cleared_by_the_next_user_run(root, tmp_path, monke
         lambda path, **k: TabGroupMixin._add_open_recording_to_group_table(rec, path, **k))
     _button(frame, "➕  Add open recording…").invoke()
     assert any("added to g.xlsx" in t for t in _labels(frame, "✓"))
-    seg = next(w for w in _walk(frame) if isinstance(w, ctk.CTkSegmentedButton)
-               and gc.BY_NONE in w._value_list)
-    seg.set(gc.BY_SEX)
-    seg._command(gc.BY_SEX)
+    seg = next(w for w in _walk(frame) if isinstance(w, PillGroup)
+               and gc.BY_NONE in w._buttons)
+    seg._click(gc.BY_SEX)
     # The add ran its own analysis already: the user's first run clears it.
     assert not any("added to" in t for t in _labels(frame, "✓"))

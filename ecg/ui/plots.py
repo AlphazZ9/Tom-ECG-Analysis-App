@@ -259,9 +259,18 @@ class CanvasSlot:
 
     def __init__(self, parent: Any, width: float = 6, height: float = 4,
                  toolbar: bool = True, yscale_bar: bool = False,
-                 placeholder: str = "Run analysis to display") -> None:
+                 placeholder: str = "Run analysis to display",
+                 collapse_empty: bool = False) -> None:
         self.frame = tk.Frame(parent, bg=PLOT["bg"], bd=0, highlightthickness=0)
         self.frame.pack(fill="both", expand=True)
+        # collapse_empty: with nothing to show, one line of text instead of an
+        # empty plot (what is under it moves up); the plot comes back with the
+        # first real figure.
+        self._collapse_empty:   bool             = collapse_empty
+        self._collapsed:        bool             = False
+        self._ph_label:         Any              = None
+        self._tb_frame:         Any              = None
+        self._unexpanded:       "list[tuple[str, Any, Any]]" = []
 
         self._draw_fn:          Any              = None
         self._resize_id:        Optional[str]    = None
@@ -346,6 +355,7 @@ class CanvasSlot:
         if toolbar:
             tb_frame = tk.Frame(self.frame, bg=PANEL, bd=0, highlightthickness=0)
             tb_frame.pack(side="bottom", fill="x")
+            self._tb_frame = tb_frame
             tb = NavigationToolbar2Tk(self.canvas, tb_frame, pack_toolbar=False)
             tb.configure(background=PANEL)
             tb.pack(fill="x")
@@ -535,6 +545,8 @@ class CanvasSlot:
             self._defer("draw")
             return
         self._pending = None
+        if self._collapsed and self._draw_fn is not None:
+            self._set_collapsed(False)
         self._note_drawn_size()
         self.fig.clear()
         if getattr(self, "_layout_frozen", False):
@@ -575,7 +587,70 @@ class CanvasSlot:
         except Exception:
             self._drawn_px = None
 
+    def _set_collapsed(self, on: bool) -> None:
+        """One line of text in place of the plot (on), or the plot back."""
+        if on == self._collapsed:
+            return
+        self._collapsed = on
+        try:
+            if on:
+                if self._ph_label is None:
+                    self._ph_label = tk.Label(self.frame, text=self._placeholder_text,
+                                              bg=PLOT["bg"], fg=PLOT["muted"],
+                                              font=make_font(9), anchor="w", padx=12, pady=8)
+                self._ph_label.configure(text=self._placeholder_text)
+                self._cv_frame.pack_forget()
+                for f in (self._tb_frame, self._bar):
+                    if f is not None:
+                        f.pack_forget()
+                self._ph_label.pack(side="top", fill="x")
+                # The slot and the frame holding it stop taking the room left:
+                # packed to expand, on a grid row with weight, or of a fixed height.
+                self._unexpanded = []
+                for w in (self.frame, self.frame.master):
+                    try:
+                        mgr = w.winfo_manager()
+                        if mgr == "pack" and int(w.pack_info().get("expand", 0)):
+                            w.pack_configure(expand=False, fill="x")
+                            self._unexpanded.append(("pack", w, None))
+                        elif mgr == "grid" and w is self.frame.master:
+                            row = int(w.grid_info()["row"])
+                            weight = int(w.master.grid_rowconfigure(row)["weight"])
+                            if weight:
+                                w.master.grid_rowconfigure(row, weight=0)
+                                self._unexpanded.append(("grid", w.master, (row, weight)))
+                        if w is self.frame.master and not w.pack_propagate():
+                            h = int(w.cget("height"))
+                            self._ph_label.update_idletasks()
+                            w.configure(height=self._ph_label.winfo_reqheight() + 2)
+                            self._unexpanded.append(("height", w, h))
+                    except (tk.TclError, ValueError, KeyError, AttributeError):
+                        pass
+            else:
+                if self._ph_label is not None:
+                    self._ph_label.pack_forget()
+                for kind, w, arg in self._unexpanded:
+                    try:
+                        if kind == "pack":
+                            w.pack_configure(expand=True, fill="both")
+                        elif kind == "grid":
+                            w.grid_rowconfigure(arg[0], weight=arg[1])
+                        else:
+                            w.configure(height=arg)
+                    except tk.TclError:
+                        pass
+                self._unexpanded = []
+                if self._tb_frame is not None:
+                    self._tb_frame.pack(side="bottom", fill="x")
+                self._cv_frame.pack(side="top", fill="both", expand=True)
+                if self._bar is not None:
+                    self._bar.pack(side="top", fill="x", before=self._cv_frame)
+        except tk.TclError as exc:
+            log.debug("collapse: %s", exc)
+
     def _show_placeholder(self, force: bool = False) -> None:
+        if self._collapse_empty:
+            self._set_collapsed(True)
         if not force and (self._hidden() or CanvasSlot.building):
             self._defer("placeholder")
             return

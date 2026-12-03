@@ -33,7 +33,7 @@ from ecg.io.subject_name import normalise_sex
 from ecg.ui.group_tab_figure import draw_group_tab_figure
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.tab_keys import TAB_GROUP
-from ecg.ui.widgets import FamilyCombo
+from ecg.ui.widgets import FamilyCombo, PillGroup
 from ecg.ui.theme import (
     BG, BORDER, BORDER2, CARD, GREEN, MUTED, ORANGE, RED, TEXT, THEME, BLUE, CARD_PAD,
     FONT_HINT, FONT_SECTION_HDR, FONT_SMALL, PAGE_GAP, PAGE_PAD_X, PAGE_PAD_Y, SPACE_M,
@@ -370,16 +370,16 @@ class TabGroupMixin:
         r_by.pack(fill="x", pady=(0, SPACE_S))
         ctk.CTkLabel(r_by, text="By", font=FONT_SMALL, text_color=MUTED, width=64,
                      anchor="w").pack(side="left")
-        seg_by = ctk.CTkSegmentedButton(r_by, values=list(gc.BY_CHOICES), font=FONT_SMALL,
-                                        selected_color=BLUE, command=lambda _v: _changed())
+        # The pills of the other tabs (blue = chosen), not a grey segmented bar.
+        seg_by = PillGroup(r_by, list(gc.BY_CHOICES), command=lambda _v: _changed(), compact=True)
         seg_by.set(st["by"])
         seg_by.pack(side="left")
         r_an = ctk.CTkFrame(c_body, fg_color="transparent")
         r_an.pack(fill="x", pady=(0, SPACE_S))
         ctk.CTkLabel(r_an, text="Analysis", font=FONT_SMALL, text_color=MUTED, width=64,
                      anchor="w").pack(side="left")
-        seg_an = ctk.CTkSegmentedButton(r_an, values=list(gc.ANALYSES), font=FONT_SMALL,
-                                        selected_color=BLUE, command=lambda _v: _analysis_changed())
+        seg_an = PillGroup(r_an, list(gc.ANALYSES), command=lambda _v: _analysis_changed(),
+                           compact=True)
         seg_an.set(st["analysis"])
         seg_an.pack(side="left")
         opts = ctk.CTkFrame(c_body, fg_color="transparent")
@@ -825,7 +825,7 @@ class TabGroupMixin:
                     b.configure(state="normal" if on else "disabled")
 
         for key, text, cmd, tiptext in (
-                ("open", "📂  Open Excel…", _open,
+                ("open", "Open Excel…", _open,
                  "Open a group table (.xlsx): one animal per recording"),
                 ("sessions", "⤓  From saved sessions…", _from_sessions,
                  "Make the group from every saved session of a project (the Project field "

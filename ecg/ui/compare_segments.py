@@ -1057,7 +1057,8 @@ class CompareSegmentsMixin:
         plot_card.pack(fill="x")
         plot_card.pack_propagate(False)        # a scrolling page gives no height to fit
         plot_slot = CanvasSlot(plot_card, 14, 4.6, toolbar=False, yscale_bar=True,
-                               placeholder="Click ▶ Compare to overlay tachograms")
+                               placeholder="Click ▶ Compare to overlay tachograms",
+                               collapse_empty=True)
         plot_slot.enable_wheel_yzoom()
 
         def _poincare_grid(n: int) -> "tuple[int, int]":

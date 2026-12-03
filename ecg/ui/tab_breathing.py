@@ -496,7 +496,7 @@ class BreathingTabMixin:
         plot.grid(row=2, column=0, sticky="nsew", padx=PAGE_PAD_X, pady=(0, PAGE_PAD_Y))
         nav = ctk.CTkFrame(plot, fg_color="transparent")
         nav.pack(fill="x", padx=SPACE_S, pady=(SPACE_S, 0))
-        self.br_views = PillGroup(nav, VIEWS, command=self._breathing_show)
+        self.br_views = PillGroup(nav, VIEWS, command=self._breathing_show, compact=True)
         self.br_views.set(V_TRACE)
         self.br_views.pack(side="left", padx=(0, 12))
         self._br_nav = ctk.CTkFrame(nav, fg_color="transparent")
