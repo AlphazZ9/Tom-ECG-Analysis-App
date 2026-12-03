@@ -100,24 +100,45 @@ def test_breath_metrics_over_windows():
     assert breath_metrics(None)["br_n"] == 0
 
 
-def test_a_pause_and_a_sigh_are_found():
-    from ecg.experimental.respiration import breath_metrics, pauses_and_sighs
+def test_a_long_interval_and_a_large_burst_are_flagged_and_excluded_on_demand():
+    from ecg.experimental import respiration as resp
     x, pk, t_b = _trace(dur=40.0, seed=2)
     rng = np.random.default_rng(9)
-    # a 1.5 s pause: no burst between 20 and 21.5 s (remove the bursts there)
+    # a 1.5 s gap: no burst between 20 and 21.5 s (remove the bursts there)
     for tb in t_b[(t_b > 20.05) & (t_b < 21.45)]:
         a, b = int((tb - 0.07) * FS), int((tb + 0.07) * FS)
         x[a:b] = 0.02 * rng.standard_normal(b - a)
-    # a sigh: one burst 4× stronger
+    # one burst 4× stronger
     tb = t_b[10]
     a, b = int((tb - 0.06) * FS), int((tb + 0.06) * FS)
     x[a:b] += 1.0 * rng.standard_normal(b - a) * np.hanning(b - a)
     r = detect_breaths(x, FS, pk)
-    pause, sigh = pauses_and_sighs(r)
-    assert pause.sum() == 1 and 21.4 < r.t_peak[1:][pause][0] < 22.0   # the breath ending it
-    assert sigh.sum() >= 1 and np.min(np.abs(r.t_peak[sigh] - tb)) < 0.05
-    m = breath_metrics(r)
-    assert m["br_pauses"] == 1 and m["br_sighs"] >= 1
+    long_, large = resp.flags(r)
+    assert long_.sum() == 1 and 21.4 < r.t_peak[1:][long_][0] < 22.0   # the breath ending it
+    assert large.sum() >= 1 and np.min(np.abs(r.t_peak[large] - tb)) < 0.05
+    # flagged, kept until excluded: the metrics as if nothing was flagged
+    m0 = resp.breath_metrics(r, review=[])
+    assert m0["br_n"] == r.n and m0["br_excluded"] == 0
+    assert set(m0) == {k for k, _n, _u in resp.BREATH_METRICS}
+    review: list = []
+    cands = resp.candidates(r)
+    gap = next(c for c in cands if c["kind"] == "interval")
+    resp.set_decision(review, gap, False)
+    m1 = resp.breath_metrics(r, review=review)
+    assert m1["br_excluded"] == 1 and m1["br_n"] == r.n
+    assert m1["br_iv_mean"] < m0["br_iv_mean"]          # the long interval left out
+    burst = next(c for c in cands if c["kind"] == "burst")
+    resp.set_decision(review, burst, False)
+    b_ok, i_ok, n_x = resp.kept(r, review)
+    assert n_x == 2 and not b_ok[burst["i"]]
+    assert not i_ok[burst["i"]] and not i_ok[burst["i"] - 1]   # its two intervals too
+    m2 = resp.breath_metrics(r, review=review)
+    assert m2["br_n"] == r.n - 1 and m2["br_excluded"] == 2
+    t_r, rate = resp.rate_series(r, review)
+    assert len(rate) == int(i_ok.sum())
+    # kept explicitly: counted again
+    resp.set_decision(review, burst, True)
+    assert resp.breath_metrics(r, review=review)["br_n"] == r.n
 
 
 def test_breathing_is_its_own_family():
@@ -186,12 +207,12 @@ def test_the_beats_residue_is_taken_off():
 def test_decisions_are_kept_by_time():
     from ecg.experimental import respiration as resp
     review: list = []
-    c = {"kind": "sigh", "t": 12.0, "t_end": 12.1, "i": 3, "ratio": 3.0}
+    c = {"kind": "burst", "t": 12.0, "t_end": 12.1, "i": 3, "ratio": 3.0}
     assert resp.decision(c, review) is None
     resp.set_decision(review, c, True)
-    # the same sigh found again a little earlier (other settings): same decision
+    # the same burst found again a little earlier (other settings): same decision
     assert resp.decision(dict(c, t=12.1), review) is True
-    assert resp.decision(dict(c, kind="pause"), review) is None
+    assert resp.decision(dict(c, kind="interval"), review) is None
     assert resp.decision(dict(c, t=13.0), review) is None
     resp.set_decision(review, dict(c, t=12.05), False)
     assert len(review) == 1 and resp.decision(c, review) is False
@@ -238,3 +259,15 @@ def test_an_addition_on_a_breath_already_there_is_refused():
     # 0.2 s from a breath: the top of the activity nearby is that breath
     assert toggle_edit(edits, det, float(det.t_peak[5]) + 0.2) in ("exists", "removed")
     assert all(e["op"] != "add" for e in edits)
+
+
+def test_a_breathing_that_speeds_up_keeps_one_breath_per_cycle():
+    # a long slow stretch, then one 2.3× faster: the spacing allowed between
+    # two breaths follows the local rhythm, not that of the whole trace
+    xa, pa, ta = _trace(dur=600.0, breath_hz=0.68, seed=1)
+    xb, pb, tb = _trace(dur=200.0, breath_hz=1.6, seed=2)
+    x, pk = np.r_[xa, xb], np.r_[pa, pb + len(xa)]
+    r = detect_breaths(x, FS, pk)
+    fast = r.t_peak > 600.5
+    assert int(fast.sum()) >= 0.95 * len(tb)               # was about half
+    assert abs(int((~fast).sum()) - len(ta)) <= 2

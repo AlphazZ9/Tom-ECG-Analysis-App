@@ -46,7 +46,7 @@ The app has six analysis tabs and a report, organised by question:
 | **Compare segments** | Is window B different from window A? | Two windows: metric table, RR tachograms or Poincaré, export, group table |
 | **Morphology & Intervals** | What does a beat look like and how long are its intervals? | Steps: mean beat, landmarks, intervals |
 | **Events** | What happened that should not have? | Event ribbon, event list, ECG zoom |
-| **Breathing** | How did the animal breathe? | Breaths found between the beats, rate, pauses, sighs |
+| **Breathing** | How did the animal breathe? | Breaths found between the beats, rate, irregular events kept or excluded by you |
 | **Group** | Do the animals of the experiment differ, by group or sex? | Group table, animals, figure, statistics, Prism |
 | **Report** | What goes out? | Provenance, module states, Include, exports |
 
@@ -1457,8 +1457,8 @@ earlier ones (**Find breaths** again).
 The tab shows, on one line, the settings (band, blanking, k), **Auto-tune**,
 **Find breaths**, **Export CSV…** and **?** (how the breaths are found, the
 settings chosen, the rules below); then the summary tiles (breaths, median
-rate, interval CV and RMSSD, burst duration, pauses, sighs) and one view at a
-time:
+rate, interval CV and RMSSD, burst duration, events to review) and one view at
+a time:
 - **Trace**: 10 s of ECG with each breath's burst shaded, over the activity
   envelope (grey: the EMG activity, the beats taken out; blue: smoothed) with
   one dot at the top of each burst (◀ ▶ move 10 s, ◀◀ ▶▶ 1 min; the toolbar
@@ -1466,8 +1466,8 @@ time:
 - **Rate over time**: the breathing rate (a line: the median of 9 breaths,
   over the faint rate of each breath, 60 / its interval) with the heart rate
   (5 s running median); click a time to see the trace there;
-- **Distributions**: the breath intervals with the pause threshold, and the
-  burst amplitudes (log scale) with the sigh threshold.
+- **Distributions**: the breath intervals and the burst amplitudes (log
+  scale), each with the threshold that flags an event.
 
 **Breaths edited by you.** A noisy stretch can give a false breath, a weak
 one can be missed. Press **Edit breaths** (above the graph, it turns orange):
@@ -1476,26 +1476,30 @@ of the activity nearby, circled in green), a click on a breath's dot removes
 it (a grey ×). **Undo edit** takes back the last one; press **Edit breaths**
 again to stop. The edits are kept by time: they apply again when the breaths
 are found with other settings (**Find breaths**, **Auto-tune**), and every
-count, the pauses and sighs to check, Compare segments and the CSV (column
-*added_by_user*) use the edited breaths. Like the checks of the pauses and
-sighs, they are kept while the recording is open, not in the session.
+count, the events to review, Compare segments and the CSV (column
+*added_by_user*) use the edited breaths. Like the decisions on the events,
+they are kept while the recording is open, not in the session.
 
 The annotations (shaded, with their label) are drawn on the Trace and the
 Rate; the Spike2 marker channels and the noisy regions are not, so the
 breaths stay readable.
 
-**Pauses and sighs, checked by you.** A **pause** is an interval between two
-breaths at least 2× the median of the ~9 intervals around it (a missing
-breath, a short apnoea; compared with its neighbours, so a breathing that
-slows down is not a series of pauses). A **sigh** is a burst at least 2.5×
-the median burst amplitude (a much deeper breath). Both are only *proposed*:
-noise (a movement, the cable) can look like a sigh, a missed burst like a
-pause. The **Check** bar under the views shows them one at a time (◀ ▶, or
-click the Pauses / Sighs tile), in the middle of the trace: **✓ Real sigh /
-Real pause** confirms it, **✗ Artefact / Not a pause** rejects it, **Undo**
-puts it back to check. Only the confirmed ones are counted, in the tiles and in
-Compare segments. The decisions are kept for the recording open (by time, so
-finding the breaths again keeps them); they are not saved in the session.
+**Events to review: kept or excluded by you.** The breathing is irregular at
+places, and two rules flag what may need a look: a **long interval** (at
+least 2× the median of the ~9 intervals around it: a missed burst, a gap;
+compared with its neighbours, so a breathing that slows down is not flagged
+all along) and a **large burst** (at least 2.5× the median amplitude: a deep
+breath, or noise from a movement or the cable). The tab does not decide what
+they are: each one stays in the analysis until you exclude it. The **Review**
+bar under the views shows them one at a time (◀ ▶, or click the *To review*
+tile), in the middle of the trace: **Keep in the analysis** or **Exclude**,
+**Undo** to look at it again. An excluded interval leaves the interval
+statistics (rate, mean, SD, CV, RMSSD; no successive difference across it);
+an excluded burst leaves every statistic, with the two intervals it bounds
+(not bridged). The tiles, the Rate over time and Compare segments follow;
+*Breath events excluded (n)* says how many. The decisions are kept for the
+recording open (by time, so finding the breaths again keeps them); they are
+not saved in the session.
 
 On subcutaneous leads each breath shows as a short burst of fast, small
 activity between the beats (the respiratory muscles). The tab band-passes
@@ -1503,7 +1507,9 @@ the trace (the EMG band), blanks every QRS / T around the R peak, takes the
 RMS of the rest on 10 ms bins (less what every beat leaves there, its
 beat-locked median), finds the breathing rhythm (0.2–6 Hz, i.e. 12–360 / min,
 from all its harmonics, so slow breathing is not mistaken for twice its rate)
-and keeps one burst per cycle.
+and keeps one burst per cycle. The smallest spacing allowed between two
+breaths follows the rhythm of each minute of the recording, so a breathing
+that speeds up a lot over a long recording still gets one breath per burst.
 
 **Settings chosen per recording.** The tab finds them **auto-tuned**: on up
 to four 60 s windows spread over the recording it picks
@@ -1518,8 +1524,10 @@ to four 60 s windows spread over the recording it picks
 The settings chosen are written in the boxes and summarised under them.
 Change any and press **Find breaths** to use them as typed; **Auto-tune**
 chooses them again. Lower k finds weaker bursts. The CSV gives, per breath, its
-onset, peak and end (recording time), duration, interval, rate, and
-for a pause ending there or a sigh: *to check*, *confirmed* or *rejected*.
+onset, peak and end (recording time), duration, interval, rate, whether
+it was added by you, the long interval before it and its burst when flagged
+(*to review*, *kept* or *excluded*), and whether the breath and the interval
+before it are in the analysis.
 
 The sampling rate must be at least ~400 Hz (the bursts are above 150 Hz).
 Still being developed: check the shaded bursts on your recordings.
@@ -1527,8 +1535,8 @@ Still being developed: check the shaded bursts on your recordings.
 **In Compare segments.** Once breaths are found (on the current peaks), the
 Compare segments table gains a **Breathing** section for each segment —
 breathing rate (median and mean), breath interval mean / SD / CV / RMSSD,
-burst duration and amplitude, pauses (n and per minute) and sighs (the
-confirmed ones), breaths —
+burst duration and amplitude, breaths and breath events excluded (without
+the events you excluded) —
 with their Δ % like the other rows, and the exports include them. An interval
 counts in a segment when both its breaths lie inside it.
 

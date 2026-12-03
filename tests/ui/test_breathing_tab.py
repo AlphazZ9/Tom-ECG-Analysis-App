@@ -92,8 +92,9 @@ def test_found_on_opening_and_shown(root, tmp_path):
     p = tmp_path / "b.csv"
     assert app.write_breathing_csv(str(p)) == res.n
     rows = list(csv.DictReader(open(p, encoding="utf-8")))
-    assert float(rows[0]["t_peak_s"]) > 100.0 and "sigh" in rows[0]
-    assert rows[0]["sigh"] in ("", "to check", "confirmed", "rejected")
+    assert float(rows[0]["t_peak_s"]) > 100.0 and "large_burst" in rows[0]
+    assert rows[0]["large_burst"] in ("", "to review", "kept", "excluded")
+    assert rows[0]["breath_in_analysis"] == "yes" and rows[0]["interval_in_analysis"] == ""
     # stepping the trace view
     app._breathing_step(1.0)
     assert app._br_view == pytest.approx(10.0)
@@ -120,7 +121,7 @@ def test_says_what_is_missing(root):
     assert "number" in app.lbl_br_status.cget("text")
 
 
-def test_pauses_and_sighs_are_counted_once_confirmed(root):
+def test_flagged_events_are_kept_until_excluded(root, tmp_path):
     from ecg.experimental import respiration as resp
     x, pk, _t_b = _trace(dur=40.0)
     app = _app(root, x, pk)
@@ -128,29 +129,35 @@ def test_pauses_and_sighs_are_counted_once_confirmed(root):
     app._breathing_on_open()
     _wait(root, lambda: app.analysis.breathing is not None)
     res = app.analysis.breathing
-    # a much bigger burst: a sigh proposed, not counted until confirmed
+    # a much bigger burst: flagged, kept in the analysis until excluded
     res.amplitude = np.asarray(res.amplitude, dtype=float).copy()
     res.amplitude[5] = 10 * float(np.median(res.amplitude))
     app._refresh_breathing_tab()
     cands = resp.candidates(res)
-    assert [c["kind"] for c in cands].count("sigh") >= 1
-    assert app._br_tiles["br_sighs"].value_label.cget("text") == "0"
-    assert "to check" in app._br_tiles["br_sighs"].note_label.cget("text")
-    assert app._br_check.winfo_manager()                # the Check bar is shown
-    app._breathing_goto_kind("sigh")
+    n_flag = len(cands)
+    assert [c["kind"] for c in cands].count("burst") >= 1
+    assert "pauses" not in "".join(app._br_tiles)          # no pause / sigh tiles
+    assert app._br_tiles["review"].value_label.cget("text") == str(n_flag)
+    assert app._br_tiles["br_n"].value_label.cget("text") == str(res.n)
+    assert app._br_check.winfo_manager()                   # the Review bar is shown
+    app._breathing_goto_todo()
     c = app._breathing_cand()
-    assert c["kind"] == "sigh" and app._br_view == pytest.approx(
-        max(0.0, (c["t"] + c["t_end"]) / 2 - 5.0), abs=0.01)
-    app._breathing_decide(True)
-    assert app._br_tiles["br_sighs"].value_label.cget("text") == "1"
-    assert resp.breath_metrics(res, review=app.analysis.breathing_review)["br_sighs"] == 1
-    # rejected (noise): no longer counted; Undo: to check again
-    app._breathing_goto_kind("sigh")
-    app._breathing_decide(False)
-    assert app._br_tiles["br_sighs"].value_label.cget("text") == "0"
-    app._breathing_goto_kind("sigh")
+    assert app._br_view == pytest.approx(max(0.0, (c["t"] + c["t_end"]) / 2 - 5.0), abs=0.01)
+    burst = next(k for k in cands if k["kind"] == "burst")
+    app._breathing_goto(0, cands.index(burst))
+    app._breathing_decide(False)                           # excluded
+    assert app._br_tiles["br_n"].value_label.cget("text") == str(res.n - 1)
+    assert app._br_tiles["review"].value_label.cget("text") == str(n_flag - 1)
+    assert "1 excluded" in app._br_tiles["review"].note_label.cget("text")
+    app.write_breathing_csv(str(tmp_path / "b.csv"))
+    rows = list(csv.DictReader(open(tmp_path / "b.csv", encoding="utf-8")))
+    assert rows[burst["i"]]["large_burst"] == "excluded"
+    assert rows[burst["i"]]["breath_in_analysis"] == "no"
+    # Undo: to review again, back in the analysis
+    app._breathing_goto(0, cands.index(burst))
     app._breathing_decide(None)
-    assert resp.decision(c, app.analysis.breathing_review) is None
+    assert resp.decision(burst, app.analysis.breathing_review) is None
+    assert app._br_tiles["br_n"].value_label.cget("text") == str(res.n)
 
 
 def test_only_the_annotations_are_drawn():
