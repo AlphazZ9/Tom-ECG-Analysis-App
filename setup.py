@@ -9,7 +9,7 @@ from setuptools import setup, find_packages
 
 setup(
     name="ecg-analysis",
-    version="6.2.3",
+    version="6.2.4",
     description="Mouse cardiac ECG analysis toolkit",
     packages=find_packages(include=["ecg", "ecg.*"]),
     package_data={"ecg.ui": ["assets/*"]},   # app icon
