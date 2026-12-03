@@ -22,6 +22,7 @@ import numpy as np
 import pandas as pd
 from ecg.core.metric_families import by_family, family_of
 from ecg.core.models import MouseECG
+from ecg.ui.widgets import autohide_scrollbar
 from ecg.ui.theme import (
     BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, LIGHT, PLOT, RED, BLUE,
     GREEN, ORANGE, PURPLE, TEAL, TEAL_DARK, GREEN_DARK, ORANGE_DARK, SPACE_XS, SPACE_S,
@@ -479,6 +480,7 @@ class CompareSegmentsMixin:
             page, fg_color=BG, corner_radius=0, scrollbar_button_color=BORDER,
             scrollbar_button_hover_color=BORDER2)
         self._compare_holder.grid(row=0, column=0, sticky="nsew")
+        autohide_scrollbar(self._compare_holder)
         self._compare_built_for = None
         self._refresh_compare_tab()
 

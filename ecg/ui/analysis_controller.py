@@ -2548,7 +2548,7 @@ class AnalysisController:
         named is the one the intervals used, recorded in their attrs."""
         # analyse_core's placeholder is a non-empty frame with RR_ms alone.
         if ivl is None or ivl.empty or "QT_ms" not in ivl.columns:
-            return "  Core done — click to delineate P/Q/S/T waves", ORANGE
+            return "  Core done — click Measure intervals to delineate P/Q/S/T waves", MUTED
         used = ivl.attrs.get("wave_template")
         wt = (WaveTemplate.from_dict(used) if isinstance(used, dict)
               else self.app.analysis.wave_template)

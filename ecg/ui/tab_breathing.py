@@ -32,6 +32,7 @@ from ecg.ui.popover import Popover
 from ecg.ui.theme import (
     BG, BORDER, CARD, FONT_BADGE, FONT_BTN_PRIMARY, FONT_HINT, FONT_MICRO, FONT_SMALL, MUTED,
     ORANGE, PAGE_PAD_X, PAGE_PAD_Y, SPACE_S, TEXT, button_style, card_style, input_style,
+    cell_style, FONT_KPI_LABEL, FONT_KPI_VALUE,
 )
 from ecg.ui.widgets import PillGroup
 
@@ -464,24 +465,27 @@ class BreathingTabMixin:
         self.lbl_br_tune.pack(fill="x", pady=(SPACE_S, 0))
 
         # compact tiles; Pauses and Sighs say their rule and what is left to check
-        tiles = ctk.CTkFrame(page, fg_color="transparent")
-        tiles.grid(row=1, column=0, sticky="ew", padx=PAGE_PAD_X, pady=(0, SPACE_S))
+        # The stat cells of Signal quality: grey cells in a white card, the
+        # same label / value / note fonts.
+        tiles_card = ctk.CTkFrame(page, **card_style())
+        tiles_card.grid(row=1, column=0, sticky="ew", padx=PAGE_PAD_X, pady=(0, SPACE_S))
+        tiles = ctk.CTkFrame(tiles_card, fg_color="transparent")
+        tiles.pack(fill="x", padx=SPACE_S, pady=SPACE_S)
         self._br_tiles: "dict[str, Any]" = {}
         for i, (key, label, unit, _f) in enumerate(_TILES):
             wide = key in ("br_pauses", "br_sighs")
             tiles.grid_columnconfigure(i, weight=3 if wide else 2, uniform=None)
-            tile = ctk.CTkFrame(tiles, fg_color=CARD, corner_radius=8, border_width=1,
-                                border_color=BORDER)
+            tile = ctk.CTkFrame(tiles, **cell_style())
             tile.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 6, 0))
-            ctk.CTkLabel(tile, text=label, font=FONT_MICRO, text_color=MUTED, anchor="w",
+            ctk.CTkLabel(tile, text=label, font=FONT_KPI_LABEL, text_color=MUTED, anchor="w",
                          height=14).grid(row=0, column=0, columnspan=2, sticky="w",
-                                         padx=8, pady=(4, 0))
-            tile.value_label = ctk.CTkLabel(tile, text="—", font=FONT_BTN_PRIMARY,
-                                            text_color=TEXT, anchor="w", height=20)
-            tile.value_label.grid(row=1, column=0, sticky="w", padx=(8, 4), pady=(0, 4))
-            tile.note_label = ctk.CTkLabel(tile, text=unit, font=FONT_MICRO, text_color=MUTED,
-                                           anchor="w", justify="left", height=20)
-            tile.note_label.grid(row=1, column=1, sticky="w", padx=(0, 8), pady=(0, 4))
+                                         padx=10, pady=(6, 0))
+            tile.value_label = ctk.CTkLabel(tile, text="—", font=FONT_KPI_VALUE,
+                                            text_color=TEXT, anchor="w", height=22)
+            tile.value_label.grid(row=1, column=0, sticky="w", padx=(10, 4), pady=(0, 6))
+            tile.note_label = ctk.CTkLabel(tile, text=unit, font=FONT_HINT, text_color=MUTED,
+                                           anchor="w", justify="left", height=22)
+            tile.note_label.grid(row=1, column=1, sticky="w", padx=(0, 10), pady=(0, 6))
             if wide:
                 kind = "pause" if key == "br_pauses" else "sigh"
                 for w in (tile, *tile.winfo_children()):

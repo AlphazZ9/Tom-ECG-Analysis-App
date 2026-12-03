@@ -20,6 +20,8 @@ from ecg.ui.freshness import NOT_COMPUTED
 from ecg.ui.popover import Popover, menu_button
 from ecg.ui.tab_keys import TAB_REPORT
 from ecg.ui.tabbar import STATE_GLYPHS, state_color
+from ecg.ui.widgets import autohide_scrollbar
+from ecg.ui.popover import help_button
 from ecg.ui.theme import (
     PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, BLUE, BLUE_HOVER, ORANGE, SPACE_XS, SPACE_S,
     SPACE_M, FONT_SMALL, FONT_MONO, FONT_SIDEBAR_HDR, FONT_BTN_PRIMARY, FONT_BTN_SEC,
@@ -71,6 +73,7 @@ class TabReportMixin:
         page = ctk.CTkScrollableFrame(t, fg_color=BG, scrollbar_button_color=BORDER,
                                       scrollbar_button_hover_color=BORDER2)
         page.grid(row=0, column=0, sticky="nsew")
+        autohide_scrollbar(page)
         page.grid_columnconfigure(0, weight=2, uniform="report")
         page.grid_columnconfigure(1, weight=3, uniform="report")
         self._report_seen = None
@@ -196,6 +199,7 @@ class TabReportMixin:
             **button_style("secondary"),
         )
         self.btn_report_more.pack(side="left")
+        help_button(bar, "Where the values come from", _NOTE, side="left", padx=(SPACE_M, 0))
         self._bind_hover_tip(self.btn_report_more,
                              "RR intervals CSV, figures (PNG), everything (ZIP), events PDF")
         self.report_more = Popover(self, title="More exports")
@@ -208,11 +212,9 @@ class TabReportMixin:
         self.lbl_report_left_out = ctk.CTkLabel(card, text="", font=FONT_SMALL, text_color=ORANGE,
                                                 anchor="w", justify="left", height=0)
         self.lbl_report_left_out.pack(fill="x", padx=SPACE_M)
-        note = ctk.CTkLabel(card, text=_NOTE, font=FONT_SMALL, text_color=MUTED, anchor="w",
-                            justify="left")
-        note.pack(fill="x", padx=SPACE_M, pady=(0, SPACE_M))
+        ctk.CTkFrame(card, fg_color="transparent", height=SPACE_S).pack(fill="x")
         card.bind("<Configure>", lambda e: self._wrap_report_labels(
-            (note, self.lbl_report_left_out), e.width, 40))
+            (self.lbl_report_left_out,), e.width, 40))
 
     @staticmethod
     def _wrap_report_labels(labels, width: int, room: int) -> None:

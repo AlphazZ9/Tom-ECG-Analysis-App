@@ -23,6 +23,8 @@ from ecg.ui.theme import (
 )
 from ecg.ui.theme import input_style
 from ecg.ui.theme import button_style
+from ecg.ui.popover import help_button
+from ecg.ui.widgets import autohide_scrollbar
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.tab_keys import TAB_EVENTS
 
@@ -134,7 +136,7 @@ class TabEventsMixin:
         ribbon.grid(row=2, column=0, sticky="ew", padx=SPACE_S, pady=0)
         ribbon.pack_propagate(False)
         self._slots["arr_ribbon"] = CanvasSlot(ribbon, 14, 2.2, toolbar=False,
-                                               placeholder="Click Classify events to display",
+                                               placeholder="Timeline of the classified events",
                                                collapse_empty=True)
 
         # ── Row 3 : Split body ────────────────────────────────
@@ -156,13 +158,13 @@ class TabEventsMixin:
             font=FONT_SECTION_HDR, text_color=MUTED, anchor="w")
         self.lbl_arr_events_head.grid(row=0, column=0, sticky="ew", padx=CARD_PAD,
                                       pady=(CARD_PAD - 4, SPACE_S))
-        ctk.CTkLabel(
-            list_outer,
-            text=("ALERT = pause/premature run (≥3)  ·  WARNING = brady/tachy/AV-delay "
-                  "run, premature couplet  ·  INFO = irregular run, isolated premature beat"),
-            font=FONT_HINT, text_color=MUTED, anchor="w", justify="left",
-            wraplength=300 - 2 * CARD_PAD,
-        ).grid(row=1, column=0, sticky="ew", padx=CARD_PAD, pady=(0, SPACE_XS))
+        # The severity legend, read once: behind "?" beside the heading.
+        help_button(list_outer, "Event severity",
+                    "ALERT: pause, premature run (≥ 3 beats)\n"
+                    "WARNING: brady / tachy / AV-delay run, premature couplet\n"
+                    "INFO: irregular run, isolated premature beat",
+                    side=None).grid(row=0, column=0, sticky="e", padx=CARD_PAD,
+                                    pady=(CARD_PAD - 4, SPACE_S))
         # Premature-beat counts / rates of the last classification
         # (AnalysisController.refresh_premature_label) -- derived from app
         # state, so a UI rebuild shows them again.
@@ -182,6 +184,7 @@ class TabEventsMixin:
         self._arr_event_scroll.grid(row=3, column=0, sticky="nsew", padx=SPACE_S,
                                     pady=(0, CARD_PAD - SPACE_S))
         self._arr_event_scroll.grid_columnconfigure(0, weight=1)
+        autohide_scrollbar(self._arr_event_scroll)
         self._arr_card_widgets = []
 
         # ── Right : ECG detail panel ──────────────────────────

@@ -185,6 +185,10 @@ class DelegatesMixin:
             return
         fp = self.signal.filepath
         text = Path(fp).name if fp else "No file loaded"
+        # A long name keeps its start and its end (the extension): cut in
+        # the middle, never clipped at the chip's edge.
+        if len(text) > 26:
+            text = text[:14] + "…" + text[-11:]
         # Channel and rate are known once the signal is read; a channel can be
         # named after the whole file: its last part says which one it is.
         if fp and self.signal.channel is not None:

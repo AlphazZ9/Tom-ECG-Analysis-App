@@ -742,9 +742,9 @@ statistique de l'article aux indices calculés :
    **annotation** : son **début** est l'instant de l'événement. Choisissez
    toutes les annotations ou un seul libellé dans **Events**.
 2. Réglez **Pre** / **Post** (30 s / 30 s par défaut) puis cliquez
-   **⟳ Compute event-locked**. Le tableau par événement donne la moyenne
+   **Compute event-locked**. Le tableau par événement donne la moyenne
    de CSI, CPI, FC, D, SD1, SD2 (et LF / HF) sur chaque fenêtre et le delta
-   après − avant (**📋 Copy for Excel** copie une ligne par événement). Le
+   après − avant (**Copy for Excel** copie une ligne par événement). Le
    graphique montre la médiane ± MAD de groupe sur les événements de
    l'enregistrement, sur un axe −pre…+post avec l'instant de l'événement en
    0, en z-score par enregistrement pour l'affichage comme dans les figures
@@ -763,7 +763,7 @@ statistique de l'article aux indices calculés :
    test (scipy : exact pour les petits échantillons) et p(z), le p normal
    de ce z (le p approché de `signrank` sous MATLAB) — les deux peuvent
    tomber de part et d'autre de 0,05.
-4. **💾 Save to cohort registry** enregistre les valeurs avant / après /
+4. **Save to cohort registry** enregistre les valeurs avant / après /
    delta par événement dans le registre SQLite local avec le **Subject ID**
    et le **Project** de la fiche Recording (clic sur la pastille du fichier
    dans l'en-tête) et la configuration
@@ -783,7 +783,7 @@ CSI et CPI sont linéaires en leurs gains : pour toute paire avant / après,
 ΔCSI = −ΔD + ks · ΔSD2 et ΔCPI = ΔD + kp · ΔSD1 (les constantes de
 recentrage s'annulent). Les deltas par événement de D, SD1 et SD2
 enregistrés suffisent donc à recalculer le contraste pour tout k sans
-retraiter un enregistrement. **⚖ Calibrate ks/kp…** lit le registre (filtré
+retraiter un enregistrement. **Calibrate ks/kp…** lit le registre (filtré
 par libellé et projet, une configuration méthode / fenêtre à la fois —
 jamais mélangées) et trace le Z de Wilcoxon apparié (après vs avant) de CSI
 et CPI pour k = 1–20. Elle s'ouvre sur le libellé qui a le plus
@@ -828,7 +828,7 @@ Le tableau donne, aux gains actuels, n, la médiane ± MAD avant et après,
 z, p, p(z) et le p corrigé de Bonferroni sur les deux indices.
 **Apply ks = …, kp = …** écrit les valeurs du coude dans les champs ks / kp
 de la vue Autonomic ; rien n'est recalculé tant que vous n'appuyez pas sur
-**⟳ Compute** (puis ⟳ Compute event-locked) — d'ici là, l'état de la vue
+**Compute** (puis Compute event-locked) — d'ici là, l'état de la vue
 indique que les champs diffèrent du résultat affiché.
 
 ### Exports

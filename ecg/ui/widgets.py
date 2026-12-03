@@ -300,3 +300,28 @@ class FamilyCombo(ctk.CTkFrame):
             new = names[max(0, min(len(names) - 1, i + d))]
             if new != self.get():
                 self._pick_metric(new)
+
+
+def autohide_scrollbar(sf) -> None:
+    """Show the vertical scrollbar of the CTkScrollableFrame *sf* only when
+    its content is taller than its view: an empty or short list shows no
+    scroll track."""
+    bar = getattr(sf, "_scrollbar", None)
+    canvas = getattr(sf, "_parent_canvas", None)
+    if bar is None or canvas is None:
+        return
+
+    def _check(_e=None) -> None:
+        try:
+            need = sf.winfo_reqheight() > canvas.winfo_height() + 1
+            shown = bool(bar.winfo_manager())
+            if need and not shown:
+                bar.grid()
+            elif not need and shown:
+                bar.grid_remove()
+        except tk.TclError:
+            pass
+
+    sf.bind("<Configure>", _check, add="+")
+    canvas.bind("<Configure>", _check, add="+")
+    sf.after_idle(_check)
