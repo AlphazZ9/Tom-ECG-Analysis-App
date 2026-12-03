@@ -456,7 +456,7 @@ def test_the_result_records_its_window_and_a_window_change_flags_it():
     text, color = app.analysis_ctrl.refresh_autonomic_status()
     assert color == ORANGE and app.lbl_auto_status.text_color == ORANGE
     assert "computed on the analysis window full signal, now 10 – 30 s" in text
-    assert "press ⟳ Compute" in text and not text.endswith("✓")
+    assert "press Compute" in text and not text.endswith("✓")
     app.analysis.t_start, app.analysis.t_end = 0.0, 0.0
     assert app.analysis_ctrl.refresh_autonomic_status()[1] == GREEN
 
@@ -505,5 +505,5 @@ def test_stop_progress_survives_a_button_destroyed_by_a_rebuild():
         lbl_progress=SimpleNamespace(configure=lambda **kw: calls.append(kw)),
         _async_start_time=1.0)
     for button in (_Gone(), _Raises()):
-        ECGApp._stop_progress(stub, button, "⟳ Compute")
+        ECGApp._stop_progress(stub, button, "Compute")
     assert stub._async_start_time is None and ("set", 1.0) in calls

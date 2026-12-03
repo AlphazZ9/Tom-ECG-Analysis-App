@@ -59,7 +59,7 @@ class TabEventsMixin:
 
         self.btn_run_arrhythmia = ctk.CTkButton(
             bar,
-            text="⚡  Classify events",
+            text="Classify events",
             command=self._run_arrhythmia_analysis,
             **button_style("primary"),
         )
@@ -105,7 +105,7 @@ class TabEventsMixin:
 
         ctk.CTkButton(
             bar,
-            text="📋 Copy for Excel",
+            text="Copy for Excel",
             command=self._copy_arrhythmia_tsv,
             **button_style("secondary"),
         ).pack(side="right")

@@ -208,7 +208,7 @@ def test_add_open_asks_where_when_the_remembered_table_did_not_open(root, tmp_pa
                         lambda *a, **k: asked.append(k) or "")
     app, frame = _page(root, {"path": str(gone)})
     app._add_open_recording_to_group_table = lambda *a, **k: pytest.fail("written")
-    _button(frame, "➕  Add open recording…").invoke()
+    _button(frame, "Add open recording…").invoke()
     assert asked and not gone.exists()
 
 
@@ -294,7 +294,7 @@ def test_a_group_from_saved_sessions_is_held_in_memory(root, tmp_path, sessions,
     _saved(tmp_path, "b 206.smr", "206", "m", "BNST")
     monkeypatch.setattr(tg, "ask_project", lambda parent, names: "BNST")
     app, frame = _page(root, {"analysis": gc.AN_WHOLE, "by": gc.BY_SEX})
-    _button(frame, "⤓  From saved sessions…").invoke()
+    _button(frame, "From saved sessions…").invoke()
     st = app._grouptab_state
     assert st["path"] == "" and st["name"] == "BNST"
     assert not list(tmp_path.glob("*.xlsx"))                 # no file written
@@ -306,7 +306,7 @@ def test_a_group_from_saved_sessions_is_held_in_memory(root, tmp_path, sessions,
     combos[0]._command("CNO")
     out = tmp_path / "BNST.xlsx"
     monkeypatch.setattr(tg.filedialog, "asksaveasfilename", lambda *a, **k: str(out))
-    _button(frame, "💾  Save as Excel…").invoke()
+    _button(frame, "Save as Excel…").invoke()
     assert st["path"] == str(out)
     an = gd.animals_frame(gd.read_sheets(str(out)))
     assert len(an) == 2 and "CNO" in set(an["group"])
@@ -423,7 +423,7 @@ def test_the_added_message_is_cleared_by_the_next_user_run(root, tmp_path, monke
     app, frame = _page(root, {"path": "", "analysis": gc.AN_WHOLE, "by": gc.BY_NONE})
     app._add_open_recording_to_group_table = (
         lambda path, **k: TabGroupMixin._add_open_recording_to_group_table(rec, path, **k))
-    _button(frame, "➕  Add open recording…").invoke()
+    _button(frame, "Add open recording…").invoke()
     assert any("added to g.xlsx" in t for t in _labels(frame, "✓"))
     seg = next(w for w in _walk(frame) if isinstance(w, PillGroup)
                and gc.BY_NONE in w._buttons)

@@ -278,14 +278,14 @@ class DetectionBarMixin:
         head(right, "DISPLAY & PREVIEW")
         self.sw_show_raw = self._switch(right, "Show raw signal (vs filtered)", fpx, default_on=True)
         self.sw_show_raw.configure(command=self._on_show_raw_toggle)
-        self.sw_invert_signal = self._switch(right, "⟳  Invert signal (polarity)", fpx,
+        self.sw_invert_signal = self._switch(right, "Invert signal (polarity)", fpx,
                                              default_on=False)
         # A plain parameter -- doesn't auto-run the full pipeline on toggle.
         # Picked up on the next Detect Peaks, or immediately in the
         # before/after overlay if "Preview filtering" is on.
         self.sw_invert_signal.configure(command=self._refresh_filter_preview)
         hint(right, "Useful if R peaks appear negative")
-        self.sw_filter_preview = self._switch(right, "👁  Preview filtering", fpx, default_on=False)
+        self.sw_filter_preview = self._switch(right, "Preview filtering", fpx, default_on=False)
         self.sw_filter_preview.configure(command=self._on_filter_preview_toggle)
         hint(right, "Overlays the filtered signal on the visible window, using the "
                     "settings on the left — no need to click Detect Peaks.")

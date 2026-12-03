@@ -65,7 +65,7 @@ MIN_PAIRS_NOTE = (
 CALIBRATION_WARNING = (
     "ks = 3, kp = 12 are the rat (SHR) calibration of Candia-Rivera et al. "
     "2025 — not validated in mice. Calibrate on your own cohort "
-    "(⚖ Calibrate ks/kp…).")
+    "(Calibrate ks/kp…).")
 
 # The SPWVD band powers are unnormalised (core.spwvd, "Units and scale").
 SPWVD_NOTE = (
@@ -246,7 +246,7 @@ def params_differ(entries: Mapping, result_params: Mapping,
     """The view parameters of *entries* (``autonomic_widget_params()``)
     that differ from those *result_params* (``AutonomicResult.params``)
     was computed with -- e.g. after ks / kp were written by the
-    calibration dialog, or typed, without ⟳ Compute. *has_lfhf*: LF / HF
+    calibration dialog, or typed, without Compute. *has_lfhf*: LF / HF
     was requested for the displayed result (computed or failed). Returns
     'ks 17 (shown: 3)' style texts, empty when they agree."""
     out = []

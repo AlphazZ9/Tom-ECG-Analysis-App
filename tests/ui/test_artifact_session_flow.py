@@ -287,7 +287,7 @@ def test_epoch_status_keeps_the_core_exclusion_note():
     assert int(app.analysis.epoch_df["N_excluded"].sum()) == 0
     text, color = statuses[-1]
     assert text.endswith("  |  1 RR excluded (outside 67–333 ms)")
-    assert color == ORANGE
+    assert color == GREEN          # done is green; the note says the exclusion
 
 
 def test_skipped_epochs_break_the_plotted_line():

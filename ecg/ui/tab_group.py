@@ -827,18 +827,18 @@ class TabGroupMixin:
         for key, text, cmd, tiptext in (
                 ("open", "Open Excel…", _open,
                  "Open a group table (.xlsx): one animal per recording"),
-                ("sessions", "⤓  From saved sessions…", _from_sessions,
+                ("sessions", "From saved sessions…", _from_sessions,
                  "Make the group from every saved session of a project (the Project field "
                  "of the Recording sheet), without reopening the files and without an Excel "
                  "file: whole-recording metrics, time course, annotations and event-locked "
                  "results. Save as Excel… keeps it as a file."),
-                ("add", "➕  Add open recording…", _add_open,
+                ("add", "Add open recording…", _add_open,
                  "Write the recording open to the table: its whole-recording metrics and time "
                  "course (after Analyze), its annotations, its event-locked results (saved to "
                  "the registry) and its Compare segments result. A recording already in it is "
                  "replaced; its group stays."),
                 ("reload", "Reload", _reload, "Read the Excel file again (rows added since count)"),
-                ("save", "💾  Save as Excel…", _save_as, "Write the table to a new .xlsx file"),
+                ("save", "Save as Excel…", _save_as, "Write the table to a new .xlsx file"),
                 ("close", "✕  Close", _close,
                  "Close the table (the Excel file is kept as it is)")):
             b = ctk.CTkButton(row, text=text, width=0, command=cmd, **button_style("secondary"))
@@ -1113,7 +1113,7 @@ class TabGroupMixin:
             from ecg.ui.compare_segments import prism_menu
             prism_menu(win, btn_prism, _prism_new, _prism_fill)
 
-        btn_stats = ctk.CTkButton(r_btns, text="📊  Statistics… (Excel)", width=0,
+        btn_stats = ctk.CTkButton(r_btns, text="Statistics… (Excel)", width=0,
                                   command=_save_stats, state="disabled",
                                   **button_style("secondary"))
         btn_fig = ctk.CTkButton(r_btns, text="Figure…", width=0, command=_save_figure,

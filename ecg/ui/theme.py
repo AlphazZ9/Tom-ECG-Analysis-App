@@ -460,8 +460,8 @@ SPACE_L  = 12
 SPACE_XL = 16
 
 # ── Control and surface sizes, from the mockup ───────────────────────────
-BTN_H       = 36    # every button
-BTN_H_LG    = 40    # header commands, mode pills
+BTN_H       = 30    # every button (compact: one density across the tabs)
+BTN_H_LG    = 32    # header commands, mode pills
 TAB_H       = 44    # tab heads
 RADIUS      = 6     # buttons, entries, chips, plot frames, stat cells
 CARD_RADIUS = 8     # cards

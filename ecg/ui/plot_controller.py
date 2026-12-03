@@ -1342,14 +1342,8 @@ class PlotController:
             axes[0].set_title(
                 f"RR Intervals  ·  mean {rr_mean:.1f} ms  ·  SD {rr_sd_v:.1f} ms{spike_note}",
                 loc="left", fontsize=9)
-            # Right-hand hint collides with the left title once this figure
-            # is squeezed into the page's card, whose caption says it instead
-            # (exports are wider) -- omit it there.
-            narrow = fig.get_figwidth() < _NARROW_FIG_IN
-            if not narrow:
-                axes[0].set_title("left-click: go to time  ·  right-click: next spike",
-                                  loc="right", fontsize=7,
-                                  color=PLOT.get("muted", "#666"))
+            # The mouse hints live behind the card's "?" (and mean nothing
+            # in an exported figure): no right-hand title.
             axes[0].tick_params(labelbottom=False)
 
             # ── HR trace ────────────────────────────────────────

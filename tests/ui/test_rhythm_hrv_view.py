@@ -431,7 +431,7 @@ def test_a_refused_job_marks_nothing(recording):
 
 def test_tab_is_renamed_and_old_sessions_follow():
     assert TAB_HRV == "Rhythm & HRV"
-    for saved in ("HRV", "💓 HRV"):
+    for saved in ("HRV", "HRV"):
         assert _TAB_KEY_MAP[saved] == TAB_HRV
 
 

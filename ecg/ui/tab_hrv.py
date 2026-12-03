@@ -24,6 +24,7 @@ from ecg.ui.theme import (
 from ecg.ui.theme import input_style
 from ecg.ui.theme import button_style, toggle_style
 from ecg.ui.plots import CanvasSlot
+from ecg.ui.popover import help_button
 from ecg.ui.tab_keys import TAB_HRV
 
 # Mixin of ECGApp: `self: ECGApp` shows pyright the whole app surface, so a
@@ -33,6 +34,12 @@ from ecg.ui.tab_keys import TAB_HRV
 if TYPE_CHECKING:
     from ecg.ui.app import ECGApp
 
+
+TACHO_HELP = ("Left-click: go to that time in Signal & Detection\n"
+              "Right-click: next spike  ·  wheel: zoom Y  ·  middle-click: reset Y\n"
+              "▲ sudden acceleration  ▼ sudden deceleration\n"
+              "Amber: beyond 2.5 SD  ·  red: beyond 3.5 SD\n"
+              "Hollow red markers: intervals excluded from HRV")
 
 class TabHrvMixin:
     """ECGApp Rhythm & HRV tab: overview page and its handlers."""
@@ -133,7 +140,7 @@ class TabHrvMixin:
         _spk_on = self.ui.show_spike_markers
         self.btn_toggle_spikes = ctk.CTkButton(
             hdr,
-            text="▲▼ Spike markers",
+            text="Spike markers",
             width=140,
             command=self._toggle_spike_markers,
             **{**button_style("secondary"), **toggle_style(_spk_on)},
@@ -145,7 +152,7 @@ class TabHrvMixin:
         # it again walks every flagged beat in turn.
         self.btn_review_spikes = ctk.CTkButton(
             hdr,
-            text="🔍 Review",
+            text="Review",
             width=100,
             command=lambda: self._step_spike(+1),
             **button_style("secondary"),
@@ -155,6 +162,7 @@ class TabHrvMixin:
             self.btn_review_spikes,
             "Jump to the next flagged beat (▲/▼) — press again to step "
             "through the rest")
+        help_button(hdr, "Tachogram", TACHO_HELP, padx=(0, SPACE_S))
 
         # The tachogram has the full width; the Poincaré diagram and the
         # multiscale entropy have their own card below (row + 1).
@@ -162,23 +170,15 @@ class TabHrvMixin:
         left.grid(row=1, column=0, sticky="ew")
         self._rhythm_plot_card(left, 440, "rr", 12.0).pack(fill="x")
         self._slots["rr"].enable_wheel_yzoom()
-        ctk.CTkLabel(
-            left, text=("Left-click: go to time  ·  right-click: next spike  ·  wheel: zoom Y  ·  "
-                        "middle-click: reset Y  ·  ▲ sudden "
-                        "acceleration  ▼ sudden deceleration  ·  amber >2.5 SD  ·  red >3.5 SD"),
-            font=FONT_HINT, text_color=MUTED, anchor="w",
-        ).pack(fill="x", pady=(SPACE_XS, 0))
 
         _hdr, sec2 = self._rhythm_section(page, row + 1, "Poincaré and multiscale entropy")
         right = ctk.CTkFrame(sec2, fg_color="transparent")
         right.grid(row=1, column=0, sticky="ew")
         self._rhythm_plot_card(right, 420, "poincare", 12.0).pack(fill="x")
         self._slots["poincare"].enable_wheel_yzoom()
-        ctk.CTkLabel(
-            right, text=("Successive valid pairs only: no pair crosses an excluded interval  ·  "
-                         "wheel: zoom  ·  middle-click: reset"),
-            font=FONT_HINT, text_color=MUTED, anchor="w",
-        ).pack(fill="x", pady=(SPACE_XS, 0))
+        help_button(_hdr, "Poincaré diagram",
+                    "Successive valid pairs only: no pair crosses an excluded interval.\n"
+                    "Wheel: zoom  ·  middle-click: reset.")
 
     def _build_rhythm_metrics(self: ECGApp, page, row: int) -> None:
         hdr, sec = self._rhythm_section(page, row, "Metrics and power spectrum")
@@ -220,7 +220,7 @@ class TabHrvMixin:
         bar.pack(fill="x", pady=(0, SPACE_S))
         self.btn_run_freq = ctk.CTkButton(
             bar,
-            text="⟳  Recompute Frequency",
+            text="Recompute Frequency",
             command=self._run_freq,
             **button_style("primary"),
         )
@@ -235,7 +235,7 @@ class TabHrvMixin:
         hdr, sec = self._rhythm_section(page, row, "Non-linear details")
         self.btn_run_nonlin = ctk.CTkButton(
             hdr,
-            text="⟳  Recompute Non-linear",
+            text="Recompute Non-linear",
             command=self._run_nonlinear,
             **button_style("primary"),
         )
@@ -288,7 +288,7 @@ class TabHrvMixin:
         hdr, sec = self._rhythm_section(page, row, "RR distribution (valid intervals)")
         ctk.CTkButton(
             hdr,
-            text="📋 Copy for Excel",
+            text="Copy for Excel",
             width=140,
             command=lambda: self._copy_tsv(self.txt_rr),
             **button_style("secondary"),
@@ -318,7 +318,7 @@ class TabHrvMixin:
             ctk.CTkLabel(head, text=title, font=FONT_SMALL, text_color=MUTED).pack(side="left")
             ctk.CTkButton(
                 head,
-                text="📋 Copy for Excel",
+                text="Copy for Excel",
                 width=120,
                 command=lambda a=attr: self._copy_tsv(getattr(self, a)),
                 **button_style("secondary"),

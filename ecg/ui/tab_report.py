@@ -200,10 +200,10 @@ class TabReportMixin:
                              "RR intervals CSV, figures (PNG), everything (ZIP), events PDF")
         self.report_more = Popover(self, title="More exports")
         for text, command in (
-                ("📄  RR intervals CSV  (Ctrl+Shift+E)", self._export_rr_csv),
-                ("🖼  Figures (PNG)", self._export_figures),
-                ("📦  Everything (ZIP: Excel + figures)", self._export_zip),
-                ("🔬  Events PDF", self._export_arrhythmia_pdf)):
+                ("RR intervals CSV  (Ctrl+Shift+E)", self._export_rr_csv),
+                ("Figures (PNG)", self._export_figures),
+                ("Everything (ZIP: Excel + figures)", self._export_zip),
+                ("Events PDF", self._export_arrhythmia_pdf)):
             menu_button(self.report_more.body, text, self._menu_command(self.report_more, command))
         self.lbl_report_left_out = ctk.CTkLabel(card, text="", font=FONT_SMALL, text_color=ORANGE,
                                                 anchor="w", justify="left", height=0)

@@ -1024,7 +1024,7 @@ class DelegatesMixin:
                      text_color=TEXT, anchor="w").pack(side="left", padx=SPACE_L, pady=SPACE_M)
         ctk.CTkButton(
             hdr,
-            text="📈 Cohort Trends",
+            text="Cohort Trends",
             command=self._open_cohort_trends,
             **button_style("secondary"),
         ).pack(side="right", padx=SPACE_L, pady=SPACE_M)
@@ -1065,7 +1065,7 @@ class DelegatesMixin:
             make_sparkline(top, spark_vals, width=80, height=22,
                            color=BLUE).pack(side="right", padx=(0, 10))
             if notes:
-                ctk.CTkLabel(card, text=f"📝 {notes[:90]}",
+                ctk.CTkLabel(card, text=f"{notes[:90]}",
                              font=FONT_KPI_LABEL, text_color=LIGHT,
                              anchor="w").pack(padx=SPACE_M, pady=(0, SPACE_S), fill="x")
 
@@ -1336,7 +1336,7 @@ class DelegatesMixin:
         win.configure(fg_color=BG)
         win.grab_set(); win.lift()
 
-        ctk.CTkLabel(win, text="📝  Experiment notes",
+        ctk.CTkLabel(win, text="Experiment notes",
                      font=FONT_SIDEBAR_HDR, text_color=TEXT,
                      anchor="w").pack(padx=SPACE_L, pady=(SPACE_L, SPACE_S), fill="x")
         ctk.CTkLabel(win, text="Saved per recording (animal ID, drug, dose, time…)",

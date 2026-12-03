@@ -246,10 +246,10 @@ class HelpersMixin:
         def _show_menu(event):
             menu = tk.Menu(self, tearoff=0)
             menu.add_command(
-                label="📋  Copy as TSV  (paste into Excel)",
+                label="Copy as TSV  (paste into Excel)",
                 command=lambda: self._copy_tsv(widget))
             menu.add_command(
-                label="📄  Copy as plain text",
+                label="Copy as plain text",
                 command=lambda: self._copy_plain(widget))
             try:
                 menu.tk_popup(event.x_root, event.y_root)

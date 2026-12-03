@@ -264,7 +264,7 @@ class TabMorphologyMixin:
                      font=FONT_SECTION_HDR, text_color=MUTED).pack(side="left")
         btn_landmarks = ctk.CTkButton(
             hdr,
-            text="⚙  Landmarks",
+            text="Landmarks",
             command=self._open_wave_template_editor,
             **button_style("primary"),
         )
@@ -360,7 +360,7 @@ class TabMorphologyMixin:
         # computes measurements, it isn't a warning state.
         self.btn_run_ivl = ctk.CTkButton(
             bar2,
-            text="⚡  Measure intervals",
+            text="Measure intervals",
             command=self._run_intervals,
             state="disabled",
             **{**button_style("secondary"), **disabled_style()},

@@ -204,7 +204,7 @@ class WaveTemplateMiniEditor(ctk.CTkToplevel):
 
         ctk.CTkButton(
             bar,
-            text="⚡ Auto-calibrate",
+            text="Auto-calibrate",
             width=120,
             command=self._auto_calibrate,
             **button_style("primary"),
@@ -229,7 +229,7 @@ class WaveTemplateMiniEditor(ctk.CTkToplevel):
 
         ctk.CTkButton(
             bar,
-            text="💾 Save to file…",
+            text="Save to file…",
             width=110,
             command=self._save_file,
             **button_style("secondary"),
