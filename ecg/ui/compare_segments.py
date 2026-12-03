@@ -1133,8 +1133,11 @@ class CompareSegmentsMixin:
                 for key, _n, _u in BREATH_METRICS:
                     s_.pop(key, None)
                 if ok:
+                    # pauses / sighs: the ones confirmed on the Breathing tab
                     s_.update(breath_metrics(br, float(s_.get("t_lo", 0.0)),
-                                             float(s_.get("t_hi", 0.0))))
+                                             float(s_.get("t_hi", 0.0)),
+                                             review=getattr(self.analysis,
+                                                            "breathing_review", None) or []))
             return ok
 
         def _refresh_breathing_rows() -> None:

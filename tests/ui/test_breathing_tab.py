@@ -82,11 +82,18 @@ def test_found_on_opening_and_shown(root, tmp_path):
     assert app.tabs.states["Breathing"] == UP_TO_DATE
     assert app._br_tiles["br_n"].value_label.cget("text") == str(res.n)
     assert "Auto-tuned" in app.lbl_br_tune.cget("text")
-    assert len(app._slots["breathing"].fig.axes) >= 4
+    # one view at a time: the trace (ECG + activity), the rate, the distributions
+    assert len(app._slots["breathing"].fig.axes) == 2
+    app._breathing_show("Rate over time")
+    assert 1 <= len(app._slots["breathing"].fig.axes) <= 2
+    app._breathing_show("Distributions")
+    assert len(app._slots["breathing"].fig.axes) == 2
+    app._breathing_show("Trace")
     p = tmp_path / "b.csv"
     assert app.write_breathing_csv(str(p)) == res.n
     rows = list(csv.DictReader(open(p, encoding="utf-8")))
     assert float(rows[0]["t_peak_s"]) > 100.0 and "sigh" in rows[0]
+    assert rows[0]["sigh"] in ("", "to check", "confirmed", "rejected")
     # stepping the trace view
     app._breathing_step(1.0)
     assert app._br_view == pytest.approx(10.0)
@@ -111,3 +118,36 @@ def test_says_what_is_missing(root):
     app._br_ent["k"].insert(0, "x")
     app._run_breathing()
     assert "number" in app.lbl_br_status.cget("text")
+
+
+def test_pauses_and_sighs_are_counted_once_confirmed(root):
+    from ecg.experimental import respiration as resp
+    x, pk, _t_b = _trace(dur=40.0)
+    app = _app(root, x, pk)
+    app.analysis.breathing_review = []
+    app._breathing_on_open()
+    _wait(root, lambda: app.analysis.breathing is not None)
+    res = app.analysis.breathing
+    # a much bigger burst: a sigh proposed, not counted until confirmed
+    res.amplitude = np.asarray(res.amplitude, dtype=float).copy()
+    res.amplitude[5] = 10 * float(np.median(res.amplitude))
+    app._refresh_breathing_tab()
+    cands = resp.candidates(res)
+    assert [c["kind"] for c in cands].count("sigh") >= 1
+    assert app._br_tiles["br_sighs"].value_label.cget("text") == "0"
+    assert "to check" in app._br_tiles["br_sighs"].note_label.cget("text")
+    assert app._br_check.winfo_manager()                # the Check bar is shown
+    app._breathing_goto_kind("sigh")
+    c = app._breathing_cand()
+    assert c["kind"] == "sigh" and app._br_view == pytest.approx(
+        max(0.0, (c["t"] + c["t_end"]) / 2 - 5.0), abs=0.01)
+    app._breathing_decide(True)
+    assert app._br_tiles["br_sighs"].value_label.cget("text") == "1"
+    assert resp.breath_metrics(res, review=app.analysis.breathing_review)["br_sighs"] == 1
+    # rejected (noise): no longer counted; Undo: to check again
+    app._breathing_goto_kind("sigh")
+    app._breathing_decide(False)
+    assert app._br_tiles["br_sighs"].value_label.cget("text") == "0"
+    app._breathing_goto_kind("sigh")
+    app._breathing_decide(None)
+    assert resp.decision(c, app.analysis.breathing_review) is None

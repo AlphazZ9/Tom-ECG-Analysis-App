@@ -181,3 +181,19 @@ def test_the_beats_residue_is_taken_off():
     # with the residue taken off, the envelope between the breaths is that
     # of the trace without residue
     assert np.median(env) == pytest.approx(np.median(env0), rel=0.25)
+
+
+def test_decisions_are_kept_by_time():
+    from ecg.experimental import respiration as resp
+    review: list = []
+    c = {"kind": "sigh", "t": 12.0, "t_end": 12.1, "i": 3, "ratio": 3.0}
+    assert resp.decision(c, review) is None
+    resp.set_decision(review, c, True)
+    # the same sigh found again a little earlier (other settings): same decision
+    assert resp.decision(dict(c, t=12.1), review) is True
+    assert resp.decision(dict(c, kind="pause"), review) is None
+    assert resp.decision(dict(c, t=13.0), review) is None
+    resp.set_decision(review, dict(c, t=12.05), False)
+    assert len(review) == 1 and resp.decision(c, review) is False
+    resp.set_decision(review, c, None)
+    assert review == []

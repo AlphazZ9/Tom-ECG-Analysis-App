@@ -205,6 +205,10 @@ class AnalysisState:
     breathing: Any = None
     breathing_tuning: Any = None
     breathing_basis: Optional[int] = None
+    # The user's decisions on the proposed pauses and sighs: [{kind, t, ok}]
+    # (ecg.experimental.respiration.set_decision); kept by time, for the
+    # recording open, so finding the breaths again keeps them.
+    breathing_review: list = field(default_factory=list)
     # Cumulative artifact report (merge_artifact_reports): "removed_samples"
     # / "removed_types" are every removal still in effect (re-applied after
     # a session restore re-detects the peaks), "break_samples" the subset
