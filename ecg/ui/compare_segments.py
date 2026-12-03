@@ -1057,7 +1057,8 @@ class CompareSegmentsMixin:
         plot_card.pack(fill="x")
         plot_card.pack_propagate(False)        # a scrolling page gives no height to fit
         plot_slot = CanvasSlot(plot_card, 14, 4.6, toolbar=False, yscale_bar=True,
-                               placeholder="Click ▶ Compare to overlay tachograms")
+                               placeholder="Click ▶ Compare to overlay tachograms",
+                               collapse_empty=True)
         plot_slot.enable_wheel_yzoom()
 
         def _poincare_grid(n: int) -> "tuple[int, int]":
@@ -1133,8 +1134,11 @@ class CompareSegmentsMixin:
                 for key, _n, _u in BREATH_METRICS:
                     s_.pop(key, None)
                 if ok:
+                    # pauses / sighs: the ones confirmed on the Breathing tab
                     s_.update(breath_metrics(br, float(s_.get("t_lo", 0.0)),
-                                             float(s_.get("t_hi", 0.0))))
+                                             float(s_.get("t_hi", 0.0)),
+                                             review=getattr(self.analysis,
+                                                            "breathing_review", None) or []))
             return ok
 
         def _refresh_breathing_rows() -> None:

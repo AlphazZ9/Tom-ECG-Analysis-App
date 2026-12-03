@@ -410,9 +410,17 @@ class TabDetectionMixin:
                       padx=(0, 10) if i % 2 == 0 else 0, pady=(0, 10))
             ctk.CTkLabel(cell, text=label, font=FONT_KPI_LABEL, text_color=MUTED,
                          anchor="w", height=14).pack(anchor="w", padx=10, pady=(8, 0))
-            val = ctk.CTkLabel(cell, text="—", font=FONT_KPI_VALUE, text_color=TEXT, anchor="w",
+            # The value stays one line; what it rests on (1/1636 beats) or
+            # how to get it, small, beside it (no height more for the panel).
+            vrow = ctk.CTkFrame(cell, fg_color="transparent")
+            vrow.pack(anchor="w", fill="x", padx=10, pady=(2, 8))
+            val = ctk.CTkLabel(vrow, text="—", font=FONT_KPI_VALUE, text_color=TEXT, anchor="w",
                                wraplength=cell_w, justify="left", height=22)
-            val.pack(anchor="w", padx=10, pady=(2, 8))
+            val.pack(side="left")
+            sub = ctk.CTkLabel(vrow, text="", font=FONT_HINT, text_color=MUTED, anchor="sw",
+                               justify="left", height=22)
+            sub.pack(side="left", padx=(6, 0))
+            val.sub_label = sub
             self._quality_vals[key] = val
         # The mockup has four cells; the auto-correction (also stated in the
         # context strip) is one line under them.
@@ -788,6 +796,11 @@ class TabDetectionMixin:
             agree = f"{det.agreement_pct:.1f}%"
         if vals["sq_agree"].cget("text") != agree:
             vals["sq_agree"].configure(text=agree)
+        sub = getattr(vals["sq_agree"], "sub_label", None)
+        hint = ("run Check agreement" if agree == "—" and rp is not None and len(rp)
+                else "beats confirmed" if agree != "—" else "")
+        if sub is not None and sub.cget("text") != hint:
+            sub.configure(text=hint)
 
         n_cand = self._artifact_candidate_count(rp)
         # Half the panel's width: "Review 12 artifacts" still fits.

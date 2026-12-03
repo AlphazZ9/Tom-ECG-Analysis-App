@@ -120,10 +120,10 @@ def test_group_tab_figure_metric_is_chosen_by_family(root, tmp_path):
     fc._pick_metric("Poincaré SD2 (ms)")
     assert st["fig_metric"] == "Poincaré SD2 (ms)"
     # A re-run (another By) keeps it.
-    seg = next(w for w in _walk(frame) if isinstance(w, ctk.CTkSegmentedButton)
-               and gc.BY_NONE in w._value_list)
-    seg.set(gc.BY_NONE)
-    seg._command(gc.BY_NONE)
+    from ecg.ui.widgets import PillGroup
+    seg = next(w for w in _walk(frame) if isinstance(w, PillGroup)
+               and gc.BY_NONE in w._buttons)
+    seg._click(gc.BY_NONE)
     assert fc.get() == "Poincaré SD2 (ms)"
     # A rebuild of the page (theme change) shows the same choice.
     frame.destroy()

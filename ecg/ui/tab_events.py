@@ -119,7 +119,8 @@ class TabEventsMixin:
             wraplength=int(1000 * THEME.font_scale), height=20)
         self.lbl_arr_baseline.pack(side="top", fill="x")
         self.lbl_arrhythmia_status = ctk.CTkLabel(
-            info, text="  Click Analyze first", height=18,
+            info, text=("  Click Classify events" if getattr(self, "_results", None) is not None
+                        else "  Click Analyze first"), height=18,
             font=FONT_SMALL, text_color=MUTED, anchor="w")
         self.lbl_arrhythmia_status.pack(side="top", fill="x")  # type: ignore[union-attr]
         self.lbl_arr_stale = ctk.CTkLabel(
@@ -133,7 +134,8 @@ class TabEventsMixin:
         ribbon.grid(row=2, column=0, sticky="ew", padx=SPACE_S, pady=0)
         ribbon.pack_propagate(False)
         self._slots["arr_ribbon"] = CanvasSlot(ribbon, 14, 2.2, toolbar=False,
-                                               placeholder="Click Classify events to display")
+                                               placeholder="Click Classify events to display",
+                                               collapse_empty=True)
 
         # ── Row 3 : Split body ────────────────────────────────
         body = tk.Frame(page, bg=BG, bd=0, highlightthickness=0)

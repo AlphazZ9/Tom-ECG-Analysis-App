@@ -506,11 +506,86 @@ def pauses_and_sighs(res: Breaths) -> "tuple[np.ndarray, np.ndarray]":
     return pause, sigh
 
 
+# ── pauses and sighs checked by the user ──────────────────────────
+# The rules above only propose: a burst 2.5× the median can be noise (a
+# movement, a cable), a long gap a missed burst. Each candidate is shown to the
+# user, who confirms it or rejects it; only the confirmed ones are counted. The
+# decisions are kept by time (a list of {"kind", "t", "ok"}), so they survive
+# finding the breaths again with other settings.
+MATCH_S = 0.25          # a decision applies to the candidate of its kind within this
+
+
+def candidates(res: "Optional[Breaths]") -> "list[dict]":
+    """The pauses and sighs the rules propose, in time order: {"kind": "pause"
+    | "sigh", "t": start (s from the trace start; a pause: the breath before
+    it), "t_end" (a pause: the breath after it; a sigh: its burst's end), "i"
+    (index of the breath, a pause: the one before it), "ratio" (to the median
+    it is compared with)}."""
+    if res is None or not res.n:
+        return []
+    pause, sigh = pauses_and_sighs(res)
+    out: "list[dict]" = []
+    iv = res.intervals
+    if pause.any():
+        med = _local_median(iv)
+        for i in np.flatnonzero(pause):
+            out.append({"kind": "pause", "t": float(res.t_peak[i]),
+                        "t_end": float(res.t_peak[i + 1]), "i": int(i),
+                        "ratio": float(iv[i] / med[i]) if med[i] > 0 else float("nan")})
+    if sigh.any():
+        pr = res.amplitude if len(res.amplitude) == res.n else res.prominence
+        m = float(np.median(pr))
+        for i in np.flatnonzero(sigh):
+            out.append({"kind": "sigh", "t": float(res.t_on[i]), "t_end": float(res.t_off[i]),
+                        "i": int(i), "ratio": float(pr[i] / m) if m > 0 else float("nan")})
+    out.sort(key=lambda c: c["t"])
+    return out
+
+
+def decision(cand: "dict", review: "Optional[Sequence[dict]]") -> "Optional[bool]":
+    """True confirmed, False rejected, None not checked yet."""
+    best, best_d = None, MATCH_S
+    for d in review or ():
+        if d.get("kind") == cand["kind"]:
+            dt = abs(float(d.get("t", 1e18)) - cand["t"])
+            if dt <= best_d:
+                best, best_d = bool(d.get("ok")), dt
+    return best
+
+
+def set_decision(review: "list[dict]", cand: "dict", ok: "Optional[bool]") -> None:
+    """Record (or, ok None, forget) the user's decision on *cand*, in place."""
+    review[:] = [d for d in review if not (d.get("kind") == cand["kind"]
+                                           and abs(float(d.get("t", 1e18)) - cand["t"]) <= MATCH_S)]
+    if ok is not None:
+        review.append({"kind": cand["kind"], "t": round(cand["t"], 4), "ok": bool(ok)})
+
+
+def reviewed_flags(res: Breaths, review: "Optional[Sequence[dict]]"
+                   ) -> "tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]":
+    """(confirmed pause per interval, confirmed sigh per breath, pauses to
+    check, sighs to check)."""
+    n = res.n
+    cp, cs = np.zeros(max(0, n - 1), bool), np.zeros(n, bool)
+    tp, ts = cp.copy(), cs.copy()
+    for c in candidates(res):
+        ok = decision(c, review)
+        conf, todo = (cp, tp) if c["kind"] == "pause" else (cs, ts)
+        if ok is None:
+            todo[c["i"]] = True
+        elif ok:
+            conf[c["i"]] = True
+    return cp, cs, tp, ts
+
+
 def breath_metrics(res: "Optional[Breaths]", t_lo: float = 0.0,
-                   t_hi: "Optional[float]" = None) -> "dict[str, float]":
+                   t_hi: "Optional[float]" = None,
+                   review: "Optional[Sequence[dict]]" = None) -> "dict[str, float]":
     """BREATH_METRICS of the breaths whose peak lies in [t_lo, t_hi) (seconds
     from the start of the trace; t_hi None = its end). An interval counts
-    when both its breaths are inside; nan where too few breaths."""
+    when both its breaths are inside; nan where too few breaths. With
+    *review* (the user's decisions), the pauses and sighs are the confirmed
+    ones only; without, every one the rules propose."""
     out = {k: float("nan") for k, _n, _u in BREATH_METRICS}
     if res is None or not res.n:
         out["br_n"] = 0.0
@@ -519,7 +594,10 @@ def breath_metrics(res: "Optional[Breaths]", t_lo: float = 0.0,
     m = (res.t_peak >= t_lo) & (res.t_peak < hi)
     n = int(m.sum())
     out["br_n"] = float(n)
-    pause_all, sigh_all = pauses_and_sighs(res)
+    if review is None:
+        pause_all, sigh_all = pauses_and_sighs(res)
+    else:
+        pause_all, sigh_all, _tp, _ts = reviewed_flags(res, review)
     idx = np.flatnonzero(m)
     out["br_sighs"] = float(sigh_all[idx].sum()) if n else 0.0
     if n:

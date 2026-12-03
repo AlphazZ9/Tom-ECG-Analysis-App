@@ -1371,12 +1371,9 @@ class PlotController:
 
             axes[1].set_ylim(*hr_lim)
             axes[1].set_ylabel("HR (bpm)")
-            # The page's card keeps the caption short: the long marker-legend
-            # form gets clipped there.
-            axes[1].set_xlabel(
-                "Time (s)" if narrow or not show_markers else
-                "Time (s)  —  ▲ sudden acceleration  ▼ sudden deceleration"
-                "  ·  amber >2.5 SD  ·  red >3.5 SD")
+            # The marker legend (▲ ▼, amber / red) is the hint line under the
+            # card (tab_hrv): written here too, it said it twice.
+            axes[1].set_xlabel("Time (s)")
             axes[1].set_title(f"Instantaneous HR  ·  mean {hr_mean:.0f} bpm",
                               loc="left", fontsize=9)
 
@@ -2279,10 +2276,18 @@ class PlotController:
 
             ax.set_xlabel("Time relative to R peak (ms)")
             ax.set_ylabel("Amplitude (norm.)")
-            ax.set_title(wrap_fig_text(f"Mean template  ({n_extracted} beats extracted, "
-                                       f"{len(beat_matrix[::stride])} traces shown){src_note}",
-                                       0.85 * fig.get_figwidth(), 11), loc="left")
-            ax.legend(framealpha=0, loc="upper right")
+            # One short title line; the template's provenance under it, small,
+            # and the legend above the axes on the right: neither wraps over
+            # nor hides the beat.
+            ax.set_title(f"Mean template  ·  {n_extracted} beats  "
+                         f"({len(beat_matrix[::stride])} traces shown)", loc="left", pad=18)
+            note = src_note.strip().lstrip("·").strip()
+            if note:
+                ax.text(0.0, 1.012, wrap_fig_text(note, 0.5 * fig.get_figwidth(), 7.5),
+                        transform=ax.transAxes, ha="left", va="bottom", fontsize=7.5,
+                        color=PLOT["muted"])
+            ax.legend(framealpha=0, loc="lower right", bbox_to_anchor=(1.0, 1.0), ncol=3,
+                      fontsize=8, borderaxespad=0.2, handlelength=1.6)
 
         self.app._slots["beat"].update(draw_template)
 
@@ -2334,8 +2339,16 @@ class PlotController:
         # burden on rodent ECG.
         for key, text in quality_tile_texts(t).items():
             lbl = self.app._quality_vals.get(key)
-            if lbl is not None:
-                lbl.configure(text=text)
+            if lbl is None:
+                continue
+            sub = getattr(lbl, "sub_label", None)
+            if sub is not None and "  (" in text:
+                # "0.1%  (1/1636)": the value, and its beats under it
+                text, _sep, count = text.partition("  (")
+                sub.configure(text=count.rstrip(")"))
+            elif sub is not None:
+                sub.configure(text="")
+            lbl.configure(text=text)
 
         beat_corr = r.get("beat_corr")
         if beat_corr is None or len(beat_corr) <= 4 or self.app.detection.rpeaks_ok is None:
@@ -2703,6 +2716,9 @@ class PlotController:
         for key, widget in getattr(self.app, "_quality_vals", {}).items():
             if key not in ("sq_score", "sq_agree"):
                 widget.configure(text="—")
+                sub = getattr(widget, "sub_label", None)
+                if sub is not None:
+                    sub.configure(text="")
         for key in ("hr_mean", "n_beats", "dur"):
             widget = self.app._topbar_vals.get(key)
             if widget is not None:

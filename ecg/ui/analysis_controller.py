@@ -530,6 +530,15 @@ class AnalysisController:
             pass
         return (0.0, 0.4), (0.4, 1.5), (1.5, 5.0)
 
+    EVENTS_READY_TEXT = "  Click Classify events"
+
+    def events_ready_hint(self) -> None:
+        """The Events tab's status once the beats are analysed and no events
+        classified yet: Classify events is its own step (not Analyze)."""
+        lbl = getattr(self.app, "lbl_arrhythmia_status", None)
+        if lbl is not None and getattr(self.app.analysis, "arrhythmia_run", None) is None:
+            lbl.configure(text=self.EVENTS_READY_TEXT, text_color=MUTED)
+
     def run_arrhythmia_analysis(self) -> None:
         if self.app.detection.rpeaks_ok is None or self.app.signal.fs is None:
             self.app._set_status("Click Analyze first.", RED)
@@ -2193,6 +2202,7 @@ class AnalysisController:
         # Enable the per-tab buttons now that core results are available
         self.app._set_result_btns_enabled(
             True, ("btn_run_freq", "btn_run_nonlin", "btn_run_dfa", "btn_run_ivl", "btn_run_arrhythmia"))
+        self.events_ready_hint()
         # Auto epochs start once frequency HRV -- itself an async job -- has
         # finished: scheduled independently (after(200) at the end of the
         # plot chain) they always hit the busy guard while run_freq was

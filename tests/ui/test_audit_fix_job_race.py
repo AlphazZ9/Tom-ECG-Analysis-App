@@ -82,7 +82,7 @@ def _signal_app():
         _snapshot_params=lambda: {},
     )
 
-    def _start_async(btn, label, status, worker, on_done, pass_result=False):
+    def _start_async(btn, label, status, worker, on_done, pass_result=False, **_kw):
         started["on_done"] = on_done
     app._start_async = _start_async
     return app, started
@@ -129,7 +129,7 @@ def ana_app(monkeypatch):
 def _run_analysis_with(app, between):
     """run_analysis with a job that calls *between* after the worker, before
     the result lands (what the user does while it runs)."""
-    def _start_async(btn, label, status, worker, on_done, pass_result=False):
+    def _start_async(btn, label, status, worker, on_done, pass_result=False, **_kw):
         out = worker()
         between()
         on_done(out)
@@ -188,7 +188,7 @@ def _session_app():
     )
     app._load_raw_only = lambda: app.loads.append(app.signal.filepath)
 
-    def _start_async(btn, label, status, worker, on_done, pass_result=False):
+    def _start_async(btn, label, status, worker, on_done, pass_result=False, **_kw):
         jobs.append((worker, on_done))
     app._start_async = _start_async
     return app, jobs
@@ -275,7 +275,7 @@ def test_save_session_uses_the_state_of_the_file_it_saves(monkeypatch):
         after=lambda ms, fn=None: None,
     )
 
-    def _start_async(btn, label, status, worker, on_done, pass_result=False):
+    def _start_async(btn, label, status, worker, on_done, pass_result=False, **_kw):
         # File B is opened before the worker reads anything.
         _new_file(app)
         app.signal.time, app.signal.fs = None, 500

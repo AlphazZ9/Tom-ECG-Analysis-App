@@ -1271,7 +1271,10 @@ the series those values come from, without basis n or state.
   excluded RR, artifact correction, HRV bands, QTc formula, Autonomic method.
 - **What is in this report**: one line per module (Signal quality, Rhythm & HRV,
   Time course, Autonomic CSI/CPI, Intervals, Events) with its state, its key
-  result and an **Include** tick. A line out of date says why next to its value.
+  result and an **Include** tick (greyed for a line not computed: nothing to
+  include). A line out of date says why next to its value. A last line shows the
+  Breathing tab's state and result; still experimental, it is not in the
+  exports yet.
 - **Export Excel**, **GraphPad Prism**, **PDF report**, **Copy text** and
   **Save .txt**. **More ▾** holds the other exports: RR intervals CSV, Figures
   (each in PNG 300 dpi, PDF and SVG, on white whatever the theme, 17.5 cm wide
@@ -1445,14 +1448,36 @@ after **Detect Peaks** finds them, with the settings auto-tuned for the
 recording; ● on the tab head says they were found on the current peaks, ◆ on
 earlier ones (**Find breaths** again).
 
-The tab shows the settings (band, blanking, k), the summary tiles (breaths,
-median rate, interval CV and RMSSD, burst duration, pauses, sighs), and one
-figure: 10 s of trace with the bursts shaded (◀ ▶ move 10 s, ◀◀ ▶▶ 1 min; the
-toolbar zooms), the activity envelope with one dot per breath, the breathing
-rate over the recording with the heart rate beside it (5 s running median;
-the grey band is the trace shown; ▼ marks a pause), and the histogram of the
-breath intervals. A **pause** is an interval of at least 2× the local median
-interval; a **sigh** a burst of at least 2.5× the median burst amplitude.
+The tab shows, on one line, the settings (band, blanking, k), **Auto-tune**,
+**Find breaths**, **Export CSV…** and **?** (how the breaths are found, the
+settings chosen, the rules below); then the summary tiles (breaths, median
+rate, interval CV and RMSSD, burst duration, pauses, sighs) and one view at a
+time:
+- **Trace**: 10 s of ECG with each breath's burst shaded, over the activity
+  envelope (grey: the EMG activity, the beats taken out; blue: smoothed) with
+  one dot at the top of each burst (◀ ▶ move 10 s, ◀◀ ▶▶ 1 min; the toolbar
+  zooms);
+- **Rate over time**: the breathing rate (a line: the median of 9 breaths,
+  over the faint rate of each breath, 60 / its interval) with the heart rate
+  (5 s running median); click a time to see the trace there;
+- **Distributions**: the breath intervals with the pause threshold, and the
+  burst amplitudes (log scale) with the sigh threshold.
+
+The annotations (shaded, with their label), the noisy regions (grey) and the
+Spike2 markers (dotted, with their key) are drawn on the Trace and the Rate.
+
+**Pauses and sighs, checked by you.** A **pause** is an interval between two
+breaths at least 2× the median of the ~9 intervals around it (a missing
+breath, a short apnoea; compared with its neighbours, so a breathing that
+slows down is not a series of pauses). A **sigh** is a burst at least 2.5×
+the median burst amplitude (a much deeper breath). Both are only *proposed*:
+noise (a movement, the cable) can look like a sigh, a missed burst like a
+pause. The **Check** bar under the views shows them one at a time (◀ ▶, or
+click the Pauses / Sighs tile), in the middle of the trace: **✓ Real sigh /
+Real pause** confirms it, **✗ Artefact / Not a pause** rejects it, **Undo**
+puts it back to check. Only the confirmed ones are counted, in the tiles and in
+Compare segments. The decisions are kept for the recording open (by time, so
+finding the breaths again keeps them); they are not saved in the session.
 
 On subcutaneous leads each breath shows as a short burst of fast, small
 activity between the beats (the respiratory muscles). The tab band-passes
@@ -1476,7 +1501,7 @@ The settings chosen are written in the boxes and summarised under them.
 Change any and press **Find breaths** to use them as typed; **Auto-tune**
 chooses them again. Lower k finds weaker bursts. The CSV gives, per breath, its
 onset, peak and end (recording time), duration, interval, rate, and
-whether a pause ends there or it is a sigh.
+for a pause ending there or a sigh: *to check*, *confirmed* or *rejected*.
 
 The sampling rate must be at least ~400 Hz (the bursts are above 150 Hz).
 Still being developed: check the shaded bursts on your recordings.
@@ -1484,7 +1509,8 @@ Still being developed: check the shaded bursts on your recordings.
 **In Compare segments.** Once breaths are found (on the current peaks), the
 Compare segments table gains a **Breathing** section for each segment —
 breathing rate (median and mean), breath interval mean / SD / CV / RMSSD,
-burst duration and amplitude, pauses (n and per minute), sighs, breaths —
+burst duration and amplitude, pauses (n and per minute) and sighs (the
+confirmed ones), breaths —
 with their Δ % like the other rows, and the exports include them. An interval
 counts in a segment when both its breaths lie inside it.
 

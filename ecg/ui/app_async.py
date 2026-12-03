@@ -203,7 +203,9 @@ class AsyncMixin:
         k = getattr(self, "_progress_k", None)
         if k is None:
             k = self._progress_k = _drawn_ratio(self.lbl_progress)
-        self.lbl_progress.configure(text=fit_progress_text(f"{pct}%  {msg}", suffix, k=k or 1.0))
+        # No "0%" before the first checkpoint: what is running says more.
+        head = f"{pct}%  {msg}" if pct > 0 or not msg else msg
+        self.lbl_progress.configure(text=fit_progress_text(head, suffix, k=k or 1.0))
 
     def _start_async(
         self: ECGApp,
@@ -214,8 +216,11 @@ class AsyncMixin:
         on_done: Callable[..., None],
         original_label: "str | None" = None,
         pass_result: bool = False,
+        busy_detail: str = "",
     ) -> None:
         """Disable *button*, show the progress bar, and run *worker* in a thread.
+        *busy_detail*: what runs, under the progress bar until the first
+        checkpoint (default: *btn_busy_label*).
 
         On success, *on_done* is scheduled on the main thread via ``after(0, …)``.
         On failure, an error dialog is shown and the button is re-enabled.
@@ -251,7 +256,9 @@ class AsyncMixin:
         self._prog_row.place(relx=0, rely=0, relwidth=1, relheight=1)
         self._async_start_time = time.time()
         self._last_prog_pct = 0
-        self._last_prog_msg = ""
+        # Until the first checkpoint, what is running (the button keeps a
+        # short label; a long one would be cut there).
+        self._last_prog_msg = (busy_detail or btn_busy_label).rstrip(".… ") + "…"
         self._async_busy = True
         self._render_progress_label()
 
