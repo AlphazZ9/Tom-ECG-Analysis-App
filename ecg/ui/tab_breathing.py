@@ -313,8 +313,10 @@ def draw_rate(fig: Any, res: "resp.Breaths", t0: float, view: float = 0.0,
         ax.plot(t0 + tt, trend, lw=1.8, color=P["signal"],
                 label=f"breathing rate (median of {RATE_SMOOTH} breaths)")
         if show_median:
-            ax.axhline(res.rate_bpm, ls="--", lw=0.8, color=P["muted"], alpha=0.8)
-            ax.text(1.0, res.rate_bpm, " median", transform=ax.get_yaxis_transform(),
+            # Of the rates drawn: the excluded intervals left out, as above.
+            med_rate = float(np.median(rate))
+            ax.axhline(med_rate, ls="--", lw=0.8, color=P["muted"], alpha=0.8)
+            ax.text(1.0, med_rate, " median", transform=ax.get_yaxis_transform(),
                     ha="left", va="center", fontsize=7, color=P["muted"], clip_on=False)
         seen = (t0 + t_r >= lo_t) & (t0 + t_r <= hi_t)
         q1, q99 = np.percentile(rate[seen] if seen.sum() >= 3 else rate, [1, 99])
@@ -379,8 +381,12 @@ def draw_distributions(fig: Any, res: "resp.Breaths", cands: "Sequence[dict]" = 
         ax.axvline(resp.LONG_FACTOR * med, lw=1.6, color=FLAG_COL)
         ax.text(med, 1.0, "median ", transform=ax.get_xaxis_transform(), ha="right",
                 va="top", fontsize=7, color=P["muted"])
+        # The rule is local (each interval against the ~9 around it): this
+        # line is its whole-recording reference, and says so.
         ax.text(resp.LONG_FACTOR * med, 0.97,
-                f" flagged: ≥ {resp.LONG_FACTOR:g}× the median\n (of the ~9 intervals around)",
+                f" {resp.LONG_FACTOR:g}× the overall median (reference)\n"
+                f" each interval is flagged at ≥ {resp.LONG_FACTOR:g}×\n"
+                " the median of the ~9 around it",
                 transform=ax.get_xaxis_transform(), ha="left", va="top", fontsize=7,
                 color=FLAG_COL)
         ax.set_xlim(0, hi)
@@ -755,8 +761,8 @@ class BreathingTabMixin:
         if res is None:
             return NOT_COMPUTED
         rp = self.detection.rpeaks_ok
-        n = 0 if rp is None else len(rp)
-        return UP_TO_DATE if self.analysis.breathing_basis == n else OUT_OF_DATE
+        return (UP_TO_DATE if self.analysis.breathing_basis == resp.peaks_basis(rp)
+                else OUT_OF_DATE)
 
     def _breathing_on_open(self: ECGApp) -> None:
         """Opening the tab finds the breaths (auto-tuned) when there are beats
@@ -1029,7 +1035,7 @@ class BreathingTabMixin:
         which = getattr(self, "_br_which", V_TRACE)
         if event.inaxes is None or event.xdata is None or event.button != 1:
             return
-        tb = getattr(self._slots["breathing"], "toolbar", None)
+        tb = getattr(self._slots["breathing"], "_toolbar", None)
         if tb is not None and getattr(tb, "mode", ""):
             return                                  # zooming / panning
         t = self.signal.time
@@ -1304,7 +1310,7 @@ class BreathingTabMixin:
             text="Choosing the settings for this recording…" if tune else
             "Looking for the breathing bursts…", text_color=MUTED)
         box: "dict[str, Any]" = {}
-        n_beats = len(rp)
+        basis = resp.peaks_basis(rp)
         filepath = self.signal.filepath
 
         def work() -> None:
@@ -1353,7 +1359,7 @@ class BreathingTabMixin:
                 "tuned": "tune" in box or restored}
             self.analysis.breathing_detected = box["res"]
             self.analysis.breathing = resp.apply_edits(box["res"], self._breathing_edits())
-            self.analysis.breathing_basis = n_beats
+            self.analysis.breathing_basis = basis
             self._refresh_breathing_tab()
             refresh = getattr(self, "_refresh_compare_breathing", None)
             if refresh is not None:

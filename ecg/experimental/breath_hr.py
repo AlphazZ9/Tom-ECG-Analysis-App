@@ -147,9 +147,14 @@ def around_events(res: "resp.Breaths", events: "Sequence[tuple[float, str]]",
     t_rel, traces = event_locked_traces(grid, series, onsets, pre_s, post_s,
                                         fs_out=GRID_HZ, zscore=False)
     tests: "dict[str, dict]" = {}
+    # The median trace of each rate is over the events valid for it, as its
+    # test and the "median of n events" legend: a partly covered event does
+    # not pull it.
+    valid_traces: "dict[str, np.ndarray]" = {}
     for key in series:
         ok = table[f"{key}_valid"].to_numpy(bool) if f"{key}_valid" in table else \
             table["valid"].to_numpy(bool)
+        valid_traces[key] = np.atleast_2d(traces[key])[ok]
         pre = table[f"{key}_pre"].to_numpy(float)[ok]
         post = table[f"{key}_post"].to_numpy(float)[ok]
         t = dict(wilcoxon_paired(pre, post))
@@ -161,7 +166,7 @@ def around_events(res: "resp.Breaths", events: "Sequence[tuple[float, str]]",
         tests[key] = t
     return EventResponse(onsets=onsets, labels=labels, pre_s=float(pre_s),
                          post_s=float(post_s), table=table, t_rel=t_rel, traces=traces,
-                         summary=group_summary(traces), tests=tests,
+                         summary=group_summary(valid_traces), tests=tests,
                          durations=np.asarray(durations if durations is not None else [],
                                               dtype=float))
 
@@ -245,21 +250,36 @@ def coupling(res: "resp.Breaths", rpeaks: "Optional[np.ndarray]", fs: float,
             k = max(1, int(SLOW_WIN_S * GRID_HZ))
 
             def slow(y: np.ndarray) -> np.ndarray:
-                y = pd.Series(y).interpolate(limit_direction="both").to_numpy()
-                y = pd.Series(y).rolling(k, center=True, min_periods=1).mean().to_numpy()
+                # Only short holes are filled (up to the smoothing window);
+                # an excluded stretch or a pause stays missing, and the slow
+                # rate is not carried into it by the rolling mean either.
+                y = pd.Series(y).interpolate(limit=k, limit_area="inside").to_numpy()
+                gap = ~np.isfinite(y)
+                y = pd.Series(y).rolling(k, center=True, min_periods=1).mean().to_numpy(copy=True)
+                y[gap] = np.nan
                 x = np.arange(len(y))
-                return y - np.polyval(np.polyfit(x, y, 1), x)
+                fin = np.isfinite(y)
+                if fin.sum() > 2:
+                    y = y - np.polyval(np.polyfit(x[fin], y[fin], 1), x)
+                return y
 
             a, b = slow(br), slow(hg)
-            a = (a - a.mean()) / (a.std() or 1.0)
-            b = (b - b.mean()) / (b.std() or 1.0)
+            a = (a - np.nanmean(a)) / (np.nanstd(a) or 1.0)
+            b = (b - np.nanmean(b)) / (np.nanstd(b) or 1.0)
             n = len(a)
             L = int(MAX_LAG_S * GRID_HZ)
             lags = np.arange(-L, L + 1)
-            cc = np.array([np.mean(a[max(0, -l):n - max(0, l)] * b[max(0, l):n - max(0, -l)])
-                           for l in lags])
-            j = int(np.argmax(np.abs(cc)))
-            lag, r_best = float(lags[j] / GRID_HZ), float(cc[j])
+            # Each lag over the samples measured on both sides only; a lag
+            # with too few of them (under 2 x the lag range) is not scored.
+            cc = np.full(len(lags), np.nan)
+            for i_l, l in enumerate(lags):
+                prod = a[max(0, -l):n - max(0, l)] * b[max(0, l):n - max(0, -l)]
+                fin = np.isfinite(prod)
+                if fin.sum() >= 2 * MAX_LAG_S * GRID_HZ:
+                    cc[i_l] = float(prod[fin].mean())
+            if np.isfinite(cc).any():
+                j = int(np.nanargmax(np.abs(cc)))
+                lag, r_best = float(lags[j] / GRID_HZ), float(cc[j])
     return Coupling(rsa_bpm=float(np.median(swings)) if swings else nan,
                     rsa_pct=float(np.median(pct)) if pct else nan,
                     n_cycles=len(swings), lag_s=lag, lag_r=r_best,

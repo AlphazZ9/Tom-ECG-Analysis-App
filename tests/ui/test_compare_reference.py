@@ -280,7 +280,8 @@ def test_breathing_rows_once_breaths_are_found(tab):
         t_peak=t, t_on=t - 0.05, t_off=t + 0.05, prominence=np.ones(n), env_t=np.array([0., 600.]),
         envelope=np.zeros(2), smooth=np.zeros(2), dominant_hz=2.0, amplitude=np.ones(n))
     app.detection = SimpleNamespace(rpeaks_ok=app._rpeaks_ok)
-    app.analysis.breathing_basis = len(app._rpeaks_ok)
+    from ecg.experimental.respiration import peaks_basis
+    app.analysis.breathing_basis = peaks_basis(app._rpeaks_ok)
     app._refresh_compare_breathing()
     txt = _table_text(frame)
     assert "BREATHING" in txt and "Breathing rate (median)" in txt
@@ -301,7 +302,7 @@ def test_breathing_rows_once_breaths_are_found(tab):
     assert axes[0].get_ylabel() == "Breaths / min"
     assert len(axes[0].lines) >= 4                 # each breath + the trend, per segment
     # breaths found on other peaks: not used for a new run
-    app.analysis.breathing_basis = 3
+    app.analysis.breathing_basis = (3, 0)
     _run(app, frame, [("S1", 0, 300), ("S2", 300, 600)])
     assert "br_rate" not in app.analysis.last_comparison.segs[0]
     assert "t_br" not in app.analysis.last_comparison.segs[0]

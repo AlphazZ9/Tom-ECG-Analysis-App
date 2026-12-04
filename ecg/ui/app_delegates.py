@@ -617,6 +617,9 @@ class DelegatesMixin:
                 # A hand-added beat the review removed must stay removed too:
                 # run_detection merges manual_added back in on every rebuild.
                 self._manual_added -= removed_samples
+            # The array the plots and the right-click edits read the added
+            # beats from: as run_detection builds it, without waiting for it.
+            self._rpeaks_manual_added = np.array(sorted(self._manual_added), dtype=int)
 
             art_str = (f"Artifact review: −{removed} beats"
                        + (f", +{len(to_add)} missed beat(s) added" if to_add else "") + " "

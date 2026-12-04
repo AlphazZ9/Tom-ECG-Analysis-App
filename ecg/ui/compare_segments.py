@@ -1155,8 +1155,9 @@ class CompareSegmentsMixin:
             br = getattr(self.analysis, "breathing", None)
             det = getattr(self, "detection", None)
             rp_now = getattr(det, "rpeaks_ok", None)
-            n_now = 0 if rp_now is None else len(rp_now)
-            ok = br is not None and getattr(self.analysis, "breathing_basis", None) == n_now
+            from ecg.experimental.respiration import peaks_basis
+            ok = (br is not None
+                  and getattr(self.analysis, "breathing_basis", None) == peaks_basis(rp_now))
             if ok:
                 from ecg.ui.tab_breathing import rate_trend
                 review_all = getattr(self.analysis, "breathing_review", None) or []
