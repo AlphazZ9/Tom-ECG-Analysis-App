@@ -221,6 +221,66 @@ def test_breaths_edited_on_the_trace(root, tmp_path):
     assert app.analysis.breathing.n == n0
 
 
+def test_the_edit_is_previewed_under_the_mouse(root):
+    from ecg.ui.hover_layer import layer_for
+    x, pk, t_b = _trace(dur=40.0)
+    app = _app(root, x, pk)
+    app._breathing_on_open()
+    _wait(root, lambda: app.analysis.breathing is not None)
+    res = app.analysis.breathing
+    lay = layer_for(app._slots["breathing"])
+    draws = []
+    app._slots["breathing"].canvas.mpl_connect("draw_event", lambda e: draws.append(1))
+    ax = app._slots["breathing"].fig.axes[1]
+    on_breath = SimpleNamespace(inaxes=ax, xdata=100.0 + float(res.t_peak[4]))
+    app._breathing_hover(on_breath)
+    assert not lay.shown                         # Edit breaths off: nothing
+    app._toggle_breathing_edit()
+    root.update()
+    draws.clear()
+    app._breathing_hover(on_breath)
+    root.update()
+    assert lay.shown and lay._key[0] == "remove"
+    texts = [a.get_text() for a in lay._artists if hasattr(a, "get_text")]
+    assert "click: remove this breath" in texts
+    gap = float(res.t_peak[4] + res.t_peak[5]) / 2
+    app._breathing_hover(SimpleNamespace(inaxes=ax, xdata=100.0 + gap))
+    root.update()
+    assert lay._key[0] in ("add", "exists") and draws == []
+    # off the axes, or Edit breaths off: gone
+    app._breathing_hover(SimpleNamespace(inaxes=None, xdata=None))
+    assert not lay.shown
+    app._breathing_hover(on_breath)
+    app._toggle_breathing_edit()
+    assert not lay.shown
+
+
+def test_a_decision_draws_the_figure_once(root):
+    from ecg.experimental import respiration as resp
+    x, pk, _t_b = _trace(dur=40.0)
+    app = _app(root, x, pk)
+    app.analysis.breathing_review = []
+    app._breathing_on_open()
+    _wait(root, lambda: app.analysis.breathing is not None)
+    res = app.analysis.breathing
+    res.amplitude = np.asarray(res.amplitude, dtype=float).copy()
+    for i in (5, 15):
+        res.amplitude[i] = 10 * float(np.median(res.amplitude))
+    app._refresh_breathing_tab()
+    assert len(resp.candidates(res)) >= 2
+    calls = []
+    slot = app._slots["breathing"]
+    real = slot.update
+    slot.update = lambda fn: (calls.append(1), real(fn))
+    app._breathing_goto_todo()
+    calls.clear()
+    app._breathing_decide(True)
+    assert len(calls) == 1
+    # the heart-breathing tile follows a moment later, then is kept
+    _wait(root, lambda: getattr(app, "_br_cp_after", None) is None, 5.0)
+    assert app._br_tiles["rsa_bpm"].value_label.cget("text") != "—"
+
+
 def test_rate_over_time_zooms_and_hides_the_median(root):
     x, pk, _t_b = _trace(dur=200.0)
     app = _app(root, x, pk)

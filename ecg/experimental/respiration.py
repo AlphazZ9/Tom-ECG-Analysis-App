@@ -32,7 +32,7 @@ Only the trace and the beats are read; nothing here changes them.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional, Sequence
+from typing import Any, Optional, Sequence
 
 import numpy as np
 from scipy.signal import (butter, find_peaks, peak_prominences, peak_widths,
@@ -580,7 +580,42 @@ BREATH_METRICS: "list[tuple[str, str, str]]" = [
 
 
 def _local_median(iv: np.ndarray, half: int = 4) -> np.ndarray:
-    return np.array([np.median(iv[max(0, j - half):j + half + 1]) for j in range(len(iv))])
+    """The median of each value with its *half* neighbours each side (fewer
+    at the ends). The middle in one vectorised pass: an hour of breaths is
+    thousands of intervals, and the review asks for this on every edit."""
+    iv = np.asarray(iv, dtype=float)
+    n = len(iv)
+    out = np.empty(n)
+    w = 2 * half + 1
+    if n >= w:
+        from numpy.lib.stride_tricks import sliding_window_view
+        out[half:n - half] = np.median(sliding_window_view(iv, w), axis=1)
+        ends = list(range(half)) + list(range(n - half, n))
+    else:
+        ends = list(range(n))
+    for j in ends:
+        out[j] = np.median(iv[max(0, j - half):j + half + 1])
+    return out
+
+
+def _memo(res: "Breaths", name: str, deps: "tuple", make: Any) -> Any:
+    """make(), kept on *res* while the arrays *deps* are the same objects
+    (the views redraw and the tiles ask many times for what only an edit
+    or a new detection changes; replacing an array recomputes)."""
+    store = res.__dict__.setdefault("_memo", {})
+    hit = store.get(name)
+    if hit is not None and len(hit[0]) == len(deps) and all(
+            a is b for a, b in zip(hit[0], deps)):
+        return hit[1]
+    val = make()
+    store[name] = (deps, val)
+    return val
+
+
+def _fine(res: "Breaths") -> np.ndarray:
+    """The activity smoothed to 8 Hz, where an added breath snaps to."""
+    return _memo(res, "fine", (res.envelope,),
+                 lambda: _smooth(res.envelope, 8.0) if len(res.envelope) else np.array([]))
 
 
 def flags(res: Breaths) -> "tuple[np.ndarray, np.ndarray]":
@@ -655,6 +690,13 @@ def candidates(res: "Optional[Breaths]") -> "list[dict]":
     of a possible breath in its middle, possible_breath, or None)}."""
     if res is None or not res.n:
         return []
+    found = _memo(res, "candidates", (res.t_peak, res.t_on, res.t_off, res.amplitude,
+                                      res.prominence, res.smooth, res.env_t),
+                  lambda: _candidates(res))
+    return [dict(c) for c in found]
+
+
+def _candidates(res: Breaths) -> "list[dict]":
     long_, large = flags(res)
     out: "list[dict]" = []
     iv = res.intervals
@@ -830,7 +872,7 @@ def apply_edits(res: "Optional[Breaths]", edits: "Optional[Sequence[dict]]"
     cols = {"t_peak": list(res.t_peak), "t_on": list(res.t_on), "t_off": list(res.t_off),
             "prominence": list(res.prominence), "amplitude": list(amp0),
             "manual": [False] * n0}
-    fine = _smooth(res.envelope, 8.0) if len(res.envelope) else np.array([])
+    fine = _fine(res)
     for e in edits:
         t = float(e.get("t", np.nan))
         if not np.isfinite(t):
@@ -854,29 +896,48 @@ def apply_edits(res: "Optional[Breaths]", edits: "Optional[Sequence[dict]]"
     return replace(res, **out)
 
 
-def toggle_edit(edits: "list[dict]", res: "Optional[Breaths]", t: float) -> str:
-    """A click at *t* (s from the trace start) on the edited breaths *res*:
-    on a breath, remove it (a breath the user added: forget that addition);
-    elsewhere, add one, unless the top of the activity there is a breath
-    already. Changes *edits* in place; returns "added", "removed" or
-    "exists" (nothing changed)."""
+def edit_preview(res: "Optional[Breaths]", t: float) -> dict:
+    """What a click at *t* (s from the trace start) on the edited breaths
+    *res* would do, shown before it is made: {"op": "remove", "t": the
+    breath's peak, "manual": added by the user}; {"op": "add", "t": the peak
+    it snaps to, "t_on", "t_off": its burst}; {"op": "exists", "t": the
+    breath the top of the activity there already is}."""
     if res is not None and res.n:
         j = int(np.argmin(np.abs(res.t_peak - t)))
         p = float(res.t_peak[j])
         if abs(p - t) <= EDIT_MATCH_S:
             man = res.manual if len(res.manual) == res.n else np.zeros(res.n, bool)
-            if man[j]:
-                adds = [i for i, e in enumerate(edits) if e.get("op") == "add"
-                        and abs(float(e.get("t", 1e18)) - p) <= SNAP_S + EDIT_MATCH_S]
-                if adds:
-                    best = min(adds, key=lambda i: abs(float(edits[i]["t"]) - p))
-                    del edits[best]
-                    return "removed"
-            edits.append({"op": "remove", "t": round(p, 4)})
-            return "removed"
-    if res is not None and res.n and len(res.envelope):
-        p, *_rest = _burst_at(res, t, _smooth(res.envelope, 8.0))
-        if np.min(np.abs(res.t_peak - p)) <= EDIT_MATCH_S:
-            return "exists"
+            return {"op": "remove", "t": p, "manual": bool(man[j]),
+                    "t_on": float(res.t_on[j]), "t_off": float(res.t_off[j])}
+    if res is not None and len(res.envelope):
+        p, on, off, _pr, _a = _burst_at(res, t, _fine(res))
+        if res.n:
+            j = int(np.argmin(np.abs(res.t_peak - p)))
+            if abs(float(res.t_peak[j]) - p) <= EDIT_MATCH_S:
+                return {"op": "exists", "t": float(res.t_peak[j])}
+        return {"op": "add", "t": float(p), "t_on": on, "t_off": off}
+    return {"op": "add", "t": float(t), "t_on": float(t), "t_off": float(t)}
+
+
+def toggle_edit(edits: "list[dict]", res: "Optional[Breaths]", t: float) -> str:
+    """A click at *t* (s from the trace start) on the edited breaths *res*:
+    on a breath, remove it (a breath the user added: forget that addition);
+    elsewhere, add one, unless the top of the activity there is a breath
+    already (edit_preview). Changes *edits* in place; returns "added",
+    "removed" or "exists" (nothing changed)."""
+    pv = edit_preview(res, t)
+    if pv["op"] == "exists":
+        return "exists"
+    if pv["op"] == "remove":
+        p = pv["t"]
+        if pv["manual"]:
+            adds = [i for i, e in enumerate(edits) if e.get("op") == "add"
+                    and abs(float(e.get("t", 1e18)) - p) <= SNAP_S + EDIT_MATCH_S]
+            if adds:
+                best = min(adds, key=lambda i: abs(float(edits[i]["t"]) - p))
+                del edits[best]
+                return "removed"
+        edits.append({"op": "remove", "t": round(p, 4)})
+        return "removed"
     edits.append({"op": "add", "t": round(float(t), 4)})
     return "added"

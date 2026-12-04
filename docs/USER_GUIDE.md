@@ -140,7 +140,9 @@ click **Go**) to move through the recording, and the **Window** field to
 widen or narrow how many seconds are visible at once. If a peak is
 missed or a false one is added, **Edit Peaks** switches into manual
 edit mode — click near a peak to remove it, or in empty space (with
-**Free Placement** on) to add one — with full undo/redo.
+**Free Placement** on) to add one — with full undo/redo. Under the mouse, a
+diamond shows where a click would put a peak and its time (orange: it would
+replace a peak nearby); it follows the mouse without redrawing the plot.
 
 **Noisy stretches.** Where the trace is too noisy to trust (movement,
 electrode contact), switch on **Mark Noise** (beside Free Placement; it turns
@@ -1506,7 +1508,10 @@ correlation there.
 one can be missed. Press **Edit breaths** (above the graph, it turns orange):
 on the Trace, a click where a breath was missed adds one (placed on the top
 of the activity nearby, circled in green), a click on a breath's dot removes
-it (a grey ×). **Undo edit** takes back the last one; press **Edit breaths**
+it (a grey ×). Before you click, the mouse shows what the click would do: the
+breath it would add (a green circle on the top of the activity, its burst
+shaded on the ECG), the one it would remove (a ×), or that a breath is
+already there. **Undo edit** takes back the last one; press **Edit breaths**
 again to stop. The edits are kept by time: they apply again when the breaths
 are found with other settings (**Find breaths**, **Auto-tune**), and every
 count, the events to review, Compare segments and the CSV (column

@@ -738,33 +738,9 @@ class PlotController:
                            marker="v", linewidths=1.0, edgecolors=_col, alpha=0.85,
                            label=f"Artifact removed ({_cat})")
 
-            # ── Hover preview (edit mode — shows snapped R-peak position) ───
-            if edit_mode and hover_samp is not None and sig_flt is not None:
-                h_t = hover_samp / fs
-                if t_start <= h_t <= t_end:
-                    h_amp = float(sig_flt[hover_samp])
-                    # Color: orange = replaces nearby peak, cyan = free placement
-                    h_color = ORANGE if hover_near else CYAN
-                    h_label = "→ replaces nearby peak" if hover_near else "→ add here"
-                    # Dashed vertical guide line
-                    ax.axvline(h_t, color=h_color, lw=1.0, ls="--",
-                               alpha=0.65, zorder=8)
-                    # Diamond marker at snapped amplitude
-                    ax.scatter([h_t], [h_amp],
-                               color=h_color, s=180, marker="D",
-                               alpha=0.80, zorder=10, linewidths=1.4,
-                               edgecolors="white", label=h_label)
-                    # Small text annotation above the marker
-                    ax.annotate(
-                        f"{h_t:.3f} s",
-                        xy=(h_t, h_amp),
-                        xytext=(0, 14), textcoords="offset points",
-                        ha="center", va="bottom", fontsize=8,
-                        color=h_color, fontweight="bold",
-                        bbox=dict(boxstyle="round,pad=0.25",
-                                  fc="white", ec=h_color, alpha=0.85, lw=0.8),
-                        zorder=11,
-                    )
+            # The hover preview (edit mode: where a click puts a peak) is
+            # not drawn here: it moves with the mouse on a HoverLayer over
+            # this render (DetectionController.flush_hover_redraw).
 
             # ── Annotation spans ─────────────────────────────────────────
             for ann in _ann_snap:
