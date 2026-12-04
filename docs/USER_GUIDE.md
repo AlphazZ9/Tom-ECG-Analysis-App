@@ -1472,10 +1472,12 @@ The tab shows, on one line, the settings (band, blanking, k), **Auto-tune**,
 settings chosen, the rules below); then the summary tiles (breaths, median
 rate, interval CV and RMSSD, burst duration, **HR swing / breath**, events to
 review) and one view at a time:
-- **Trace**: 10 s of ECG with each breath's burst shaded, over the activity
+- **Trace**: the ECG with each breath's burst shaded, over the activity
   envelope (grey: the EMG activity, the beats taken out; blue: smoothed) with
-  one dot at the top of each burst (◀ ▶ move 10 s, ◀◀ ▶▶ 1 min; the toolbar
-  zooms);
+  one dot at the top of each burst. 10 s at first: the **2 s · 5 s · 10 s ·
+  30 s · 1 min** buttons beside the arrows set the window, and the mouse wheel
+  zooms in and out around the time under the cursor (1 s to 2 min). ◀ ▶ move
+  one window, ◀◀ ▶▶ six; the toolbar still zooms on a box;
 - **Rate over time**: the breathing rate (a line: the median of 9 breaths,
   over the faint rate of each breath, 60 / its interval) with the heart rate
   (5 s running median) and the median rate of the whole recording (dashed;

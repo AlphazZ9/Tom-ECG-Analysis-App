@@ -46,7 +46,9 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("ecg")
 
-VIEW_S = 10.0           # seconds of trace shown at a time
+VIEW_S = 10.0           # seconds of trace shown at a time (by default)
+VIEW_SPANS = (("2 s", 2.0), ("5 s", 5.0), ("10 s", 10.0), ("30 s", 30.0), ("1 min", 60.0))
+VIEW_MIN_S, VIEW_MAX_S = 1.0, 120.0     # the wheel zooms the trace within these
 RATE_SMOOTH = 9         # breaths in the running median of the rate line
 TEXT_DARK = "#3C4043"     # breaths removed by the user (× on the activity)
 NOISE_COL = "#5F6368"    # rejected candidates (the noisy regions' grey of Detection)
@@ -189,22 +191,44 @@ def _cand_handles() -> list:
             Patch(fc="none", ec=NOISE_COL, hatch="xx", label="excluded")]
 
 
+TRACE_MAX_PTS = 12000    # a wide trace is drawn as the min and max of each bin
+
+
+def _minmax(t: np.ndarray, y: np.ndarray, n: int = TRACE_MAX_PTS
+            ) -> "tuple[np.ndarray, np.ndarray]":
+    """*t*, *y*, or for more than *n* points the min and max of n / 2 bins
+    (each spike kept, a minute of trace drawn as fast as ten seconds)."""
+    if len(y) <= n:
+        return t, y
+    k = len(y) // (n // 2)
+    m = (len(y) // k) * k
+    yb = y[:m].reshape(-1, k)
+    tb = t[:m].reshape(-1, k)
+    lo, hi = yb.argmin(axis=1), yb.argmax(axis=1)
+    first = np.minimum(lo, hi)
+    second = np.maximum(lo, hi)
+    rows = np.arange(len(yb))
+    tt = np.column_stack([tb[rows, first], tb[rows, second]]).ravel()
+    yy = np.column_stack([yb[rows, first], yb[rows, second]]).ravel()
+    return tt, yy
+
+
 def draw_trace(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: float,
                view: float, cands: "Sequence[dict]" = (), review: "Sequence[dict]" = (),
                current: "Optional[dict]" = None, ev: "Optional[dict]" = None,
-               edits: "Sequence[dict]" = ()) -> None:
+               edits: "Sequence[dict]" = (), width: float = VIEW_S) -> None:
     """The ECG with the bursts (shaded) and the activity envelope with one dot
-    per breath, *view* .. *view* + VIEW_S s from the trace start; the flagged
+    per breath, *view* .. *view* + *width* s from the trace start; the flagged
     events (to review, kept, excluded) and the annotations."""
     P = th.PLOT
     gs = fig.add_gridspec(2, 1, height_ratios=(1.15, 1.0))
     ax1 = fig.add_subplot(gs[0])
     ax2 = fig.add_subplot(gs[1], sharex=ax1)
     dur = len(x) / fs
-    a = max(0.0, min(view, dur - VIEW_S))
-    b = min(dur, a + VIEW_S)
+    a = max(0.0, min(view, dur - width))
+    b = min(dur, a + width)
     i0, i1 = int(a * fs), int(b * fs)
-    ax1.plot(t0 + np.arange(i0, i1) / fs, x[i0:i1], lw=0.5, color=P["raw"])
+    ax1.plot(*_minmax(t0 + np.arange(i0, i1) / fs, x[i0:i1]), lw=0.5, color=P["raw"])
     shown = (res.t_off >= a) & (res.t_on <= b)
     for on, off in zip(res.t_on[shown], res.t_off[shown]):
         ax1.axvspan(t0 + on, t0 + off, color=th.ORANGE, alpha=0.22, lw=0, zorder=0)
@@ -294,7 +318,7 @@ def draw_rate(fig: Any, res: "resp.Breaths", t0: float, view: float = 0.0,
               cands: "Sequence[dict]" = (), review: "Sequence[dict]" = (),
               ev: "Optional[dict]" = None,
               span: "Optional[tuple[float, float]]" = None,
-              show_median: bool = True) -> None:
+              show_median: bool = True, width: float = VIEW_S) -> None:
     """The breathing rate over the recording (a line: the median of
     RATE_SMOOTH breaths, over the rate of each breath, faint) with the heart
     rate, the flagged events and the annotations. One graph; the intervals
@@ -323,7 +347,7 @@ def draw_rate(fig: Any, res: "resp.Breaths", t0: float, view: float = 0.0,
         q1, q99 = np.percentile(rate[seen] if seen.sum() >= 3 else rate, [1, 99])
         pad = 0.15 * max(1e-6, q99 - q1)
         ax.set_ylim(max(0.0, q1 - pad), q99 + 2.2 * pad)
-    ax.axvspan(t0 + view, t0 + view + VIEW_S, color=P["grid"], alpha=0.6, lw=0, zorder=0)
+    ax.axvspan(t0 + view, t0 + view + width, color=P["grid"], alpha=0.6, lw=0, zorder=0)
     for c in cands:
         ok = resp.decision(c, review)
         col, _text = _cand_look(c, ok)
@@ -499,18 +523,20 @@ def draw_breathing(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: 
                    rate_span: "Optional[tuple[float, float]]" = None,
                    show_median: bool = True,
                    events_resp: "Optional[bh.EventResponse]" = None,
-                   events_msg: str = "") -> None:
-    """The view *which* of the breaths (V_TRACE, V_RATE, V_DIST or V_EVT)."""
+                   events_msg: str = "", width: float = VIEW_S) -> None:
+    """The view *which* of the breaths (V_TRACE, V_RATE, V_DIST or V_EVT);
+    *width*: the seconds of trace shown."""
     if which == V_EVT:
         draw_around_events(fig, events_resp, events_msg)
         return
     cands = resp.candidates(res)
     if which == V_RATE:
-        draw_rate(fig, res, t0, view, rpeaks, fs, cands, review, ev, rate_span, show_median)
+        draw_rate(fig, res, t0, view, rpeaks, fs, cands, review, ev, rate_span, show_median,
+                  width)
     elif which == V_DIST:
         draw_distributions(fig, res, cands, review)
     else:
-        draw_trace(fig, res, x, fs, t0, view, cands, review, current, ev, edits)
+        draw_trace(fig, res, x, fs, t0, view, cands, review, current, ev, edits, width)
 
 
 HOVER_TEXT = {"add": "click: add a breath here", "remove": "click: remove this breath",
@@ -669,6 +695,11 @@ class BreathingTabMixin:
         for text, d in (("◀◀", -6.0), ("◀", -1.0), ("▶", 1.0), ("▶▶", 6.0)):
             ctk.CTkButton(self._br_nav, text=text, width=34, command=lambda d=d: self._breathing_step(d),
                           **button_style("secondary", **small)).pack(side="left", padx=(0, 4))
+        # the seconds of trace shown (the wheel on the trace zooms too)
+        self.br_view_zoom = PillGroup(self._br_nav, [n for n, _s in VIEW_SPANS],
+                                      command=self._breathing_view_zoom, compact=True)
+        self.br_view_zoom.set(next(n for n, w in VIEW_SPANS if w == self._breathing_width()))
+        self.br_view_zoom.pack(side="left", padx=(6, 4))
         # Rate over time: the span shown, stepping, the median line
         self._br_rate_span: "Optional[float]" = None
         self._br_rate_lo = 0.0
@@ -965,7 +996,8 @@ class BreathingTabMixin:
         t = self.signal.time
         t0 = float(t[0]) if t is not None and len(t) else 0.0
         dur = len(x) / fs
-        self._br_view = float(np.clip(self._br_view, 0.0, max(0.0, dur - VIEW_S)))
+        width = self._breathing_width()
+        self._br_view = float(np.clip(self._br_view, 0.0, max(0.0, dur - width)))
         view = self._br_view
         which = getattr(self, "_br_which", V_TRACE)
         if which == V_RATE:
@@ -983,8 +1015,9 @@ class BreathingTabMixin:
         if which == V_TRACE:
             self._br_nav.pack(side="left", before=self.lbl_br_view)
             self.lbl_br_view.configure(
-                text=f"{t0 + view:.1f}–{t0 + min(dur, view + VIEW_S):.1f} s of "
-                     f"{t0:.0f}–{t0 + dur:.0f} s  (◀ ▶ 10 s, ◀◀ ▶▶ 1 min; toolbar to zoom)")
+                text=f"{t0 + view:.1f}–{t0 + min(dur, view + width):.1f} s of "
+                     f"{t0:.0f}–{t0 + dur:.0f} s  (◀ ▶ one window, ◀◀ ▶▶ six; "
+                     "wheel to zoom)")
         else:
             self._br_nav.pack_forget()
             self.lbl_br_view.configure(
@@ -1001,7 +1034,7 @@ class BreathingTabMixin:
         self._slots["breathing"].update(
             lambda fig: draw_breathing(fig, res, np.asarray(x), fs, t0, view, rp, which,
                                        review, cur, ev, edits, rate_span, show_median,
-                                       er, er_msg))
+                                       er, er_msg, width))
 
     # ── Around events ─────────────────────────────────────────────
 
@@ -1090,7 +1123,7 @@ class BreathingTabMixin:
         x = self.signal.raw
         dur = len(x) / float(self.signal.fs) if x is not None else 0.0
         # from the whole recording: around the trace last looked at
-        mid = self._br_rate_lo + old / 2 if old else min(dur, self._br_view + VIEW_S / 2)
+        mid = self._br_rate_lo + old / 2 if old else min(dur, self._br_view + self._breathing_width() / 2)
         self._br_rate_span = span
         if span:
             self._br_rate_lo = mid - span / 2
@@ -1103,10 +1136,42 @@ class BreathingTabMixin:
             self._br_rate_lo += d * span
             self._draw_breathing()
 
+    def _breathing_width(self: ECGApp) -> float:
+        """The seconds of trace shown."""
+        return float(getattr(self, "_br_width", VIEW_S))
+
+    def _set_breathing_width(self: ECGApp, width: float, at: "Optional[float]" = None) -> None:
+        """Show *width* s of trace, the time *at* (s from the trace start;
+        None: the middle of the view) kept where it is on the screen."""
+        old = self._breathing_width()
+        width = float(np.clip(width, VIEW_MIN_S, VIEW_MAX_S))
+        view = float(getattr(self, "_br_view", 0.0))
+        if at is None:
+            at = view + old / 2
+        frac = float(np.clip((at - view) / old, 0.0, 1.0)) if old > 0 else 0.5
+        self._br_width = width
+        self._br_view = at - frac * width
+        if hasattr(self, "br_view_zoom"):
+            self.br_view_zoom.set(next((n for n, w in VIEW_SPANS if abs(w - width) < 1e-9),
+                                       None))
+        self._draw_breathing()
+
+    def _breathing_view_zoom(self: ECGApp, name: str) -> None:
+        w = dict(VIEW_SPANS).get(name)
+        if w is not None:
+            self._set_breathing_width(w)
+
     def _breathing_scroll(self: ECGApp, event: Any) -> None:
-        """The mouse wheel on the rate: zoom in (up) or out (down) around the
-        time under the cursor."""
-        if getattr(self, "_br_which", V_TRACE) != V_RATE or event.xdata is None:
+        """The mouse wheel: zoom in (up) or out (down) around the time under
+        the cursor, on the trace (its window) or on the rate (its span)."""
+        which = getattr(self, "_br_which", V_TRACE)
+        if event.xdata is None or which not in (V_TRACE, V_RATE):
+            return
+        if which == V_TRACE:
+            t = self.signal.time
+            t0 = float(t[0]) if t is not None and len(t) else 0.0
+            f = 0.5 if getattr(event, "button", "up") == "up" else 2.0
+            self._set_breathing_width(self._breathing_width() * f, float(event.xdata) - t0)
             return
         x = self.signal.raw
         if x is None:
@@ -1126,7 +1191,7 @@ class BreathingTabMixin:
         self._draw_breathing()
 
     def _breathing_step(self: ECGApp, d: float) -> None:
-        self._br_view = getattr(self, "_br_view", 0.0) + d * VIEW_S
+        self._br_view = getattr(self, "_br_view", 0.0) + d * self._breathing_width()
         self._draw_breathing()
 
     def _breathing_click(self: ECGApp, event: Any) -> None:
@@ -1145,7 +1210,7 @@ class BreathingTabMixin:
             return
         if which != V_RATE:
             return
-        self._br_view = float(event.xdata) - t0 - VIEW_S / 2
+        self._br_view = float(event.xdata) - t0 - self._breathing_width() / 2
         self._breathing_show(V_TRACE)
 
     # ── breaths edited by the user ────────────────────────────────
@@ -1322,7 +1387,7 @@ class BreathingTabMixin:
         i = (getattr(self, "_br_cand_i", 0) + d) if idx is None else idx
         self._br_cand_i = int(i) % len(cands)
         c = cands[self._br_cand_i]
-        self._br_view = (c["t"] + c["t_end"]) / 2 - VIEW_S / 2
+        self._br_view = (c["t"] + c["t_end"]) / 2 - self._breathing_width() / 2
         self._br_which = V_TRACE
         self.br_views.set(V_TRACE)
         if refresh:

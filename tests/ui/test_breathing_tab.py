@@ -457,3 +457,46 @@ def test_a_toolbar_zoom_click_on_the_rate_is_not_a_selection(root):
         tb.zoom()                                   # off again
     app._breathing_click(SimpleNamespace(inaxes=object(), xdata=150.0, button=1))
     assert app._br_which == "Trace"
+
+
+def test_the_trace_window_is_set_by_the_buttons_and_the_wheel(root):
+    x, pk, _t_b = _trace(dur=200.0)
+    app = _app(root, x, pk)
+    app._breathing_on_open()
+    _wait(root, lambda: app.analysis.breathing is not None)
+    app._br_view = 50.0
+    app._draw_breathing()
+    assert app.br_view_zoom.get() == "10 s"
+    ax = app._slots["breathing"].fig.axes[0]
+    assert ax.get_xlim()[1] - ax.get_xlim()[0] == pytest.approx(10.0, abs=0.01)
+    # a button: the middle of the view stays where it was
+    app._breathing_view_zoom("2 s")
+    assert app._br_view == pytest.approx(54.0)
+    ax = app._slots["breathing"].fig.axes[0]
+    assert ax.get_xlim() == pytest.approx((154.0, 156.0), abs=0.01)
+    # ◀ ▶ move one window
+    app._breathing_step(1.0)
+    assert app._br_view == pytest.approx(56.0)
+    # the wheel: zoom out around the time under the cursor, which stays put
+    app._breathing_scroll(SimpleNamespace(xdata=156.5, button="down"))
+    assert app._breathing_width() == pytest.approx(4.0)
+    assert app._br_view == pytest.approx(55.5)     # 156.5 s stays a quarter in
+    assert app.br_view_zoom.get() in (None, "")         # no button for 4 s
+    for _ in range(10):
+        app._breathing_scroll(SimpleNamespace(xdata=156.5, button="down"))
+    assert app._breathing_width() == pytest.approx(120.0)      # at most 2 min
+    for _ in range(10):
+        app._breathing_scroll(SimpleNamespace(xdata=156.5, button="up"))
+    assert app._breathing_width() == pytest.approx(1.0)        # at least 1 s
+    assert "one window" in app.lbl_br_view.cget("text")
+
+
+def test_a_wide_trace_is_drawn_from_min_and_max():
+    from ecg.ui.tab_breathing import _minmax
+    t = np.arange(100_000) / 1000.0
+    y = np.sin(t)
+    y[54_321] = 9.0                       # a spike: kept
+    tt, yy = _minmax(t, y, n=2000)
+    assert len(yy) <= 2000 and yy.max() == 9.0 and yy.min() == pytest.approx(y.min(), abs=1e-6)
+    assert np.all(np.diff(tt) >= 0)
+    assert _minmax(t[:500], y[:500], n=2000)[1] is not None
