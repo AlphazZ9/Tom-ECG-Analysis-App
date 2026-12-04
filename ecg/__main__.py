@@ -30,6 +30,25 @@ def _set_windows_app_id() -> None:
         pass
 
 
+def _point_tcl_at_its_library() -> None:
+    """Python builds from uv (python-build-standalone) up to 3.12.11 -- the
+    last ones with Tk 8.6, which the macOS launcher installs on purpose --
+    look for init.tcl next to the venv's python, not the base install's, and
+    Tk then fails to start from a venv ("Can't find a usable init.tcl").
+    Point Tcl and Tk at the base install's library when they are there and
+    nothing else set them (PyInstaller sets its own)."""
+    from pathlib import Path
+    for var, name, probe in (("TCL_LIBRARY", f"tcl{tk.TclVersion}", "init.tcl"),
+                             ("TK_LIBRARY", f"tk{tk.TkVersion}", "tk.tcl")):
+        if os.environ.get(var):
+            continue
+        for base in {sys.base_prefix, sys.prefix}:
+            lib = Path(base) / "lib" / name
+            if (lib / probe).is_file():
+                os.environ[var] = str(lib)
+                break
+
+
 def main() -> None:
     # Before anything else: in a frozen build a 'spawn' worker process of
     # ecg.core.delineation_pool re-runs the executable, and this turns that
@@ -37,6 +56,7 @@ def main() -> None:
     multiprocessing.freeze_support()
     _ensure_std_streams()
     _set_windows_app_id()
+    _point_tcl_at_its_library()
     from ecg.ui.theme import NK_AVAILABLE
     if not NK_AVAILABLE:
         root = tk.Tk()

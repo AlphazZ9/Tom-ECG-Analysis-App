@@ -46,6 +46,9 @@ if not hasattr(np, "trapz"):
 
 from PIL import Image, ImageTk
 from ecg.io.session import session_exists
+# Before any button is made: customtkinter 6 on macOS / Tk 9 drops clicks.
+from ecg.ui import ctk_compat
+ctk_compat.apply()
 from ecg.ui.theme import (
     THEME, apply_theme_config, NK_AVAILABLE, APP_ICON_PATH, APP_ICON_DIR, APP_ICON_ICO, PANEL, BLUE, GREEN, BG, BORDER,
 )

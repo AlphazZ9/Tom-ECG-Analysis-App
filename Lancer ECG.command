@@ -52,13 +52,18 @@ fi
 
 TOM_ECG_HOME="${TOM_ECG_HOME:-$HOME/Library/Application Support/TomECG}"
 # Python 3.12 prive, range lui aussi dans le dossier TomECG.
+# 3.12.11 precisement : la derniere version de uv livree avec Tk 8.6. Les
+# suivantes ont Tk 9, qui dessine 20 a 40 fois plus lentement sur macOS
+# (35 s au lieu de 2 s pour ouvrir la fenetre, onglets qui rament).
+PYVER="3.12.11"
 export UV_PYTHON_INSTALL_DIR="${UV_PYTHON_INSTALL_DIR:-$TOM_ECG_HOME/python}"
 VENV="$TOM_ECG_HOME/venv"
 PY="$VENV/bin/python"
 STAMP="$TOM_ECG_HOME/requirements.sha256"
 LOG="$TOM_ECG_HOME/dernier_lancement.log"
 # Incrementer LAYOUT force une reinstallation chez tout le monde.
-LAYOUT="py312-v3"
+# v4 : Python 3.12.11 (Tk 8.6) au lieu du dernier 3.12 (Tk 9, tres lent).
+LAYOUT="py31211-tk86-v4"
 # uv prive dans TomECG : version connue, PATH de l'utilisateur non modifie
 # (un vieux uv deja installe ne connait pas toutes les options ci-dessous).
 export UV_INSTALL_DIR="${UV_INSTALL_DIR:-$TOM_ECG_HOME/uv}"
@@ -103,16 +108,16 @@ install_env() {
     echo "        $UV"
     echo
 
-    echo "  [2/4] Installation de Python 3.12 (prive, n'affecte pas le systeme)..."
+    echo "  [2/4] Installation de Python $PYVER (prive, n'affecte pas le systeme)..."
     # --no-bin : ne pas ajouter de commande python3.12 dans ~/.local/bin.
-    "$UV" python install 3.12 --no-bin \
-        || fail "le telechargement de Python 3.12 a echoue. Verifiez la connexion Internet."
+    "$UV" python install "$PYVER" --no-bin \
+        || fail "le telechargement de Python $PYVER a echoue. Verifiez la connexion Internet."
     echo
 
     echo "  [3/4] Preparation de l'environnement et des bibliotheques..."
     # Environnement recree a chaque mise a jour (rapide : uv garde un cache).
     # --managed-python : jamais le Python d'Apple (Tk 8.5) ni celui du systeme.
-    "$UV" venv --clear --managed-python --python 3.12 "$VENV" \
+    "$UV" venv --clear --managed-python --python "$PYVER" "$VENV" \
         || fail "creation de l'environnement impossible dans $VENV.
   Supprimez ce dossier puis relancez."
     # -c : les versions testees (packaging/constraints.txt), pas les plus recentes.
