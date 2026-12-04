@@ -91,6 +91,10 @@ class TabBar(ctk.CTkFrame):
 
         legend = ctk.CTkFrame(self._bar, fg_color="transparent")
         legend.pack(side="right", padx=(SPACE_S, 24))
+        self._legend_frame = legend
+        # The whole legend gone: the last resort when even its glyphs leave
+        # the heads too little room (nine tabs at 1280 px in a wide font).
+        self._legend_hidden = False
         # (glyph, its text): the texts give way when the heads need the room.
         self._legend: "list[tuple[ctk.CTkLabel, ctk.CTkLabel]]" = []
         for state in LEGEND_ORDER:
@@ -244,8 +248,10 @@ class TabBar(ctk.CTkFrame):
         """The legend is packed before the heads (it docks right), so on a
         narrow window it took the heads' room and squeezed the last tabs.
         First its texts go (the glyphs stay, and each head's hint says its
-        state in words), then the heads' padding narrows from 16 to 10, then 6 px;
-        both come back when the window is wide again. This changes only on a
+        state in words), then the heads' padding narrows from 16 to 10, then 6 px,
+        and last the glyphs go too if the heads still do not fit (nine tabs at
+        1280 px in a wide font such as DejaVu Sans); all come back when the
+        window is wide again. This changes only on a
         window resize (or a tab added), never while working."""
         try:
             width = self._bar.winfo_width()
@@ -260,6 +266,7 @@ class TabBar(ctk.CTkFrame):
             def fits(pad: int, with_texts: bool) -> bool:
                 return (content + 2 * n * pad + glyphs + (texts if with_texts else 0)
                         + self.STATUS_MIN_W) <= width
+            hidden = False
             if fits(HEAD_PAD, True):
                 compact, pad = False, HEAD_PAD
             elif fits(HEAD_PAD, False):
@@ -268,6 +275,17 @@ class TabBar(ctk.CTkFrame):
                 compact, pad = True, HEAD_PAD_TIGHT
             else:
                 compact, pad = True, HEAD_PAD_MIN
+                # Not even the heads beside the glyphs (the status readout
+                # then gives way): the legend goes.
+                hidden = content + 2 * n * pad + glyphs > width
+            if hidden != self._legend_hidden:
+                self._legend_hidden = hidden
+                if hidden:
+                    self._legend_frame.pack_forget()
+                else:
+                    first = next(iter(self._heads.values()))["head"]
+                    self._legend_frame.pack(side="right", padx=(SPACE_S, 24),
+                                            before=first)
             if compact != self._legend_compact:
                 self._legend_compact = compact
                 for glyph, text in self._legend:
