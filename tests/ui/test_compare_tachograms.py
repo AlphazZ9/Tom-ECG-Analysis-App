@@ -94,3 +94,27 @@ def test_hr_tachograms_end_to_end():
     assert ax.get_ylabel() == "HR (bpm)"
     ys = np.concatenate([ln.get_ydata() for ln in ax.get_lines() if ln.get_label() in ("Pre", "Post")])
     assert np.allclose(sorted(set(np.round(ys, 3))), [60000 / 121, 60000 / 120], atol=0.01)
+
+
+def test_a_spike_does_not_squash_the_tachogram():
+    """One far point (a missed beat: RR doubled) no longer sets the Y
+    range: it is fitted to the bulk of the values, the point said off scale.
+    A clean recording keeps matplotlib's own range."""
+    rng = np.random.default_rng(0)
+    segs = []
+    for k in range(2):
+        t = 1000.0 * k + np.arange(0.0, 120.0, 0.12)
+        rr = 120.0 + 3.0 * rng.standard_normal(len(t))
+        segs.append({"label": f"S{k + 1}", "t_rr": t, "rr_ms": rr})
+    clean = Figure()
+    ax_c = draw_rr_tachograms(clean, segs, COLORS)[0]
+    lo_c, hi_c = ax_c.get_ylim()
+    assert not any("off scale" in t.get_text() for t in ax_c.texts)
+    segs[1]["rr_ms"] = segs[1]["rr_ms"].copy()
+    segs[1]["rr_ms"][300] = 480.0                    # one missed beat, far above
+    fig = Figure()
+    ax = draw_rr_tachograms(fig, segs, COLORS)[0]
+    lo, hi = ax.get_ylim()
+    assert hi < 160.0 and lo > 90.0                   # the bulk, not 120 -> 480
+    assert hi - lo < 1.5 * (hi_c - lo_c)
+    assert any("1 point off scale" in t.get_text() for t in ax.texts)

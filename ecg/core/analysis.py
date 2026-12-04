@@ -46,12 +46,8 @@ from ecg.core.wave_template import (QRS_INITIAL_FRAC, QRS_INITIAL_GAP_MS,
 # `import customtkinter` plus module-level ctk.set_appearance_mode()/
 # set_default_color_theme() calls -- importing NK_AVAILABLE/nk from there
 # would drag that whole chain in just to check whether neurokit2 is installed.
-try:
-    import neurokit2 as nk
-    NK_AVAILABLE = True
-except ImportError:
-    nk = None
-    NK_AVAILABLE = False
+# neurokit2 is imported on first use (half of the start-up's imports).
+from ecg.lazy_nk import NK_AVAILABLE, nk  # noqa: E402
 
 
 log = logging.getLogger("ecg")

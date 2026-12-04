@@ -303,3 +303,49 @@ def test_a_weak_breath_in_a_long_interval_is_offered():
     # none offered where the bursts are all there
     x, pk, _t = _trace(dur=40.0, breath_hz=1.0, seed=7)
     assert all(c.get("maybe") is None for c in candidates(detect_breaths(x, FS, pk)))
+
+
+def test_the_local_median_is_the_windowed_median():
+    from ecg.experimental.respiration import _local_median
+    rng = np.random.default_rng(1)
+    for n in (0, 1, 3, 8, 9, 10, 57):
+        iv = rng.uniform(0.3, 1.5, n)
+        want = [np.median(iv[max(0, j - 4):j + 5]) for j in range(n)]
+        assert np.allclose(_local_median(iv), want)
+
+
+def test_the_flagged_events_are_kept_until_the_breaths_change():
+    from ecg.experimental import respiration as resp
+    x, pk, _t_b = _trace(dur=40.0)
+    det = detect_breaths(x, FS, pk)
+    first = resp.candidates(det)
+    assert resp.candidates(det) == first
+    resp.candidates(det)[0:0] = [{"kind": "x"}]          # a caller's copy
+    assert resp.candidates(det) == first
+    # a new array (a burst grown): found again
+    det.amplitude = np.asarray(det.amplitude, dtype=float).copy()
+    det.amplitude[5] = 10 * float(np.median(det.amplitude))
+    assert any(c["kind"] == "burst" and c["i"] == 5 for c in resp.candidates(det))
+
+
+def test_the_preview_says_what_a_click_does():
+    from ecg.experimental.respiration import apply_edits, edit_preview, toggle_edit
+    x, pk, t_b = _trace()
+    det = detect_breaths(x, FS, pk)
+    j = det.n // 2
+    p = float(det.t_peak[j])
+    pv = edit_preview(det, p + 0.05)
+    assert pv["op"] == "remove" and pv["t"] == p and pv["t_on"] < p < pv["t_off"]
+    edits: list = []
+    toggle_edit(edits, det, p + 0.05)
+    res = apply_edits(det, edits)
+    # where it was: an addition, snapped to the top of the burst, as the click does
+    true = float(t_b[np.argmin(np.abs(t_b - p))])
+    pv = edit_preview(res, true + 0.07)
+    assert pv["op"] == "add" and abs(pv["t"] - true) < 0.06
+    assert pv["t_on"] < pv["t"] < pv["t_off"]
+    toggle_edit(edits, res, true + 0.07)
+    added = apply_edits(det, edits)
+    assert np.min(np.abs(added.t_peak - pv["t"])) < 1e-9
+    # 0.2 s from a breath: the activity's top there is that breath
+    assert edit_preview(det, float(det.t_peak[5]) + 0.2)["op"] in ("exists", "remove")

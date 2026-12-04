@@ -28,6 +28,7 @@ from ecg.experimental import breath_hr as bh
 from ecg.experimental import respiration as resp
 from ecg.ui import theme as th
 from ecg.ui.freshness import NOT_COMPUTED, OUT_OF_DATE, UP_TO_DATE
+from ecg.ui.hover_layer import layer_for
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.tab_keys import TAB_BREATHING
 from ecg.ui.popover import Popover
@@ -512,6 +513,51 @@ def draw_breathing(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: 
         draw_trace(fig, res, x, fs, t0, view, cands, review, current, ev, edits)
 
 
+HOVER_TEXT = {"add": "click: add a breath here", "remove": "click: remove this breath",
+              "exists": "a breath is already here"}
+
+
+def breath_hover_marker(fig: Any, res: "resp.Breaths", pv: dict, t0: float) -> list:
+    """The edit preview on the trace (resp.edit_preview *pv*): a breath to
+    add, green, at the top of the activity it snaps to, with its burst on
+    the ECG; a breath to remove, crossed; a breath already there, grey.
+    Artists that leave the limits alone (drawn over the trace's render)."""
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Rectangle
+    axes = [a for a in fig.axes if a.get_label() != "<colorbar>"]
+    if len(axes) < 2 or not len(res.env_t):
+        return []
+    ax1, ax2 = axes[0], axes[1]
+    p = float(pv["t"])
+    lo, hi = sorted(ax2.get_xlim())
+    if not (lo <= t0 + p <= hi):
+        return []
+    op = pv["op"]
+    col = {"add": th.GREEN, "remove": TEXT_DARK, "exists": th.PLOT["muted"]}[op]
+    y = float(np.interp(p, res.env_t, res.smooth)) + float(np.median(res.envelope))
+    out: list = []
+    if op in ("add", "remove") and pv.get("t_off", p) > pv.get("t_on", p):
+        on, off = t0 + float(pv["t_on"]), t0 + float(pv["t_off"])
+        for ax in (ax1, ax2):
+            out.append(ax.add_artist(Rectangle(
+                (on, 0), off - on, 1, transform=ax.get_xaxis_transform(),
+                fc=col, alpha=0.16 if op == "add" else 0.10, ec=col, lw=1.0,
+                ls="-" if op == "add" else ":", zorder=3)))
+    out.append(ax1.add_artist(Line2D([t0 + p] * 2, [0, 1], transform=ax1.get_xaxis_transform(),
+                                     color=col, lw=1.2, ls="--", zorder=8)))
+    out.append(ax2.add_artist(Line2D(
+        [t0 + p], [y], ls="none", zorder=11, color=col,
+        **(dict(marker="x", ms=11, mew=2.4) if op == "remove" else
+           dict(marker="o", ms=10, mfc="none", mew=2.0)))))
+    out.append(ax2.annotate(HOVER_TEXT[op], xy=(t0 + p, y), xytext=(0, 12),
+                            textcoords="offset points", ha="center", va="bottom",
+                            fontsize=8, fontweight="bold", color=col, zorder=12,
+                            annotation_clip=False,
+                            bbox=dict(boxstyle="round,pad=0.2", fc=th.PLOT["axes"], ec=col,
+                                      alpha=0.9, lw=0.8)))
+    return out
+
+
 class BreathingTabMixin:
     """ECGApp Breathing tab."""
 
@@ -732,6 +778,10 @@ class BreathingTabMixin:
                                                         self._breathing_click)
             self._slots["breathing"].canvas.mpl_connect("scroll_event",
                                                         self._breathing_scroll)
+            self._slots["breathing"].canvas.mpl_connect("motion_notify_event",
+                                                        self._breathing_hover)
+            self._slots["breathing"].canvas.mpl_connect("figure_leave_event",
+                                                        lambda _e: self._breathing_unhover())
         except Exception as exc:
             log.debug("breathing click: %s", exc)
         self._refresh_breathing_tab()
@@ -783,7 +833,62 @@ class BreathingTabMixin:
         else:
             self._refresh_breathing_tab()
 
-    def _refresh_breathing_tab(self: ECGApp) -> None:
+    def _breathing_coupling(self: ECGApp, res: "Optional[resp.Breaths]",
+                            review: "Sequence[dict]", later: bool
+                            ) -> "tuple[Optional[bh.Coupling], bool]":
+        """(the heart-breathing coupling of *res*, whether it is known now).
+        Kept for the breaths, decisions and peaks it was computed on; *later*:
+        not computed here when it is not kept but a moment after (an edit
+        or a decision then does not wait for it: a long recording takes a
+        good part of a second), the tile filled when it is."""
+        rp = self.detection.rpeaks_ok
+        if res is None or rp is None:
+            return None, True
+        key = (tuple((d.get("kind"), d.get("t"), d.get("ok")) for d in review),
+               resp.peaks_basis(rp))
+        hit = getattr(self, "_br_cp_cache", None)
+        if hit is not None and hit[0] is res and hit[1] == key:
+            return hit[2], True
+        if later:
+            if getattr(self, "_br_cp_after", None) is not None:
+                try:
+                    self.after_cancel(self._br_cp_after)
+                except Exception:
+                    pass
+            self._br_cp_after = self.after(250, self._breathing_coupling_now)
+            return None, False
+        try:
+            cp = bh.coupling(res, rp, float(self.signal.fs), review)
+        except Exception as exc:          # never stops the tab
+            log.debug("breathing coupling: %s", exc)
+            cp = None
+        self._br_cp_cache = (res, key, cp)
+        return cp, True
+
+    def _breathing_coupling_now(self: ECGApp) -> None:
+        self._br_cp_after = None
+        if not hasattr(self, "_br_tiles"):
+            return
+        res = self._breathing_current()
+        cp, _known = self._breathing_coupling(res, list(self._breathing_review()), later=False)
+        self._show_breathing_coupling(cp)
+
+    def _show_breathing_coupling(self: ECGApp, cp: "Optional[Any]") -> None:
+        for key, _l, unit, fmt in _TILES:
+            if key != "rsa_bpm":
+                continue
+            tile = self._br_tiles[key]
+            v = cp.rsa_bpm if cp is not None else float("nan")
+            tile.value_label.configure(text=fmt.format(v) if np.isfinite(v) else "—",
+                                       text_color=TEXT)
+            lag = cp.lag_s if cp is not None else float("nan")
+            tile.note_label.configure(
+                text=unit + (f"\nHR lags {lag:+.0f} s (r {cp.lag_r:.2f})"
+                             if cp is not None and np.isfinite(lag) else ""))
+
+    def _refresh_breathing_tab(self: ECGApp, quick: bool = False) -> None:
+        """The tiles, the review bar and the figure. *quick* (after an edit
+        or a decision): the coupling tile follows a moment later."""
         if not hasattr(self, "lbl_br_status"):
             return
         state = self._breathing_state()
@@ -801,14 +906,14 @@ class BreathingTabMixin:
         n_todo = sum(d is None for d in decided)
         n_excl = sum(d is False for d in decided)
         met["review"] = float(n_todo) if res is not None else float("nan")
-        cp = None
-        if res is not None and self.detection.rpeaks_ok is not None:
-            try:
-                cp = bh.coupling(res, self.detection.rpeaks_ok, float(self.signal.fs), review)
-                met["rsa_bpm"] = cp.rsa_bpm
-            except Exception as exc:          # never stops the tab
-                log.debug("breathing coupling: %s", exc)
+        cp, cp_known = self._breathing_coupling(res, review, later=quick)
         for key, _l, unit, fmt in _TILES:
+            if key == "rsa_bpm":
+                if cp_known:
+                    self._show_breathing_coupling(cp)
+                else:                       # being computed: the last value, dimmed
+                    self._br_tiles[key].value_label.configure(text_color=MUTED)
+                continue
             v = met.get(key, float("nan"))
             tile = self._br_tiles[key]
             tile.value_label.configure(text=fmt.format(v) if np.isfinite(v) else "—")
@@ -818,11 +923,6 @@ class BreathingTabMixin:
                 tile.note_label.configure(text=head + "\n" + LONG_RULE + " · " + LARGE_RULE,
                                           text_color=MUTED)
                 tile.value_label.configure(text_color=ORANGE if n_todo else TEXT)
-            if key == "rsa_bpm":
-                lag = cp.lag_s if cp is not None else float("nan")
-                tile.note_label.configure(
-                    text=unit + (f"\nHR lags {lag:+.0f} s (r {cp.lag_r:.2f})"
-                                 if cp is not None and np.isfinite(lag) else ""))
         tu = getattr(self.analysis, "breathing_tuning", None)
         st = getattr(self.analysis, "breathing_settings", None) or {}
         from_session = tu is None and st.get("tuned")
@@ -1068,19 +1168,68 @@ class BreathingTabMixin:
             self.analysis.breathing_detected = det
         self.analysis.breathing = resp.apply_edits(det, self._breathing_edits())
 
-    def _after_breathing_edit(self: ECGApp) -> None:
+    def _after_breathing_edit(self: ECGApp, redraw: bool = True) -> None:
         self._apply_breathing_edits()
-        self._refresh_breathing_tab()
-        refresh = getattr(self, "_refresh_compare_breathing", None)
-        if refresh is not None:
-            refresh()
+        if redraw:
+            self._refresh_breathing_tab(quick=True)
+        self._breathing_changed()
+
+    def _breathing_changed(self: ECGApp) -> None:
+        """The breaths or the decisions changed: Compare segments' Breathing
+        rows follow, a moment after the last of a run of edits (each edit
+        does not wait for them)."""
+        if getattr(self, "_refresh_compare_breathing", None) is None:
+            return
+        if getattr(self, "_br_cmp_after", None) is not None:
+            try:
+                self.after_cancel(self._br_cmp_after)
+            except Exception:
+                pass
+
+        def run() -> None:
+            self._br_cmp_after = None
+            refresh = getattr(self, "_refresh_compare_breathing", None)
+            if refresh is not None:
+                refresh()
+        self._br_cmp_after = self.after(400, run)
 
     def _toggle_breathing_edit(self: ECGApp) -> None:
         self._br_edit = not getattr(self, "_br_edit", False)
         self.btn_br_edit.configure(**toggle_style(self._br_edit, warn=True))
+        if not self._br_edit:
+            self._breathing_unhover()
         if self._br_edit and getattr(self, "_br_which", V_TRACE) != V_TRACE:
             self._breathing_show(V_TRACE)
         self._update_breathing_edit_bar()
+
+    def _breathing_hover(self: ECGApp, event: Any) -> None:
+        """While Edit breaths is on, on the trace: what a click there would
+        do, under the mouse before it is made (the breath it would add,
+        snapped to the top of the activity, with its burst; the one it
+        would remove; or that a breath is there already). Drawn on a
+        HoverLayer: the figure is not redrawn as the mouse moves."""
+        if (not getattr(self, "_br_edit", False) or getattr(self, "_br_which", V_TRACE) != V_TRACE
+                or event.inaxes is None or event.xdata is None):
+            self._breathing_unhover()
+            return
+        tb = getattr(self._slots["breathing"], "_toolbar", None)
+        if tb is not None and getattr(tb, "mode", ""):
+            self._breathing_unhover()
+            return
+        res = self._breathing_current()
+        if res is None:
+            return
+        t = self.signal.time
+        t0 = float(t[0]) if t is not None and len(t) else 0.0
+        pv = resp.edit_preview(res, float(event.xdata) - t0)
+        key = (pv["op"], round(pv["t"], 3), id(res))
+        layer_for(self._slots["breathing"]).show(
+            key, lambda fig: breath_hover_marker(fig, res, pv, t0))
+
+    def _breathing_unhover(self: ECGApp) -> None:
+        slot = getattr(self, "_slots", {}).get("breathing")
+        if slot is not None:
+            layer_for(slot).hide()
 
     def _edit_breath_at(self: ECGApp, t: float) -> None:
         """Add a breath at *t* (s from the trace start), or remove the one there."""
@@ -1162,9 +1311,11 @@ class BreathingTabMixin:
         for b in (self.btn_br_keep_all, self.btn_br_excl_all):
             b.configure(state="normal" if n_todo else "disabled")
 
-    def _breathing_goto(self: ECGApp, d: int, idx: "Optional[int]" = None) -> None:
+    def _breathing_goto(self: ECGApp, d: int, idx: "Optional[int]" = None,
+                        refresh: bool = False) -> None:
         """The previous / next flagged event (or the one at *idx*), shown in
-        the middle of the trace."""
+        the middle of the trace. *refresh*: the tiles too (after a decision
+        or an edit: one render for both)."""
         cands = resp.candidates(self._breathing_current())
         if not cands:
             return
@@ -1174,17 +1325,22 @@ class BreathingTabMixin:
         self._br_view = (c["t"] + c["t_end"]) / 2 - VIEW_S / 2
         self._br_which = V_TRACE
         self.br_views.set(V_TRACE)
+        if refresh:
+            self._refresh_breathing_tab(quick=True)
+            return
         self._update_breathing_check(cands, self._breathing_review())
         self._draw_breathing()
 
-    def _breathing_goto_todo(self: ECGApp) -> None:
+    def _breathing_goto_todo(self: ECGApp, refresh: bool = False) -> None:
         """The first flagged event still to review (else the first one)."""
         cands = resp.candidates(self._breathing_current())
         if not cands:
+            if refresh:
+                self._refresh_breathing_tab(quick=True)
             return
         review = self._breathing_review()
         todo = [i for i, c in enumerate(cands) if resp.decision(c, review) is None]
-        self._breathing_goto(0, (todo or [0])[0])
+        self._breathing_goto(0, (todo or [0])[0], refresh=refresh)
 
     def _breathing_decide_all(self: ECGApp, ok: bool, confirm: bool = True) -> int:
         """Keep (True) or exclude (False) every flagged event still to review
@@ -1203,10 +1359,8 @@ class BreathingTabMixin:
                 return 0
         for c in todo:
             resp.set_decision(review, c, ok)
-        self._refresh_breathing_tab()
-        refresh = getattr(self, "_refresh_compare_breathing", None)
-        if refresh is not None:
-            refresh()
+        self._refresh_breathing_tab(quick=True)
+        self._breathing_changed()
         return len(todo)
 
     def _breathing_key(self: ECGApp, key: str) -> None:
@@ -1247,8 +1401,8 @@ class BreathingTabMixin:
         res = self._breathing_current()
         if resp.toggle_edit(self._breathing_edits(), res, float(c["maybe"])) == "exists":
             return
-        self._after_breathing_edit()
-        self._breathing_goto_todo()
+        self._after_breathing_edit(redraw=False)
+        self._breathing_goto_todo(refresh=True)
 
     def _breathing_decide(self: ECGApp, ok: "Optional[bool]") -> None:
         """Keep (True), exclude (False) or forget (None) the flagged event
@@ -1267,12 +1421,11 @@ class BreathingTabMixin:
                 if resp.decision(cands[k], review) is None:
                     nxt = k
                     break
-        self._refresh_breathing_tab()
-        refresh = getattr(self, "_refresh_compare_breathing", None)
-        if refresh is not None:
-            refresh()
+        self._breathing_changed()
         if nxt is not None:
-            self._breathing_goto(0, nxt)
+            self._breathing_goto(0, nxt, refresh=True)
+        else:
+            self._refresh_breathing_tab(quick=True)
 
     # ── computing ─────────────────────────────────────────────────
 

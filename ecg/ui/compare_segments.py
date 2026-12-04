@@ -322,6 +322,7 @@ def draw_rr_tachograms(fig, segs: "list[dict]", colors: "list[str]",
         return [ax]
     axes = list(np.atleast_1d(fig.subplots(len(groups), 1, sharey=True, squeeze=False)).ravel())
     tkey = "t_br" if quantity == "br" else "t_rr"
+    shown: "list[np.ndarray]" = []          # the values drawn, for the Y range
     for ax, grp in zip(axes, groups):
         style_axes(ax)
         order = sorted(grp, key=lambda i: (float(segs[i][tkey][0])
@@ -348,6 +349,7 @@ def draw_rr_tachograms(fig, segs: "list[dict]", colors: "list[str]",
             if n_ and ticks:
                 ax.axvline(x0 - gap / 2, color=PLOT.get("muted", "#888"), lw=0.8, ls="--")
             x = t - t[0] + x0
+            shown.append(r)
             ax.plot(x, r, color=c, lw=1.0, alpha=0.9, label=names[i])
             ax.hlines(float(np.nanmean(r)), x0, x0 + span, color=c, lw=1.0, ls="--", alpha=0.6)
             ax.text(x0 + span / 2, 1.0, f"{names[i]}  ({t[0]:.0f}–{t[-1]:.0f} s)",
@@ -364,7 +366,40 @@ def draw_rr_tachograms(fig, segs: "list[dict]", colors: "list[str]",
             ax.set_xlim(0, x0)
     for ax in axes:
         ax.set_xlabel("Time within each segment, segments end to end (s)", fontsize=9)
+    _fit_tachogram_y(axes, shown)
     return axes
+
+
+# A few points beyond the bulk (a missed or an extra beat, an artifact) no
+# longer squash the tachograms: the Y range is that of 99 % of the values.
+TACHO_Y_PCT = (0.5, 99.5)
+TACHO_Y_PAD = 0.25          # of the bulk's range, each side: room for the tails
+
+
+def _fit_tachogram_y(axes: list, shown: "list[np.ndarray]") -> None:
+    """The panels' shared Y range around the bulk of *shown* (TACHO_Y_PCT,
+    padded) when a few points reach far beyond it; those are said, and the
+    Y-scale bar's Auto shows every point."""
+    vals = np.concatenate([np.asarray(v, dtype=float) for v in shown]) if shown else np.array([])
+    vals = vals[np.isfinite(vals)]
+    if len(vals) < 20 or not axes:
+        return
+    lo, hi = np.percentile(vals, TACHO_Y_PCT)
+    pad = TACHO_Y_PAD * max(hi - lo, 1e-9 + 0.02 * abs(hi))
+    lo, hi = float(lo - pad), float(hi + pad)
+    v_lo, v_hi = float(vals.min()), float(vals.max())
+    # Only when the full range is clearly wider: a clean recording keeps
+    # matplotlib's own range.
+    if (v_hi - v_lo) <= 1.25 * (hi - lo):
+        return
+    axes[0].set_ylim(lo, hi)                  # shared by every panel
+    n_off = int(((vals < lo) | (vals > hi)).sum())
+    if n_off:
+        axes[0].text(0.995, 0.97, f"{n_off} point{'s' if n_off != 1 else ''} off scale "
+                     "(Y scale: Auto shows all)", transform=axes[0].transAxes,
+                     ha="right", va="top", fontsize=7, color=PLOT.get("muted", "#888"),
+                     bbox=dict(boxstyle="round,pad=0.2", fc=PLOT.get("axes", "white"),
+                               ec="none", alpha=0.8), zorder=10)
 
 
 # ── Group Poincaré (the group table the Group tab uses) ──────────────────

@@ -29,13 +29,39 @@ from ecg.ui.ml_examples import NO_MODEL_STATUS
 from ecg.ui.theme import (
     BLUE, BORDER, BORDER2, GREEN, LIGHT, MUTED, ORANGE, ORANGE_DEEP, RED,
 )
-from ecg.ui.theme import toggle_style
+from ecg.ui.theme import CYAN, toggle_style
 from ecg.ui.dialogs import MethodAgreementDialog
+from ecg.ui.hover_layer import layer_for
 
 if TYPE_CHECKING:
     from ecg.ui.app import ECGApp
 
 log = logging.getLogger("ecg")
+
+
+def hover_marker(fig, samp: int, near: bool, fs: float, sig) -> list:
+    """The edit preview on the detail plot: where a click would put a peak
+    (cyan; orange: it replaces a peak nearby), with its time. Artists that
+    leave the plot's limits alone (the layer draws them over its render)."""
+    from matplotlib.lines import Line2D
+    if not fig.axes or not (0 <= samp < len(sig)):
+        return []
+    ax = fig.axes[0]
+    t, amp = samp / fs, float(sig[samp])
+    lo, hi = ax.get_xlim()
+    if not (min(lo, hi) <= t <= max(lo, hi)):
+        return []
+    col = ORANGE if near else CYAN
+    guide = ax.add_artist(Line2D([t, t], [0, 1], transform=ax.get_xaxis_transform(),
+                                 color=col, lw=1.0, ls="--", alpha=0.65, zorder=8))
+    dot = ax.add_artist(Line2D([t], [amp], marker="D", ms=12, ls="none", color=col,
+                               alpha=0.8, mec="white", mew=1.4, zorder=10))
+    label = ax.annotate(f"{t:.3f} s  " + ("→ replaces nearby peak" if near else "→ add here"),
+                        xy=(t, amp), xytext=(0, 14), textcoords="offset points",
+                        ha="center", va="bottom", fontsize=8, color=col, fontweight="bold",
+                        bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=col,
+                                  alpha=0.85, lw=0.8), zorder=11, annotation_clip=False)
+    return [guide, dot, label]
 
 
 class DetectionController:
@@ -408,6 +434,7 @@ class DetectionController:
         else:
             self.app.btn_edit_mode.configure(text="Edit Peaks", **toggle_style(False))
             self.app.lbl_edit_hint.pack_forget()
+            self.clear_hover()
             if self.app.detection.edit_noise_mode:
                 self.toggle_noise_mode()
             # Also turn off free placement when leaving edit mode
@@ -434,6 +461,7 @@ class DetectionController:
         self._noise_drag = None
         btn = getattr(self.app, "btn_mark_noise", None)
         if det.edit_noise_mode:
+            self.clear_hover()
             if not det.edit_mode:
                 self.toggle_edit_mode()
             if btn is not None:
@@ -594,21 +622,9 @@ class DetectionController:
         if self.app.detection.edit_mode and self.app.detection.edit_noise_mode:
             self._noise_motion(event)
             return
-        if not self.app.detection.edit_mode:
-            if self.app.detection.hover_samp is not None:
-                self.app.detection.hover_samp = None
-                self.app.detection.hover_samp_near = False
-                if self.app.ui.hover_after_id is not None:
-                    self.app.after_cancel(self.app.ui.hover_after_id)
-                    self.app.ui.hover_after_id = None
-                self.app._draw_detail(self.app.ui.nav_pos)
-            return
-
-        if event.xdata is None or self.app.signal.filtered is None or self.app.signal.fs is None:
-            if self.app.detection.hover_samp is not None:
-                self.app.detection.hover_samp = None
-                self.app.detection.hover_samp_near = False
-                self.app._draw_detail(self.app.ui.nav_pos)
+        if (not self.app.detection.edit_mode or event.xdata is None
+                or self.app.signal.filtered is None or self.app.signal.fs is None):
+            self.clear_hover()
             return
 
         fs         = self.app.signal.fs
@@ -638,29 +654,35 @@ class DetectionController:
                 min_sep = int(MouseECG.MIN_RR_MS / 1000 * fs * 0.5)
                 near    = int(np.min(np.abs(self.app.detection.rpeaks_ok - new_samp))) < min_sep
 
-        # Only schedule a redraw if the position actually changed
-        if self.app.detection.hover_samp == new_samp and self.app.detection.hover_samp_near == near:
-            return
-
         self.app.detection.hover_samp      = new_samp
         self.app.detection.hover_samp_near = near
+        self.flush_hover_redraw()
 
-        # Throttle: cancel any pending redraw, schedule a new one in 30 ms
-        if self.app.ui.hover_after_id is not None:
-            self.app.after_cancel(self.app.ui.hover_after_id)
-        self.app.ui.hover_after_id = self.app.after(30, self.flush_hover_redraw)
+    def clear_hover(self) -> None:
+        """No preview marker (edit mode off, the mouse off the trace)."""
+        self.app.detection.hover_samp = None
+        self.app.detection.hover_samp_near = False
+        slot = self.app._slots.get("detail") if hasattr(self.app, "_slots") else None
+        if slot is not None:
+            layer_for(slot).hide()
 
     def flush_hover_redraw(self) -> None:
-        """Execute the throttled hover redraw on the main thread.
-
-        full=False -- a hover-preview marker only affects draw_detail()
-        itself (see plot_controller.py's hover_samp usage); the minimap and
-        RR/HR/Quality strip don't read hover state and are unchanged by it,
-        so redrawing them here was three full-figure rebuilds for the price
-        of one, on every ~30ms hover tick while in Edit mode.
-        """
+        """The preview marker at hover_samp, moved on a HoverLayer over the
+        detail plot's last render: the figure is not redrawn for it (a full
+        render of a long trace at every mouse motion left the marker
+        trailing behind the cursor)."""
         self.app.ui.hover_after_id = None
-        self.app._draw_detail(self.app.ui.nav_pos, full=False)
+        slot = self.app._slots.get("detail") if hasattr(self.app, "_slots") else None
+        samp = self.app.detection.hover_samp
+        sig = self.app.signal.filtered
+        if slot is None or samp is None or sig is None or not self.app.detection.edit_mode:
+            if slot is not None:
+                layer_for(slot).hide()
+            return
+        near = bool(self.app.detection.hover_samp_near)
+        layer_for(slot).show((int(samp), near),
+                             lambda fig: hover_marker(fig, int(samp), near,
+                                                      float(self.app.signal.fs), sig))
 
     def on_detail_click(self, event) -> None:
         """Edit-mode click handler for the detail view.
