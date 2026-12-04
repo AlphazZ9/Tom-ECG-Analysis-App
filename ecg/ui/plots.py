@@ -399,6 +399,8 @@ class CanvasSlot:
     def _on_yscale_auto(self) -> None:
         """Reset y-limits to matplotlib auto-scale on all axes."""
         self._manual_ylim = None
+        # As a wheel zoom: the panels keep their size and place.
+        self._freeze_layout()
         for ax in self.fig.axes:
             ax.set_ylim(auto=True)
             ax.autoscale(enable=True, axis="y")
@@ -413,6 +415,9 @@ class CanvasSlot:
         axs = self.fig.axes
         if not axs:
             return
+        # As a wheel zoom: the panels keep their size and place (the wider
+        # tick labels of a new range would otherwise re-flow the figure).
+        self._freeze_layout()
         # Apply only to the primary axes (first one); shared axes follow automatically
         axs[0].set_ylim(lo, hi)
         self.canvas.draw_idle()

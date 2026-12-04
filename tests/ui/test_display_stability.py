@@ -295,3 +295,28 @@ def test_a_toolbar_zoom_keeps_the_panels_size(root):
     slot._toolbar.zoom()
     slot.update(lambda fig: fig.add_subplot(111).plot([0, 1], [0, 1]))
     assert not slot._layout_frozen
+
+
+def test_the_y_scale_bar_keeps_the_panels_size(root):
+    """A range typed in the Y-scale bar (or its Auto) re-flowed the layout:
+    the tachograms of Compare segments changed size as their tick labels
+    widened. It now freezes the layout, as the wheel zoom does."""
+    root.deiconify()
+    holder = tk.Frame(root, width=700, height=320)
+    holder.pack(fill="both", expand=True)
+    slot = CanvasSlot(holder, 7, 3.2, toolbar=False, yscale_bar=True)
+    slot.enable_wheel_yzoom()
+    slot.update(lambda fig: fig.add_subplot(111).plot([0, 1, 2], [0, 1, 2]))
+    _pump(root, 1.0)
+    slot.canvas.draw()
+    ax = slot.fig.axes[0]
+    before = ax.get_position().bounds
+    slot._var_ylo.set("1.00011")
+    slot._var_yhi.set("1.00019")              # long tick labels
+    slot._on_yscale_commit()
+    slot.canvas.draw()
+    assert ax.get_ylim() == (1.00011, 1.00019)
+    assert slot._layout_frozen and ax.get_position().bounds == before
+    slot._on_yscale_auto()
+    slot.canvas.draw()
+    assert ax.get_position().bounds == before
