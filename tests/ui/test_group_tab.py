@@ -430,3 +430,25 @@ def test_the_added_message_is_cleared_by_the_next_user_run(root, tmp_path, monke
     seg._click(gc.BY_SEX)
     # The add ran its own analysis already: the user's first run clears it.
     assert not any("added to" in t for t in _labels(frame, "✓"))
+
+
+def test_breathing_metrics_go_to_the_whole_recording_sheet(tmp_path, monkeypatch):
+    from ecg.experimental.respiration import detect_breaths
+    from ecg.ui.tab_group import breathing_rows
+    from tests.experimental.test_respiration import FS as BFS, _trace
+    app = _open_recording(tmp_path, monkeypatch)
+    x, pk, _t = _trace(dur=60.0, breath_hz=2.0)
+    app.signal.fs = BFS
+    app.detection = NS(rpeaks_ok=pk)
+    app.analysis.breathing = detect_breaths(x, BFS, pk)
+    app.analysis.breathing_review = []
+    app.analysis.breathing_basis = len(pk)
+    rows = breathing_rows(app)
+    assert {r.key for r in rows} >= {"br_rate", "br_n", "rsa_bpm", "hr_lag_s"}
+    p = str(tmp_path / "g.xlsx")
+    TabGroupMixin._add_open_recording_to_group_table(app, p)
+    whole = gd.read_sheets(p)[gd.SHEET_WHOLE]
+    assert whole.iloc[0]["Breathing rate (median) (/min)"] == pytest.approx(120, abs=5)
+    # found on other peaks: left out
+    app.analysis.breathing_basis = len(pk) - 1
+    assert breathing_rows(app) == []

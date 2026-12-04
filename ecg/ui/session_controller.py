@@ -13,7 +13,7 @@ import logging
 import re
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Optional
 from tkinter import messagebox
 
 import numpy as np
@@ -119,6 +119,45 @@ def pacing_as_annotations(periods: "Any") -> "list[dict]":
         out.append({"t_start": t0, "t_end": t1,
                     "label": str(p.get("note") or "").strip() or "Pacing",
                     "color": PACING_COLOR})
+    return out
+
+
+def breathing_to_session(analysis: Any) -> "Optional[dict]":
+    """The Breathing tab's work worth keeping: the settings the breaths were
+    found with, the decisions on the flagged events and the breaths edited by
+    hand (None: nothing yet)."""
+    out = {}
+    settings = getattr(analysis, "breathing_settings", None)
+    if settings:
+        out["settings"] = dict(settings)
+    for key, attr in (("review", "breathing_review"), ("edits", "breathing_edits")):
+        items = list(getattr(analysis, attr, None) or [])
+        if items:
+            out[key] = [dict(d) for d in items]
+    return out or None
+
+
+def breathing_from_session(state: dict) -> dict:
+    """breathing_to_session's dict, checked (older sessions: empty)."""
+    raw = state.get("breathing")
+    if not isinstance(raw, dict):
+        return {}
+    out: dict = {}
+    st = raw.get("settings")
+    try:
+        if isinstance(st, dict):
+            out["settings"] = {"band": [float(v) for v in st["band"]][:2],
+                               "blank_ms": [float(v) for v in st["blank_ms"]][:2],
+                               "k": float(st["k"]), "tuned": bool(st.get("tuned", False))}
+    except (KeyError, TypeError, ValueError):
+        pass
+    out["review"] = [{"kind": str(d["kind"]), "t": float(d["t"]),
+                      "ok": None if d.get("ok") is None else bool(d["ok"])}
+                     for d in raw.get("review") or []
+                     if isinstance(d, dict) and "kind" in d and "t" in d]
+    out["edits"] = [{"op": str(d["op"]), "t": float(d["t"])}
+                    for d in raw.get("edits") or []
+                    if isinstance(d, dict) and d.get("op") in ("add", "remove") and "t" in d]
     return out
 
 
@@ -367,6 +406,7 @@ class SessionController:
             "verified_for_training": bool(state.get("verified_for_training", False)),
             "results":          results,
             "legacy_notes":     legacy_notes,
+            "breathing":        breathing_from_session(state),
             "artifact_report":  state.get("artifact_report"),
             "artifact_candidates": state.get("artifact_candidates", []),
             "epoch_df":         pd.DataFrame(epoch_raw)   if epoch_raw   is not None else None,
@@ -502,6 +542,17 @@ class SessionController:
         self.app.analysis.windowed_view   = dict(bundle.get("windowed_view") or {})
         self.app.analysis.annotations     = list(bundle["annotations"])
         self.app.analysis.noise_regions   = list(bundle["noise_regions"])
+        # Breathing: the decisions, the edits and the settings (the breaths
+        # themselves are found again when the tab opens).
+        br = bundle.get("breathing") or {}
+        self.app.analysis.breathing_review = list(br.get("review", []))
+        self.app.analysis.breathing_edits = list(br.get("edits", []))
+        self.app.analysis.breathing_settings = br.get("settings")
+        self.app.analysis.breathing = None
+        self.app.analysis.breathing_detected = None
+        refresh_br = getattr(self.app, "_refresh_breathing_tab", None)
+        if refresh_br is not None:
+            refresh_br()
         # Per-recording wave template (None for older sessions: the saved
         # default is loaded at the next Intervals run).
         self.app.analysis.wave_template   = bundle.get("wave_template")
@@ -888,6 +939,9 @@ class SessionController:
             state["annotations"] = self.app.analysis.annotations
         if self.app.analysis.noise_regions:
             state["noise_regions"] = self.app.analysis.noise_regions
+        br = breathing_to_session(self.app.analysis)
+        if br:
+            state["breathing"] = br
         # The recording's wave template: restoring the session restores the
         # windows (and provenance) its delineation used / will use.
         if self.app.analysis.wave_template is not None:

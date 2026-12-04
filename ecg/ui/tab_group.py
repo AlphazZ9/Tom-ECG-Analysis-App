@@ -105,6 +105,30 @@ def recording_lines(results: "Optional[dict]", metric_rows: "Any", annotations: 
     return out
 
 
+def breathing_rows(app: "Any") -> "list[Any]":
+    """The whole-recording Breathing metrics of the recording open (the
+    breaths of the Breathing tab, found on the current peaks, without the
+    events excluded there) and the heart with the breathing (RSA, lag), as
+    metric-table rows (label, unit, value); none without breaths."""
+    from types import SimpleNamespace
+    from ecg.experimental import breath_hr as bh
+    from ecg.experimental import respiration as resp
+    an = getattr(app, "analysis", None)
+    res = getattr(an, "breathing", None)
+    rp = getattr(getattr(app, "detection", None), "rpeaks_ok", None)
+    if res is None or rp is None or getattr(an, "breathing_basis", None) != len(rp):
+        return []
+    review = list(getattr(an, "breathing_review", None) or [])
+    vals = resp.breath_metrics(res, review=review)
+    try:
+        vals.update(bh.coupling_metrics(bh.coupling(res, rp, float(app.signal.fs), review)))
+    except Exception as exc:                 # a coupling failure keeps the rest
+        log.debug("group table: breathing coupling: %s", exc)
+    return [SimpleNamespace(key=k, label=n, unit=u, value=vals.get(k))
+            for k, n, u in [*resp.BREATH_METRICS, *bh.COUPLING_METRICS]
+            if k != "br_excluded"]
+
+
 def session_lines(filepath: str) -> "tuple[str, str, dict] | str":
     """(subject, sex, {sheet: lines}) of a recording's saved session: its
     whole-recording metrics and time course (its results), annotations and
@@ -269,6 +293,7 @@ class TabGroupMixin:
                 rows = list(self.export_ctrl.metric_table().rows)
             except Exception as exc:          # a stale module must not block the rest
                 log.warning("group table: metric table: %s", exc)
+        rows += breathing_rows(self)
         events = db.list_event_rows(filepath=filepath, valid_only=False) if filepath else []
         if comparison is None:
             cur = getattr(self, "_current_comparison", None)

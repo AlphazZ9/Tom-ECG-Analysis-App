@@ -1117,15 +1117,17 @@ class CompareSegmentsMixin:
         def _metrics_now(segs: "list[dict]") -> "list[tuple[str, str, str]]":
             """The table's metrics: the Breathing rows too once the segments
             carry them (breaths found on the Breathing tab)."""
+            from ecg.experimental.breath_hr import COUPLING_METRICS
             from ecg.experimental.respiration import BREATH_METRICS
             if any("br_n" in s_ for s_ in segs):
-                return _METRICS + list(BREATH_METRICS)
+                return _METRICS + list(BREATH_METRICS) + list(COUPLING_METRICS)
             return list(_METRICS)
 
         def _add_breathing(segs: "list[dict]") -> bool:
             """Each segment's breathing metrics, from the breaths of the
             Breathing tab when they were found on the current peaks; True
             when added (any former ones are removed otherwise)."""
+            from ecg.experimental.breath_hr import COUPLING_METRICS, coupling, coupling_metrics
             from ecg.experimental.respiration import BREATH_METRICS, breath_metrics
             br = getattr(self.analysis, "breathing", None)
             det = getattr(self, "detection", None)
@@ -1133,14 +1135,21 @@ class CompareSegmentsMixin:
             n_now = 0 if rp_now is None else len(rp_now)
             ok = br is not None and getattr(self.analysis, "breathing_basis", None) == n_now
             for s_ in segs:
-                for key, _n, _u in BREATH_METRICS:
+                for key, _n, _u in [*BREATH_METRICS, *COUPLING_METRICS]:
                     s_.pop(key, None)
                 if ok:
                     # without the events excluded on the Breathing tab
-                    s_.update(breath_metrics(br, float(s_.get("t_lo", 0.0)),
-                                             float(s_.get("t_hi", 0.0)),
-                                             review=getattr(self.analysis,
-                                                            "breathing_review", None) or []))
+                    review = getattr(self.analysis, "breathing_review", None) or []
+                    lo_, hi_ = float(s_.get("t_lo", 0.0)), float(s_.get("t_hi", 0.0))
+                    s_.update(breath_metrics(br, lo_, hi_, review=review))
+                    # the heart with the breathing: RSA, the lag
+                    fs_ = getattr(getattr(self, "signal", None), "fs", None)
+                    if fs_:
+                        try:
+                            s_.update(coupling_metrics(coupling(br, rp_now, float(fs_),
+                                                                review, lo_, hi_)))
+                        except Exception as exc:     # the other rows stay
+                            log.debug("compare: breathing coupling: %s", exc)
             return ok
 
         def _refresh_breathing_rows() -> None:

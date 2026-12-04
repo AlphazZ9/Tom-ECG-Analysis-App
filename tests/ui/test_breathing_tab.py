@@ -255,3 +255,105 @@ def test_rate_over_time_zooms_and_hides_the_median(root):
     # the Trace view hides the rate controls
     app._breathing_show("Trace")
     assert not app._br_rate_nav.winfo_manager()
+
+
+def test_settings_from_the_session_are_used_on_opening(root):
+    x, pk, _t_b = _trace(dur=40.0)
+    app = _app(root, x, pk)
+    app.analysis.breathing_settings = {"band": [140.0, 880.0], "blank_ms": [16.0, 33.0],
+                                       "k": 0.6, "tuned": True}
+    app.analysis.breathing_edits = [{"op": "add", "t": 1.0}]
+    app._breathing_on_open()
+    _wait(root, lambda: app.analysis.breathing is not None)
+    assert app.analysis.breathing_tuning is None              # not auto-tuned again
+    assert float(app._br_ent["lo"].get()) == 140.0 and float(app._br_ent["k"].get()) == 0.6
+    assert "from the saved session" in app.lbl_br_tune.cget("text")
+    assert app.analysis.breathing_settings["tuned"] is True
+    assert app.analysis.breathing.manual.sum() <= 1
+
+
+def test_review_by_keyboard_in_bulk_and_the_possible_breath(root):
+    from ecg.experimental import respiration as resp
+    x, pk, t_b = _trace(dur=40.0, breath_hz=1.0, seed=7)
+    x0, _p, _t = _trace(dur=40.0, breath_hz=1.0, seed=7, amp=0.0)
+    weak = float(t_b[20])
+    a, b = int((weak - 0.06) * FS), int((weak + 0.06) * FS)
+    x[a:b] = x0[a:b] + 0.12 * (x[a:b] - x0[a:b])       # one burst too weak to be found
+    app = _app(root, x, pk)
+    app.analysis.breathing_review = []
+    app.analysis.breathing_edits = []
+    app._run_breathing()
+    _wait(root, lambda: app.analysis.breathing is not None)
+    res = app.analysis.breathing
+    n0 = res.n
+    cands = resp.candidates(res)
+    i = next(j for j, c in enumerate(cands) if c.get("maybe") is not None)
+    app._breathing_goto(0, i)
+    assert app.btn_br_maybe.winfo_manager()                # offered on the bar
+    app._breathing_key("a")                                 # A: add it
+    assert app.analysis.breathing.n == n0 + 1
+    assert app.analysis.breathing.manual.sum() == 1
+    assert not any(c.get("maybe") for c in resp.candidates(app.analysis.breathing))
+    # flag a burst, then K / E / U by keyboard
+    app.analysis.breathing.amplitude = np.asarray(app.analysis.breathing.amplitude, float).copy()
+    app.analysis.breathing.amplitude[5] = 10 * float(np.median(app.analysis.breathing.amplitude))
+    app._refresh_breathing_tab()
+    app._breathing_goto_todo()
+    c = app._breathing_cand()
+    app._breathing_key("e")
+    assert resp.decision(c, app.analysis.breathing_review) is False
+    app._breathing_goto(0, resp.candidates(app.analysis.breathing).index(c))
+    app._breathing_key("u")
+    assert resp.decision(c, app.analysis.breathing_review) is None
+    app._breathing_key("k")
+    assert resp.decision(c, app.analysis.breathing_review) is True
+    # ◀ ▶ walk the events
+    app._breathing_key("Right")
+    # all left at once
+    app.analysis.breathing_review.clear()
+    n = app._breathing_decide_all(False, confirm=False)
+    assert n == len(resp.candidates(app.analysis.breathing))
+    assert "all reviewed" in app.lbl_br_left.cget("text")
+    assert app.btn_br_keep_all.cget("state") == "disabled"
+
+
+def test_around_events_and_the_hr_swing_tile(root, tmp_path):
+    # 1 Hz breathing, 2 Hz for 20 s after each of three stimulations
+    parts, off, xs, pks, onsets = [], 0, [], [], []
+    for i, (dur, hz) in enumerate([(40, 1.0), (20, 2.0), (40, 1.0), (20, 2.0), (40, 1.0),
+                                   (20, 2.0), (40, 1.0)]):
+        x, pk, _t = _trace(dur=float(dur), breath_hz=hz, seed=i)
+        if hz == 2.0:
+            onsets.append(off / FS)
+        xs.append(x)
+        pks.append(pk + off)
+        off += len(x)
+    x, pk = np.concatenate(xs), np.concatenate(pks)
+    app = _app(root, x, pk)
+    app.analysis.annotations = [{"t_start": 100.0 + o, "t_end": 100.0 + o + 20.0,
+                                 "label": "STIM", "color": "#D62728"} for o in onsets]
+    app._breathing_on_open()
+    _wait(root, lambda: app.analysis.breathing is not None, 30.0)
+    # the HR swing tile is filled (the synthetic heart has no RSA: ~0)
+    assert app._br_tiles["rsa_bpm"].value_label.cget("text") != "—"
+    app._breathing_show("Around events")
+    assert app._br_evt_nav.winfo_manager()
+    assert list(app.cb_br_evt.cget("values")) == ["All", "STIM"]
+    app._br_evt_ent["pre"].delete(0, "end")
+    app._br_evt_ent["pre"].insert(0, "15")
+    app._br_evt_ent["post"].delete(0, "end")
+    app._br_evt_ent["post"].insert(0, "15")
+    app._draw_breathing()
+    fig = app._slots["breathing"].fig
+    assert len(fig.axes) == 2
+    assert "Breathing rate: 60 → 1" in fig.axes[0].get_title(loc="left")
+    n = app._export_breathing_events_csv(str(tmp_path / "ev.csv"))
+    assert n == 3
+    rows = list(csv.DictReader(open(tmp_path / "ev.csv", encoding="utf-8")))
+    assert float(rows[0]["br_change"]) > 40 and rows[0]["label"] == "STIM"
+    # without annotations: says so
+    app.analysis.annotations = []
+    app._draw_breathing()
+    assert not app._slots["breathing"].fig.axes[0].axison
+    app._breathing_show("Trace")
+    assert not app._br_evt_nav.winfo_manager()
