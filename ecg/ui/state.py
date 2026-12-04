@@ -200,8 +200,8 @@ class AnalysisState:
     last_comparison_run: Optional[dict] = None
     # Breathing tab (ecg.experimental.respiration): the breaths found, the
     # settings auto-tuned for the recording, and the number of beats they
-    # were found between (a different count = found on earlier peaks). Not
-    # saved in the session.
+    # were found between (a different count = found on earlier peaks). The
+    # breaths are found again on restore, with breathing_settings.
     breathing: Any = None
     breathing_tuning: Any = None
     breathing_basis: Optional[int] = None
@@ -213,6 +213,9 @@ class AnalysisState:
     # edits applied) and the edits, by time ({"op": "add" | "remove", "t"})
     breathing_detected: Any = None
     breathing_edits: list = field(default_factory=list)
+    # The settings the breaths were last found with ({"band", "blank_ms",
+    # "k", "tuned"}), saved in the session with the decisions and the edits.
+    breathing_settings: Optional[dict] = None
     # Cumulative artifact report (merge_artifact_reports): "removed_samples"
     # / "removed_types" are every removal still in effect (re-applied after
     # a session restore re-detects the peaks), "break_samples" the subset

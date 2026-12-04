@@ -146,3 +146,28 @@ def test_loading_records_the_crop_in_file_time(monkeypatch):
     assert len(bundle["signal_raw"]) == int(10.0 * FS)
     assert bundle["signal_crop"] == {"t_start": 2.0, "t_end": 12.0,
                                      "file_duration_s": FILE_S}
+
+
+def test_the_breathing_work_survives_a_round_trip(monkeypatch):
+    # the settings, the decisions on flagged events and the hand edits;
+    # the breaths themselves are found again when the tab opens
+    app = _app_with_results()
+    app.analysis.breathing_settings = {"band": [50.0, 400.0], "blank_ms": [14.0, 27.0],
+                                       "k": 0.5, "tuned": False}
+    app.analysis.breathing_review = [{"kind": "burst", "t": 12.5, "ok": False},
+                                     {"kind": "interval", "t": 3.0, "ok": None}]
+    app.analysis.breathing_edits = [{"op": "add", "t": 4.2}, {"op": "remove", "t": 8.0}]
+    state = SessionController(app).collect_session_state()
+    assert set(state["breathing"]) == {"settings", "review", "edits"}
+    bundle, _ = _restore(monkeypatch, app, state)
+    br = bundle["breathing"]
+    assert br["settings"]["band"] == [50.0, 400.0] and br["settings"]["k"] == 0.5
+    assert br["review"][0] == {"kind": "burst", "t": 12.5, "ok": False}
+    assert br["review"][1]["ok"] is None
+    assert br["edits"] == [{"op": "add", "t": 4.2}, {"op": "remove", "t": 8.0}]
+
+
+def test_no_breathing_work_saves_no_breathing_key():
+    app = _app_with_results()
+    assert "breathing" not in SessionController(app).collect_session_state()
+    assert sc_module.breathing_from_session({"breathing": "junk"}) == {}

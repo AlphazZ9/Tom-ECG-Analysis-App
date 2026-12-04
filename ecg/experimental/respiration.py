@@ -35,7 +35,8 @@ from dataclasses import dataclass, field
 from typing import Optional, Sequence
 
 import numpy as np
-from scipy.signal import butter, find_peaks, peak_widths, sosfiltfilt, welch
+from scipy.signal import (butter, find_peaks, peak_prominences, peak_widths,
+                          sosfiltfilt, welch)
 
 ENV_FS = 100.0          # envelope sampling rate (Hz): 10 ms bins
 QRS_BLANK_MS = (15.0, 35.0)
@@ -316,18 +317,54 @@ def _space(pk: np.ndarray, prom: np.ndarray, min_gap: np.ndarray
     return pk[keep], prom[keep]
 
 
+FILL_PROM = 0.5         # a breath brought back: this share of its neighbours' prominence
+
+
+def _fill_between(pk: np.ndarray, prom: np.ndarray, all_pk: np.ndarray,
+                  all_prom: np.ndarray, period: np.ndarray
+                  ) -> "tuple[np.ndarray, np.ndarray]":
+    """Breaths the spacing dropped where the breathing briefly speeds up (a
+    stimulation, an arousal: twice the rhythm of the minute around it): a
+    peak in the middle of two breaths (30–70 % of the gap, each half ≥ 0.35
+    of the local period), at least half as prominent as the weaker of the
+    two, comes back; again until none does."""
+    prom_of = dict(zip(all_pk.tolist(), all_prom.tolist()))
+    for _ in range(8):
+        add = []
+        for a, b in zip(pk[:-1], pk[1:]):
+            gap, per = b - a, float(period[a])
+            if gap < 0.84 * per:
+                continue
+            m = (all_pk > a + 0.3 * gap) & (all_pk < b - 0.3 * gap)
+            if not m.any():
+                continue
+            j = int(np.argmax(np.where(m, all_prom, -1.0)))
+            c = int(all_pk[j])
+            if (all_prom[j] >= FILL_PROM * min(prom_of[int(a)], prom_of[int(b)])
+                    and min(c - a, b - c) >= 0.35 * per):
+                add.append(j)
+        if not add:
+            break
+        pk = np.r_[pk, all_pk[add]]
+        prom = np.r_[prom, all_prom[add]]
+        o = np.argsort(pk)
+        pk, prom = pk[o], prom[o]
+    return pk, prom
+
+
 def _find(tt: np.ndarray, smooth: np.ndarray, fastest_hz: "float | np.ndarray", k: float
           ) -> "tuple[np.ndarray, np.ndarray]":
     """Envelope peak indices and their prominences, one per cycle;
     *fastest_hz*: the rhythm (one value, or one per sample) that sets the
     smallest spacing allowed (0.6 of its period)."""
     loc = np.broadcast_to(np.asarray(fastest_hz, dtype=float), smooth.shape)
-    dist = max(1, int(0.6 * ENV_FS / float(np.max(loc))))
     prom_min = k * (_robust_sd(smooth) or float(np.std(smooth)) or 1e-12)
-    pk, props = find_peaks(smooth, distance=dist, prominence=prom_min)
+    pk, props = find_peaks(smooth, prominence=prom_min)
     prom = props["prominences"]
     if len(pk) > 1:
+        all_pk, all_prom = pk, prom          # the pool _fill_between draws from
         pk, prom = _space(pk, prom, 0.6 * ENV_FS / loc[pk])
+        pk, prom = _fill_between(pk, prom, all_pk, all_prom, ENV_FS / loc)
     if len(pk) > 2:     # far weaker than the usual burst: a ripple, not a breath
         # (against the upper quartile: when half the peaks are ripples, the
         # median is a ripple too)
@@ -569,12 +606,42 @@ def flags(res: Breaths) -> "tuple[np.ndarray, np.ndarray]":
 MATCH_S = 0.25          # a decision applies to the event of its kind within this
 
 
+MAYBE_PROM = 0.1        # a possible breath: ≥ this share of the median prominence
+# (only offered to the user, who adds it or not: lenient)
+
+
+def possible_breath(res: Breaths, t_a: float, t_b: float) -> "Optional[float]":
+    """The time (s) of the most prominent bump of the smoothed activity in the
+    middle of a long interval (30–70 % of it), when it reaches MAYBE_PROM of
+    the breaths' median prominence: a weak breath the detection left out,
+    for the user to add or not. None: no such bump."""
+    tt = res.env_t
+    if not len(tt) or not res.n:
+        return None
+    gap = t_b - t_a
+    i0, i1 = np.searchsorted(tt, [t_a + 0.3 * gap, t_b - 0.3 * gap])
+    lo, hi = max(0, i0 - 5), min(len(tt), i1 + 5)   # a margin: the bump's slopes
+    if hi - lo < 3:
+        return None
+    pk, _p = find_peaks(res.smooth[lo:hi])
+    pk = pk[(pk + lo >= i0) & (pk + lo < i1)] + lo
+    if not len(pk):
+        return None
+    # prominence on the trace around it (the whole interval each side)
+    prom = peak_prominences(res.smooth, pk, wlen=2 * int(gap * ENV_FS) + 1)[0]
+    j = int(np.argmax(prom))
+    if prom[j] < MAYBE_PROM * float(np.median(res.prominence)):
+        return None
+    return float(tt[pk[j]])
+
+
 def candidates(res: "Optional[Breaths]") -> "list[dict]":
     """The events the rules flag, in time order: {"kind": "interval" |
     "burst", "t": start (s from the trace start; an interval: the breath
     before it), "t_end" (an interval: the breath after it; a burst: its end),
     "i" (index of the breath, an interval: the one before it), "ratio" (to
-    the median it is compared with)}."""
+    the median it is compared with); an interval also has "maybe" (the time
+    of a possible breath in its middle, possible_breath, or None)}."""
     if res is None or not res.n:
         return []
     long_, large = flags(res)
@@ -585,7 +652,9 @@ def candidates(res: "Optional[Breaths]") -> "list[dict]":
         for i in np.flatnonzero(long_):
             out.append({"kind": "interval", "t": float(res.t_peak[i]),
                         "t_end": float(res.t_peak[i + 1]), "i": int(i),
-                        "ratio": float(iv[i] / med[i]) if med[i] > 0 else float("nan")})
+                        "ratio": float(iv[i] / med[i]) if med[i] > 0 else float("nan"),
+                        "maybe": possible_breath(res, float(res.t_peak[i]),
+                                                 float(res.t_peak[i + 1]))})
     if large.any():
         pr = res.amplitude if len(res.amplitude) == res.n else res.prominence
         m = float(np.median(pr))

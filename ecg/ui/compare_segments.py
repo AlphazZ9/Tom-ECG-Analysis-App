@@ -64,7 +64,11 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("ecg")
 
-_VIEWS = ("rr", "hr", "poincare")
+_VIEWS = ("rr", "hr", "br", "poincare")
+# The breathing view: what a segment keeps of the breaths (Breathing tab)
+BR_TRACE_KEYS = ("t_br", "br_each", "br_trend")
+NO_BREATHS = ("No breaths for these segments: open the Breathing tab "
+              "(after Detect Peaks) to find them")
 
 
 _NO_CONFIG = "(no configuration saved)"
@@ -295,8 +299,10 @@ def tachogram_groups(n: int, comparators: "Optional[list[Optional[int]]]" = None
 def draw_rr_tachograms(fig, segs: "list[dict]", colors: "list[str]",
                        comparators: "Optional[list[Optional[int]]]" = None,
                        names: "Optional[list[str]]" = None, quantity: str = "rr") -> list:
-    """The RR tachograms (*quantity* "rr") or the HR tachograms ("hr": the
-    instantaneous heart rate, 60000 / RR, bpm) of *segs* on *fig*, one after
+    """The RR tachograms (*quantity* "rr"), the HR tachograms ("hr": the
+    instantaneous heart rate, 60000 / RR, bpm) or the breathing rate ("br":
+    each breath's rate, faint, under the running median of 9 breaths, the
+    breaths found on the Breathing tab) of *segs* on *fig*, one after
     the other (not
     superimposed): the segments of a panel placed end to end in the order
     of their start, a dashed line between them, each with its name, its
@@ -308,17 +314,32 @@ def draw_rr_tachograms(fig, segs: "list[dict]", colors: "list[str]",
     groups = tachogram_groups(len(segs), comparators)
     if not groups:
         return []
+    if quantity == "br" and not any(len(s_.get("t_br", ())) for s_ in segs):
+        ax = fig.add_subplot(111)
+        ax.axis("off")
+        ax.text(0.5, 0.5, NO_BREATHS, ha="center", va="center", fontsize=10,
+                color=PLOT.get("muted", "#888"), transform=ax.transAxes)
+        return [ax]
     axes = list(np.atleast_1d(fig.subplots(len(groups), 1, sharey=True, squeeze=False)).ravel())
+    tkey = "t_br" if quantity == "br" else "t_rr"
     for ax, grp in zip(axes, groups):
         style_axes(ax)
-        order = sorted(grp, key=lambda i: (float(segs[i]["t_rr"][0])
-                                           if len(segs[i]["t_rr"]) else float("inf")))
+        order = sorted(grp, key=lambda i: (float(segs[i][tkey][0])
+                                           if len(segs[i].get(tkey, ())) else float("inf")))
         x0, gap, ticks = 0.0, None, []
         for n_, i in enumerate(order):
             s, c = segs[i], colors[i % len(colors)]
-            t, r = np.asarray(s["t_rr"], dtype=float), np.asarray(s["rr_ms"], dtype=float)
+            if quantity == "br":
+                t = np.asarray(s.get("t_br", ()), dtype=float)
+                r = np.asarray(s.get("br_trend", ()), dtype=float)
+            else:
+                t, r = np.asarray(s["t_rr"], dtype=float), np.asarray(s["rr_ms"], dtype=float)
             if not (len(t) and len(r)):
                 continue
+            if quantity == "br":
+                each = np.asarray(s.get("br_each", ()), dtype=float)
+                if len(each) == len(t):
+                    ax.plot(t - t[0] + x0, each, color=c, lw=0.5, alpha=0.25)
             if quantity == "hr":
                 with np.errstate(divide="ignore", invalid="ignore"):
                     r = np.where(r > 0, 60000.0 / r, np.nan)
@@ -334,7 +355,8 @@ def draw_rr_tachograms(fig, segs: "list[dict]", colors: "list[str]",
                     fontsize=8, color=c, clip_on=False)
             ticks.append((x0, t[0]))
             x0 += span + gap
-        ax.set_ylabel("HR (bpm)" if quantity == "hr" else "RR (ms)", fontsize=9)
+        ax.set_ylabel({"hr": "HR (bpm)", "br": "Breaths / min"}.get(quantity, "RR (ms)"),
+                      fontsize=9)
         if len(groups) > 1:
             ax.set_title(f"{names[grp[1]]} vs {names[grp[0]]}" if len(grp) == 2
                          else names[grp[0]], loc="left", fontsize=9, pad=14)
@@ -1030,7 +1052,7 @@ class CompareSegmentsMixin:
                 _redraw_plot()
 
         for mode, text in (("rr", "RR tachograms"), ("hr", "HR tachograms"),
-                           ("poincare", "Poincaré")):
+                           ("br", "Breathing"), ("poincare", "Poincaré")):
             b = ctk.CTkButton(view_bar, text=text, width=0, command=lambda m=mode: _set_view(m),
                               **{**button_style("secondary"), **toggle_style(mode == "rr")})
             b.pack(side="left", padx=(0, SPACE_S))
@@ -1117,30 +1139,51 @@ class CompareSegmentsMixin:
         def _metrics_now(segs: "list[dict]") -> "list[tuple[str, str, str]]":
             """The table's metrics: the Breathing rows too once the segments
             carry them (breaths found on the Breathing tab)."""
+            from ecg.experimental.breath_hr import COUPLING_METRICS
             from ecg.experimental.respiration import BREATH_METRICS
             if any("br_n" in s_ for s_ in segs):
-                return _METRICS + list(BREATH_METRICS)
+                return _METRICS + list(BREATH_METRICS) + list(COUPLING_METRICS)
             return list(_METRICS)
 
         def _add_breathing(segs: "list[dict]") -> bool:
             """Each segment's breathing metrics, from the breaths of the
             Breathing tab when they were found on the current peaks; True
             when added (any former ones are removed otherwise)."""
+            from ecg.experimental.breath_hr import COUPLING_METRICS, coupling, coupling_metrics
             from ecg.experimental.respiration import BREATH_METRICS, breath_metrics
+            from ecg.experimental.respiration import rate_series as resp_rate_series
             br = getattr(self.analysis, "breathing", None)
             det = getattr(self, "detection", None)
             rp_now = getattr(det, "rpeaks_ok", None)
             n_now = 0 if rp_now is None else len(rp_now)
             ok = br is not None and getattr(self.analysis, "breathing_basis", None) == n_now
+            if ok:
+                from ecg.ui.tab_breathing import rate_trend
+                review_all = getattr(self.analysis, "breathing_review", None) or []
+                t_all, each_all = resp_rate_series(br, review_all)
+                _t2, trend_all = rate_trend(br, review=review_all)
             for s_ in segs:
-                for key, _n, _u in BREATH_METRICS:
+                for key in [*(k for k, _n, _u in [*BREATH_METRICS, *COUPLING_METRICS]),
+                            *BR_TRACE_KEYS]:
                     s_.pop(key, None)
                 if ok:
+                    # the rate of the breaths inside the segment (Breathing view)
+                    m_ = ((t_all >= float(s_.get("t_lo", 0.0)))
+                          & (t_all < float(s_.get("t_hi", 0.0))))
+                    s_["t_br"], s_["br_each"] = t_all[m_], each_all[m_]
+                    s_["br_trend"] = trend_all[m_]
                     # without the events excluded on the Breathing tab
-                    s_.update(breath_metrics(br, float(s_.get("t_lo", 0.0)),
-                                             float(s_.get("t_hi", 0.0)),
-                                             review=getattr(self.analysis,
-                                                            "breathing_review", None) or []))
+                    review = getattr(self.analysis, "breathing_review", None) or []
+                    lo_, hi_ = float(s_.get("t_lo", 0.0)), float(s_.get("t_hi", 0.0))
+                    s_.update(breath_metrics(br, lo_, hi_, review=review))
+                    # the heart with the breathing: RSA, the lag
+                    fs_ = getattr(getattr(self, "signal", None), "fs", None)
+                    if fs_:
+                        try:
+                            s_.update(coupling_metrics(coupling(br, rp_now, float(fs_),
+                                                                review, lo_, hi_)))
+                        except Exception as exc:     # the other rows stay
+                            log.debug("compare: breathing coupling: %s", exc)
             return ok
 
         def _refresh_breathing_rows() -> None:
@@ -1153,6 +1196,8 @@ class CompareSegmentsMixin:
             if res_ is not None:
                 res_.metrics = _metrics_now(_state["segs"])
             _render_comparison()
+            if _view["mode"] == "br":
+                _redraw_plot()
         self._refresh_compare_breathing = _refresh_breathing_rows
 
         def _fmt(v: "Any") -> str:
@@ -1389,7 +1434,7 @@ class CompareSegmentsMixin:
             res_.comparators, res_.cmps, res_.flags = list(comps), cmps, flags
             _render_comparison()
             # Pairs draws one tachogram panel per pair, the other modes one.
-            if _view["mode"] in ("rr", "hr"):
+            if _view["mode"] in ("rr", "hr", "br"):
                 _redraw_plot()
 
         cb_ref.configure(command=_on_ref_pick)
@@ -1643,15 +1688,19 @@ class CompareSegmentsMixin:
             n_rows = -(-len(segs_) // p_cols)
             n_tacho = len(tachogram_groups(len(segs_), res_.comps))
             written = []
-            for suffix, figsize, draw in (
-                    ("_tachograms", (10, 4 if n_tacho == 1 else 3 * n_tacho),
+            figs = [("_tachograms", (10, 4 if n_tacho == 1 else 3 * n_tacho),
                      _rr_drawer(segs_, colors, res_.comps)),
                     ("_hr_tachograms", (10, 4 if n_tacho == 1 else 3 * n_tacho),
-                     _rr_drawer(segs_, colors, res_.comps, "hr")),
-                    ("_poincare", (4 * p_cols, 4.6 * n_rows),
-                     lambda fig: draw_poincare_set(fig, segs_, colors, title=_subject(),
-                                                   jitter=self._compare_jitter,
-                                                   ncols=p_cols))):
+                     _rr_drawer(segs_, colors, res_.comps, "hr"))]
+            # the breathing rate, once the breaths are found (Breathing tab)
+            if any(len(s_.get("t_br", ())) for s_ in segs_):
+                figs.append(("_breathing", (10, 4 if n_tacho == 1 else 3 * n_tacho),
+                             _rr_drawer(segs_, colors, res_.comps, "br")))
+            figs.append(("_poincare", (4 * p_cols, 4.6 * n_rows),
+                         lambda fig: draw_poincare_set(fig, segs_, colors, title=_subject(),
+                                                       jitter=self._compare_jitter,
+                                                       ncols=p_cols)))
+            for suffix, figsize, draw in figs:
                 out = base + suffix + ext
                 try:
                     # On white with the publication style, whatever the theme.

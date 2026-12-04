@@ -271,3 +271,35 @@ def test_a_breathing_that_speeds_up_keeps_one_breath_per_cycle():
     fast = r.t_peak > 600.5
     assert int(fast.sum()) >= 0.95 * len(tb)               # was about half
     assert abs(int((~fast).sum()) - len(ta)) <= 2
+
+
+def test_a_brief_speed_up_keeps_one_breath_per_cycle():
+    # a stimulation: 8 s at twice the rhythm of the minute around it. The
+    # spacing set by that minute dropped every other breath; those in the
+    # middle of two breaths, as prominent, come back.
+    xa, pa, ta = _trace(dur=60.0, breath_hz=1.1, seed=4)
+    xb, pb, tb = _trace(dur=8.0, breath_hz=2.2, seed=5)
+    xc, pc, tc = _trace(dur=60.0, breath_hz=1.1, seed=6)
+    na, nb = len(xa), len(xb)
+    x = np.r_[xa, xb, xc]
+    pk = np.r_[pa, pb + na, pc + na + nb]
+    r = detect_breaths(x, FS, pk)
+    fast = (r.t_peak > 60.2) & (r.t_peak < 67.8)
+    assert int(fast.sum()) >= len(tb) - 2                    # was about half
+    assert abs(int((~fast).sum()) - len(ta) - len(tc)) <= 3  # nothing added elsewhere
+
+
+def test_a_weak_breath_in_a_long_interval_is_offered():
+    from ecg.experimental.respiration import candidates
+    x, pk, t_b = _trace(dur=40.0, breath_hz=1.0, seed=7)
+    x0, _pk, _tb = _trace(dur=40.0, breath_hz=1.0, seed=7, amp=0.0)   # same, no burst
+    weak = float(t_b[20])
+    a, b = int((weak - 0.06) * FS), int((weak + 0.06) * FS)
+    x[a:b] = x0[a:b] + 0.12 * (x[a:b] - x0[a:b])       # that burst at 12 % of its size
+    r = detect_breaths(x, FS, pk)
+    assert np.min(np.abs(r.t_peak - weak)) > 0.5      # left out by the detection
+    long_iv = [c for c in candidates(r) if c["kind"] == "interval"]
+    assert len(long_iv) == 1 and long_iv[0]["maybe"] == pytest.approx(weak, abs=0.1)
+    # none offered where the bursts are all there
+    x, pk, _t = _trace(dur=40.0, breath_hz=1.0, seed=7)
+    assert all(c.get("maybe") is None for c in candidates(detect_breaths(x, FS, pk)))

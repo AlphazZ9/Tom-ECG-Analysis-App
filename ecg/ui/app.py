@@ -46,6 +46,9 @@ if not hasattr(np, "trapz"):
 
 from PIL import Image, ImageTk
 from ecg.io.session import session_exists
+# Before any button is made: customtkinter 6 on macOS / Tk 9 drops clicks.
+from ecg.ui import ctk_compat
+ctk_compat.apply()
 from ecg.ui.theme import (
     THEME, apply_theme_config, NK_AVAILABLE, APP_ICON_PATH, APP_ICON_DIR, APP_ICON_ICO, PANEL, BLUE, GREEN, BG, BORDER,
 )
@@ -184,6 +187,12 @@ class ECGApp(
         # text entry, where Left/Right must move the text cursor instead).
         self.bind("<Left>",  lambda e: None if self._typing_in_entry() else self._kb_navigate(-1))
         self.bind("<Right>", lambda e: None if self._typing_in_entry() else self._kb_navigate(+1))
+        # Breathing review: K keep, E exclude, A add the possible breath, U undo
+        # (the tab checks it is the one shown)
+        for key in "keau":
+            for k in (key, key.upper()):
+                self.bind(f"<KeyPress-{k}>", lambda e, k=key: None if self._typing_in_entry()
+                          else self._breathing_key(k))
 
         # No sidebar and no right panel: the context strip and the tabs take
         # the whole width. What they held lives in the header (file chip ->

@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from ecg.core.models import event_kind_label
 from ecg.ui.state import MIN_VIEW_WINDOW_S
 from ecg.ui.theme import AMBER, BLUE_DARK, BORDER, MUTED, TEXT
-from ecg.ui.tab_keys import TAB_DETECTION
+from ecg.ui.tab_keys import TAB_BREATHING, TAB_DETECTION
 
 if TYPE_CHECKING:
     from ecg.ui.app import ECGApp
@@ -30,10 +30,15 @@ class NavigationController:
         self._overview_dragging = False   # plain instance attr, mirrors wave_editor.py's _drag_key
 
     def kb_navigate(self, direction: int) -> None:
-        """Keyboard left/right arrow navigation — only active on Detection tab."""
+        """Keyboard left/right arrow navigation: the detail view on the
+        Detection tab, the flagged events (or the trace) on Breathing."""
         app = self.app
         try:
-            if app.tabs.get() != TAB_DETECTION:
+            tab = app.tabs.get()
+            if tab == TAB_BREATHING and hasattr(app, "_breathing_key"):
+                app._breathing_key("Left" if direction < 0 else "Right")
+                return
+            if tab != TAB_DETECTION:
                 return
         except Exception:
             return

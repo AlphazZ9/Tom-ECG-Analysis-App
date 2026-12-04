@@ -290,7 +290,21 @@ def test_breathing_rows_once_breaths_are_found(tab):
     assert ("br_rate", "Breathing rate (median)", "/min") in list(res.metrics)
     from ecg.io.segment_export import comparison_frame
     assert any("Breathing rate" in str(v) for v in comparison_frame(res).iloc[:, 0])
+    # the Breathing view: each segment's breathing rate, end to end
+    s0, s1 = res.segs
+    assert np.all((s0["t_br"] >= 0) & (s0["t_br"] < 300)) and len(s1["br_trend"]) > 100
+    assert np.nanmedian(s1["br_trend"]) == pytest.approx(180, abs=1)
+    from matplotlib.figure import Figure
+    from ecg.ui.compare_segments import draw_rr_tachograms
+    fig = Figure()
+    axes = draw_rr_tachograms(fig, res.segs, ["b", "r"], quantity="br")
+    assert axes[0].get_ylabel() == "Breaths / min"
+    assert len(axes[0].lines) >= 4                 # each breath + the trend, per segment
     # breaths found on other peaks: not used for a new run
     app.analysis.breathing_basis = 3
     _run(app, frame, [("S1", 0, 300), ("S2", 300, 600)])
     assert "br_rate" not in app.analysis.last_comparison.segs[0]
+    assert "t_br" not in app.analysis.last_comparison.segs[0]
+    fig = Figure()
+    ax = draw_rr_tachograms(fig, app.analysis.last_comparison.segs, ["b", "r"], quantity="br")[0]
+    assert "open the Breathing tab" in ax.texts[0].get_text()

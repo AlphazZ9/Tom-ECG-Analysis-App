@@ -411,8 +411,13 @@ the median RR in more than 0.5 % of the pairs), and an SD1 more than 1.5× its
 value without the 2 % most extreme pairs — a few missed or extra beats drive
 it: check the peaks before using that segment.
 
-**RR tachograms / HR tachograms / Poincaré** switches the plot (HR = 60000 / RR,
-in bpm, laid out like the RR ones; **Figures…** saves both). The tachograms are
+**RR tachograms / HR tachograms / Breathing / Poincaré** switches the plot
+(HR = 60000 / RR, in bpm, laid out like the RR ones; **Figures…** saves both).
+**Breathing** draws each segment's breathing rate the same way: each breath's
+rate faint, the running median of 9 breaths in the segment's colour, its mean
+dashed, the events excluded on the Breathing tab left out. It needs the
+breaths found on the current peaks (open the Breathing tab once); **Figures…**
+then also saves it (*_breathing*). The tachograms are
 drawn one after the other on one plot, in time order (Pre then Post, a dashed
 line between them, each labelled with its name and window, its mean RR as a
 dashed line), except when **Δ %
@@ -1448,8 +1453,10 @@ data for your strain and experimental conditions.
 ## Breathing tab
 
 The **Breathing** tab (still being developed) finds the breaths in the ECG
-trace. It is kept apart from the other analyses: the breaths are not saved in
-the session, and only Compare segments uses them (below). Opening the tab
+trace. It is kept apart from the other analyses: only Compare segments and
+the group table use the breaths (below), and the session keeps the settings,
+your decisions and your edits (the breaths are found again from them).
+Opening the tab
 after **Detect Peaks** finds them, with the settings auto-tuned for the
 recording; ● on the tab head says they were found on the current peaks, ◆ on
 earlier ones (**Find breaths** again).
@@ -1457,17 +1464,39 @@ earlier ones (**Find breaths** again).
 The tab shows, on one line, the settings (band, blanking, k), **Auto-tune**,
 **Find breaths**, **Export CSV…** and **?** (how the breaths are found, the
 settings chosen, the rules below); then the summary tiles (breaths, median
-rate, interval CV and RMSSD, burst duration, events to review) and one view at
-a time:
+rate, interval CV and RMSSD, burst duration, **HR swing / breath**, events to
+review) and one view at a time:
 - **Trace**: 10 s of ECG with each breath's burst shaded, over the activity
   envelope (grey: the EMG activity, the beats taken out; blue: smoothed) with
   one dot at the top of each burst (◀ ▶ move 10 s, ◀◀ ▶▶ 1 min; the toolbar
   zooms);
 - **Rate over time**: the breathing rate (a line: the median of 9 breaths,
   over the faint rate of each breath, 60 / its interval) with the heart rate
-  (5 s running median); click a time to see the trace there;
+  (5 s running median) and the median rate of the whole recording (dashed;
+  **Median** shows or hides it). **All / 30 min / 10 min / 2 min** set the
+  span shown (◀ ▶ move half of it), the mouse wheel zooms in and out around
+  the cursor, and the rate axis fits what is shown; click a time to see the
+  trace there;
 - **Distributions**: the breath intervals and the burst amplitudes (log
-  scale), each with the threshold that flags an event.
+  scale), each with the threshold that flags an event;
+- **Around events**: the breathing rate and the heart rate around each
+  event, an annotation's start (a stimulation, an injection; **Events**
+  chooses the label, *All* takes every annotation). **Before (s)** and
+  **After (s)** set the windows (30 s and 60 s by default). One faint line per
+  event, the median ± MAD over the events in bold, the event's median
+  duration shaded; each graph's title gives the median before → after, the
+  median change and the paired two-sided Wilcoxon test (an event counts for a
+  rate when 80 % of both windows have it; the excluded intervals are left
+  out). **Export events CSV…** writes one line per event (before, after,
+  change, whether it counts).
+
+**The heart with the breathing.** The **HR swing / breath** tile is the
+respiratory sinus arrhythmia: in each breath cycle (one breath to the next,
+at least 3 beats) the beat-to-beat heart rate's maximum minus its minimum,
+the median over the cycles. Its note gives the lag at which the heart rate
+follows the breathing rate (their cross-correlation over the slow changes,
+10 s averages, within ±30 s; negative: the heart rate leads) and their
+correlation there.
 
 **Breaths edited by you.** A noisy stretch can give a false breath, a weak
 one can be missed. Press **Edit breaths** (above the graph, it turns orange):
@@ -1493,13 +1522,23 @@ breath, or noise from a movement or the cable). The tab does not decide what
 they are: each one stays in the analysis until you exclude it. The **Review**
 bar under the views shows them one at a time (◀ ▶, or click the *To review*
 tile), in the middle of the trace: **Keep in the analysis** or **Exclude**,
-**Undo** to look at it again. An excluded interval leaves the interval
+**Undo** to look at it again. When a long interval has a weak bump of
+activity in its middle (at least a tenth of the usual breath's prominence),
+it is circled in orange as a **possible breath ?** and **Add the possible
+breath** adds it (an edit, undone with *Undo edit*): the interval, split in
+two, is no longer flagged. The keyboard does the same: **K** keep, **E**
+exclude, **A** add the possible breath, **U** undo, **◀ ▶** (arrow keys) the
+previous / next event. **Keep all left** and **Exclude all left** decide
+every event still to review at once (excluding asks first). An excluded interval leaves the interval
 statistics (rate, mean, SD, CV, RMSSD; no successive difference across it);
 an excluded burst leaves every statistic, with the two intervals it bounds
 (not bridged). The tiles, the Rate over time and Compare segments follow;
 *Breath events excluded (n)* says how many. The decisions are kept for the
-recording open (by time, so finding the breaths again keeps them); they are
-not saved in the session.
+recording open (by time, so finding the breaths again keeps them).
+**Save Session** keeps the settings the breaths were found with, these
+decisions and the breaths edited by hand; on restore, the breaths are found
+again with those settings when the tab opens, and the decisions and edits
+apply as before.
 
 On subcutaneous leads each breath shows as a short burst of fast, small
 activity between the beats (the respiratory muscles). The tab band-passes
@@ -1510,6 +1549,9 @@ from all its harmonics, so slow breathing is not mistaken for twice its rate)
 and keeps one burst per cycle. The smallest spacing allowed between two
 breaths follows the rhythm of each minute of the recording, so a breathing
 that speeds up a lot over a long recording still gets one breath per burst.
+Where it speeds up for a few seconds only (a stimulation, an arousal: twice
+the rhythm of the minute around it), a peak that falls in the middle of two
+breaths and is at least half as prominent as them is kept as a breath too.
 
 **Settings chosen per recording.** The tab finds them **auto-tuned**: on up
 to four 60 s windows spread over the recording it picks
@@ -1536,9 +1578,15 @@ Still being developed: check the shaded bursts on your recordings.
 Compare segments table gains a **Breathing** section for each segment —
 breathing rate (median and mean), breath interval mean / SD / CV / RMSSD,
 burst duration and amplitude, breaths and breath events excluded (without
-the events you excluded) —
+the events you excluded), the HR swing per breath (RSA, in bpm and %), the
+HR lag to the breathing rate and their correlation —
 with their Δ % like the other rows, and the exports include them. An interval
 counts in a segment when both its breaths lie inside it.
+
+**In the group table.** *Add open recording* (Group tab) writes these
+whole-recording Breathing metrics with the other whole-recording metrics,
+when the breaths were found on the current peaks: the Group tab's *Whole
+recording* analysis compares them between the groups.
 
 ## Tips & troubleshooting
 
