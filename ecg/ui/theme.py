@@ -29,12 +29,8 @@ import matplotlib.pyplot as plt
 log = logging.getLogger("ecg")
 
 # Optional deps (checked at runtime)
-try:
-    import neurokit2 as nk
-    NK_AVAILABLE = True
-except ImportError:
-    nk: Optional[_types.ModuleType] = None
-    NK_AVAILABLE = False
+# neurokit2 is imported on first use (half of the start-up's imports).
+from ecg.lazy_nk import NK_AVAILABLE, nk  # noqa: E402
 
 try:
     import h5py  # type: ignore[import-untyped]
