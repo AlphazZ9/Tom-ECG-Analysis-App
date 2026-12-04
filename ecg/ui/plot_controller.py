@@ -413,8 +413,8 @@ class PlotController:
         # t_start/t_end, which the fast path below handles on every call.
         key = (
             id(time), t_max, id(peaks), len(peaks) if peaks is not None else 0,
-            tuple((a.get("t_start"), a.get("color")) for a in _ann_snap),
-            tuple(p.get("t_start") for p in _noise_snap),
+            tuple((a.get("t_start"), a.get("t_end"), a.get("color")) for a in _ann_snap),
+            tuple((p.get("t_start"), p.get("t_end")) for p in _noise_snap),
         )
 
         cache = self._ov_cache

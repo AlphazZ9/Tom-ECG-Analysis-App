@@ -290,3 +290,19 @@ def test_a_table_past_the_row_limit_drops_annotation_grids_not_the_add(tmp_path,
     sub = tc.loc[tc["subject"].astype(str) == lost[0]]
     assert gd.anchor_lines(sub, 101.1)[1] == gd.ALIGN_NO_GRID
     assert gd.fit_time_course({gd.SHEET_TIME: tc}) == []
+
+
+def test_removing_a_recording_clears_a_sheet_the_user_added_too():
+    """A sheet the user added with subject and file columns loses the
+    recording's rows as the built-in ones do (a numeric subject included);
+    a sheet without those keys is left as it is."""
+    sheets = {
+        gd.SHEET_ANIMALS: pd.DataFrame({"subject": ["245", "246"], "file": ["a.smr", "b.smr"]}),
+        "My notes": pd.DataFrame({"subject": [245.0, 246.0], "file": ["a.smr", "b.smr"],
+                                  "note": ["x", "y"]}),
+        "Free text": pd.DataFrame({"what": ["245 a.smr"]}),
+    }
+    assert gd.remove_recording(sheets, "245", "a.smr")
+    assert list(sheets[gd.SHEET_ANIMALS]["subject"]) == ["246"]
+    assert list(sheets["My notes"]["note"]) == ["y"]
+    assert len(sheets["Free text"]) == 1

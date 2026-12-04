@@ -199,12 +199,13 @@ class AnalysisState:
     # recomputing it when they match (compare_segments._apply_setup).
     last_comparison_run: Optional[dict] = None
     # Breathing tab (ecg.experimental.respiration): the breaths found, the
-    # settings auto-tuned for the recording, and the number of beats they
-    # were found between (a different count = found on earlier peaks). The
+    # settings auto-tuned for the recording, and the R peaks they were found
+    # between (respiration.peaks_basis: count and checksum; different = found
+    # on earlier peaks, even when only one peak moved). The
     # breaths are found again on restore, with breathing_settings.
     breathing: Any = None
     breathing_tuning: Any = None
-    breathing_basis: Optional[int] = None
+    breathing_basis: Optional[tuple] = None
     # The user's decisions on the flagged breathing events (kept / excluded): [{kind, t, ok}]
     # (ecg.experimental.respiration.set_decision); kept by time, for the
     # recording open, so finding the breaths again keeps them.

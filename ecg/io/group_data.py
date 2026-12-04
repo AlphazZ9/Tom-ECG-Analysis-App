@@ -299,11 +299,14 @@ def remove_recording(sheets: "dict[str, pd.DataFrame]", subject: str, file: str)
     (the Animals list included), in place. Returns whether it was there."""
     subject, file = subject_text(subject), str(file)
     was = False
-    for name in SHEETS:
+    # The built-in sheets and any sheet the user added that is keyed the
+    # same way (subject and file columns): no row of it is left behind.
+    for name in list(sheets):
         df = sheets.get(name)
-        if df is None or not len(df):
+        if (df is None or not len(df) or name not in SHEETS
+                and not {"subject", "file"} <= set(map(str, df.columns))):
             continue
-        same = (df["subject"].astype(str) == subject) & (df["file"].astype(str) == file)
+        same = (df["subject"].map(subject_text) == subject) & (df["file"].astype(str) == file)
         if same.any():
             was = True
             sheets[name] = df.loc[~same].reset_index(drop=True)

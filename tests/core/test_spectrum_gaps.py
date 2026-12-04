@@ -68,6 +68,17 @@ def test_analyse_hrv_freq_says_it_averaged_stretches():
     assert spectrum_segments_text(analyse_hrv_freq(pk, FS).attrs) == ""
 
 
+def test_one_stretch_cut_at_an_edge_is_said():
+    """A long excluded run at the window's start leaves one stretch, none
+    left out, but shorter than the window: the note says how much was used."""
+    attrs = {"psd_segments": 1, "psd_segments_left_out": 0,
+             "psd_segments_s": 400.0, "psd_span_s": 599.0}
+    text = spectrum_segments_text(attrs)
+    assert text.startswith("computed on 1 stretch") and "400 of 599 s used" in text
+    attrs["psd_segments_s"] = 599.0
+    assert spectrum_segments_text(attrs) == ""
+
+
 def test_stretches_too_short_are_left_out_or_the_spectrum_withheld():
     pk = _peaks(200.0)
     # A gap every 20 s: stretches of ~17 s, all used with a shorter window

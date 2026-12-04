@@ -300,6 +300,11 @@ def test_a_group_from_saved_sessions_is_held_in_memory(root, tmp_path, sessions,
     assert not list(tmp_path.glob("*.xlsx"))                 # no file written
     labels = [str(w.cget("text")) for w in _walk(frame) if isinstance(w, ctk.CTkLabel)]
     assert any("BNST (not saved)" in t and "2 animals" in t for t in labels)
+    # The page rebuilt (a theme change): the table only in memory comes back.
+    frame.destroy()
+    app, frame = _page(root, st)
+    labels = [str(w.cget("text")) for w in _walk(frame) if isinstance(w, ctk.CTkLabel)]
+    assert any("BNST (not saved)" in t and "2 animals" in t for t in labels)
     # A group set in memory, then Save as Excel… writes it.
     combos = [w for w in _walk(frame) if isinstance(w, ctk.CTkComboBox) and w.cget("width") == 130]
     combos[0].set("CNO")
@@ -442,13 +447,18 @@ def test_breathing_metrics_go_to_the_whole_recording_sheet(tmp_path, monkeypatch
     app.detection = NS(rpeaks_ok=pk)
     app.analysis.breathing = detect_breaths(x, BFS, pk)
     app.analysis.breathing_review = []
-    app.analysis.breathing_basis = len(pk)
+    from ecg.experimental.respiration import peaks_basis
+    app.analysis.breathing_basis = peaks_basis(pk)
     rows = breathing_rows(app)
     assert {r.key for r in rows} >= {"br_rate", "br_n", "rsa_bpm", "hr_lag_s"}
     p = str(tmp_path / "g.xlsx")
     TabGroupMixin._add_open_recording_to_group_table(app, p)
     whole = gd.read_sheets(p)[gd.SHEET_WHOLE]
     assert whole.iloc[0]["Breathing rate (median) (/min)"] == pytest.approx(120, abs=5)
-    # found on other peaks: left out
-    app.analysis.breathing_basis = len(pk) - 1
-    assert breathing_rows(app) == []
+    # found on other peaks: left out, even when only one peak moved
+    moved = np.array(pk).copy()
+    moved[len(moved) // 2] += 3
+    app.detection = NS(rpeaks_ok=moved)
+    assert len(moved) == len(pk) and breathing_rows(app) == []
+    app.detection = NS(rpeaks_ok=pk)
+    assert breathing_rows(app)

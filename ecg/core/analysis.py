@@ -516,10 +516,13 @@ def spectrum_segments_text(attrs: "Optional[dict]") -> str:
     spectrum hrv_spectrum_gapped cut at long excluded runs; '' otherwise."""
     a = attrs or {}
     n = int(a.get("psd_segments", 1) or 1)
-    if n <= 1 and not a.get("psd_segments_left_out"):
-        return ""
     used, span = float(a.get("psd_segments_s", 0.0)), float(a.get("psd_span_s", 0.0))
     left = int(a.get("psd_segments_left_out", 0) or 0)
+    # One stretch, nothing left out, but shorter than the window: a long
+    # excluded run at its start or end was cut off, and that is said too.
+    cut = span > 0 and used < span - 1.0
+    if n <= 1 and not left and not cut:
+        return ""
     how = f"averaged over {n} stretches" if n != 1 else "computed on 1 stretch"
     text = (f"{how} between runs of excluded RR intervals > "
             f"{MouseECG.SPECTRAL_MAX_GAP_S:g} s (noisy regions, long artifacts): "

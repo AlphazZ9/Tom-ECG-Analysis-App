@@ -162,10 +162,39 @@ def test_the_tab_legend_gives_the_heads_the_room(root):
     assert bar._legend_compact and last.winfo_width() == last.winfo_reqwidth()
     root.geometry("2000x200+0+0")
     _pump(root)
-    assert not bar._legend_compact
+    assert not bar._legend_compact and not bar._legend_hidden
     assert all(t.winfo_ismapped() for _g, t in bar._legend)
     from ecg.ui.tabbar import HEAD_PAD
     assert bar._head_pad == HEAD_PAD
+    # the legend, put back, still docks right of the heads
+    assert bar._legend_frame.winfo_x() > last.winfo_x()
+
+
+def test_the_legend_goes_when_even_its_glyphs_squeeze_the_heads(root):
+    """Nine tabs in a wide font (DejaVu Sans, the Linux fallback) did not
+    fit 1280 px beside the legend's glyphs: the last head was cut (59 of
+    107 px). The legend then goes, the heads keep their width, and it comes
+    back on a wider window."""
+    from ecg.ui.tab_keys import TAB_ORDER
+    from ecg.ui.tabbar import TabBar
+    root.geometry("1280x200+0+0")
+    bar = TabBar(root)
+    bar.pack(fill="both", expand=True)
+    for n in TAB_ORDER:
+        bar.add(n)
+    _pump(root)
+    heads = sum(h["head"].winfo_reqwidth() for h in bar._heads.values())
+    # the narrowest bar where the heads fit only without the legend
+    width = heads + 16 + 10
+    root.geometry(f"{width}x200+0+0")
+    _pump(root)
+    last = bar._heads[TAB_ORDER[-1]]["head"]
+    assert bar._legend_hidden and not bar._legend_frame.winfo_ismapped()
+    assert last.winfo_width() == last.winfo_reqwidth()
+    root.geometry("2000x200+0+0")
+    _pump(root)
+    assert not bar._legend_hidden and bar._legend_frame.winfo_ismapped()
+    assert bar._legend_frame.winfo_x() > last.winfo_x()
 
 
 def test_placeholders_wait_for_their_tab_while_the_app_builds(root):

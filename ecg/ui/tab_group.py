@@ -116,7 +116,7 @@ def breathing_rows(app: "Any") -> "list[Any]":
     an = getattr(app, "analysis", None)
     res = getattr(an, "breathing", None)
     rp = getattr(getattr(app, "detection", None), "rpeaks_ok", None)
-    if res is None or rp is None or getattr(an, "breathing_basis", None) != len(rp):
+    if res is None or rp is None or getattr(an, "breathing_basis", None) != resp.peaks_basis(rp):
         return []
     review = list(getattr(an, "breathing_review", None) or [])
     vals = resp.breath_metrics(res, review=review)
@@ -688,6 +688,10 @@ class TabGroupMixin:
         def _show(sheets: "Optional[dict]") -> None:
             """The table *sheets* (None: none) in every card."""
             data["sheets"] = sheets
+            # A table only in memory (from saved sessions, not saved as
+            # Excel yet) is kept with the page's choices: a rebuild of the
+            # page (theme change) shows it again, with its edits.
+            st["mem_sheets"] = sheets if not st["path"] else None
             data["animals"] = None if sheets is None else gd.animals_frame(sheets)
             data["res"] = None
             _summary()
@@ -1175,3 +1179,5 @@ class TabGroupMixin:
         # page rebuilt) comes back.
         if st["path"] and os.path.exists(st["path"]):
             _load(st["path"], quiet=True)
+        elif not st["path"] and st.get("mem_sheets") is not None:
+            _show(st["mem_sheets"])

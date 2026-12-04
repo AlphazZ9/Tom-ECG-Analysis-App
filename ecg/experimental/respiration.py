@@ -610,6 +610,17 @@ MAYBE_PROM = 0.1        # a possible breath: ≥ this share of the median promin
 # (only offered to the user, who adds it or not: lenient)
 
 
+def peaks_basis(rpeaks: "Optional[Sequence[int]]") -> "tuple[int, int]":
+    """The R peaks the breaths were found between, as (count, checksum): a
+    peak moved or replaced changes it even when the count stays (the QRS
+    blanking, the heart rate and the coupling follow the peaks)."""
+    import zlib
+    if rpeaks is None:
+        return (0, 0)
+    a = np.ascontiguousarray(np.asarray(rpeaks, dtype=np.int64))
+    return (int(a.size), zlib.crc32(a.tobytes()))
+
+
 def possible_breath(res: Breaths, t_a: float, t_b: float) -> "Optional[float]":
     """The time (s) of the most prominent bump of the smoothed activity in the
     middle of a long interval (30–70 % of it), when it reaches MAYBE_PROM of

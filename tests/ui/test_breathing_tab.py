@@ -357,3 +357,43 @@ def test_around_events_and_the_hr_swing_tile(root, tmp_path):
     assert not app._slots["breathing"].fig.axes[0].axison
     app._breathing_show("Trace")
     assert not app._br_evt_nav.winfo_manager()
+
+
+def test_the_rate_median_leaves_the_excluded_intervals_out(monkeypatch):
+    """The dashed median of the rate is of the rates drawn: the excluded
+    intervals are in neither (here the slow first half, excluded)."""
+    from matplotlib.figure import Figure
+    from ecg.experimental import respiration as resp
+    from ecg.ui.tab_breathing import draw_rate
+    t = np.concatenate([np.arange(0.0, 81.0, 1.0), 80.0 + np.arange(0.5, 20.0, 0.5)])
+    n = len(t)
+    res = resp.Breaths(t_peak=t, t_on=t - 0.05, t_off=t + 0.05, prominence=np.ones(n),
+                       env_t=np.arange(0, 101.0, 0.01), envelope=np.zeros(10100),
+                       smooth=np.zeros(10100), dominant_hz=1.5, amplitude=np.ones(n))
+    i_ok = np.ones(n - 1, bool)
+    i_ok[:80] = False                                 # the 60 /min part excluded
+    monkeypatch.setattr(resp, "kept", lambda r, review: (np.ones(n, bool), i_ok, 80))
+    fig = Figure()
+    draw_rate(fig, res, t0=0.0, review=[{"x": 1}])
+    line = next(l for l in fig.axes[0].lines if l.get_linestyle() == "--")
+    assert line.get_ydata()[0] == pytest.approx(120.0)
+    assert res.rate_bpm == pytest.approx(60.0)        # the old line: all intervals
+
+
+def test_a_toolbar_zoom_click_on_the_rate_is_not_a_selection(root):
+    """With the toolbar's zoom or pan on, a click on the rate is the
+    toolbar's: the view stays on the rate."""
+    x, pk, _t_b = _trace(dur=200.0)
+    app = _app(root, x, pk)
+    app._breathing_on_open()
+    _wait(root, lambda: app.analysis.breathing is not None)
+    app._breathing_show("Rate over time")
+    tb = app._slots["breathing"]._toolbar
+    tb.zoom()                                       # zoom mode on
+    try:
+        app._breathing_click(SimpleNamespace(inaxes=object(), xdata=150.0, button=1))
+        assert app._br_which == "Rate over time"
+    finally:
+        tb.zoom()                                   # off again
+    app._breathing_click(SimpleNamespace(inaxes=object(), xdata=150.0, button=1))
+    assert app._br_which == "Trace"
