@@ -411,8 +411,13 @@ the median RR in more than 0.5 % of the pairs), and an SD1 more than 1.5× its
 value without the 2 % most extreme pairs — a few missed or extra beats drive
 it: check the peaks before using that segment.
 
-**RR tachograms / HR tachograms / Poincaré** switches the plot (HR = 60000 / RR,
-in bpm, laid out like the RR ones; **Figures…** saves both). The tachograms are
+**RR tachograms / HR tachograms / Breathing / Poincaré** switches the plot
+(HR = 60000 / RR, in bpm, laid out like the RR ones; **Figures…** saves both).
+**Breathing** draws each segment's breathing rate the same way: each breath's
+rate faint, the running median of 9 breaths in the segment's colour, its mean
+dashed, the events excluded on the Breathing tab left out. It needs the
+breaths found on the current peaks (open the Breathing tab once); **Figures…**
+then also saves it (*_breathing*). The tachograms are
 drawn one after the other on one plot, in time order (Pre then Post, a dashed
 line between them, each labelled with its name and window, its mean RR as a
 dashed line), except when **Δ %
