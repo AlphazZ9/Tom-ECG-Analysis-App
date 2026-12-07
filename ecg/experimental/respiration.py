@@ -575,7 +575,7 @@ BREATH_METRICS: "list[tuple[str, str, str]]" = [
     ("br_burst_ms", "Breath burst duration",     "ms"),
     ("br_amp",      "Breath burst amplitude",    ""),
     ("br_n",        "Breaths (n)",               ""),
-    ("br_excluded", "Breath events excluded (n)", ""),
+    ("br_excluded", "Breaths in noise (n)",      ""),
 ]
 
 
@@ -629,16 +629,73 @@ def flags(res: Breaths) -> "tuple[np.ndarray, np.ndarray]":
     return long_, large
 
 
-# ── the events flagged, included or excluded by the user ──────────
+# ── the doubts, and what is left out of the analysis ──────────────
 # The rules above only flag: a long interval can be a missed burst or a real
-# gap, a large burst a deep breath or noise (a movement, the cable). The user
-# looks at each one and keeps it in the analysis or excludes it; until then
-# it is kept. The decisions are kept by time (a list of {"kind", "t", "ok"},
-# ok True: included, False: excluded), so they survive finding the breaths
-# again with other settings. An excluded interval leaves the interval
-# statistics; an excluded burst leaves every statistic, with the two
-# intervals it bounds (not bridged).
-MATCH_S = 0.25          # a decision applies to the event of its kind within this
+# gap, a large burst a deep breath or noise (a movement, the cable). They are
+# doubts for the user to look at, nothing more: every breath is in the
+# analysis unless the user marks the stretch as noise (an annotation among
+# the edits, {"op": "noise", "t_start", "t_end"}, seconds from the trace
+# start). In a noise stretch, a breath whose peak lies in it leaves every
+# statistic, an interval that touches it leaves the interval statistics.
+#
+# Sessions of earlier versions kept a decision per flagged event instead
+# ({"kind", "t", "ok"}, the "review"): an excluded one still counts, as the
+# noise over that event (legacy_noise), and the Breathing tab turns them
+# into noise stretches.
+MATCH_S = 0.25          # an old decision applies to the event of its kind within this
+NOISE_OP = "noise"
+
+
+def noise_spans(items: "Optional[Sequence[dict]]") -> "list[tuple[float, float]]":
+    """The noise stretches (start, end), s from the trace start, among
+    *items* (edits; anything else in the list is ignored)."""
+    out = []
+    for e in items or ():
+        if e.get("op") == NOISE_OP:
+            try:
+                a, b = float(e["t_start"]), float(e["t_end"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if np.isfinite(a) and np.isfinite(b) and b > a:
+                out.append((a, b))
+    return sorted(out)
+
+
+def legacy_noise(res: "Optional[Breaths]", review: "Optional[Sequence[dict]]"
+                 ) -> "list[dict]":
+    """The noise stretches that stand for the events an older session
+    excluded: a burst, its own span (the breath and its two intervals out);
+    an interval, the time strictly between its two breaths (the interval
+    out, the breaths in)."""
+    out: "list[dict]" = []
+    if res is None or not review:
+        return out
+    for c in candidates(res):
+        if decision(c, review) is not False:
+            continue
+        if c["kind"] == "burst":
+            a, b = c["t"], c["t_end"]
+        else:
+            gap = c["t_end"] - c["t"]
+            a, b = c["t"] + 0.01 * gap, c["t_end"] - 0.01 * gap
+        out.append({"op": NOISE_OP, "t_start": round(float(a), 4),
+                    "t_end": round(float(b), 4)})
+    return out
+
+
+def exclusions(analysis: Any) -> "list[dict]":
+    """What leaves breaths out of the analysis for *analysis* (an
+    AnalysisState): its noise stretches, and the decisions of an older
+    session not turned into noise yet. What kept, breath_metrics,
+    rate_series and the coupling take as *review*."""
+    edits = list(getattr(analysis, "breathing_edits", None) or [])
+    review = list(getattr(analysis, "breathing_review", None) or [])
+    return review + [e for e in edits if e.get("op") == NOISE_OP]
+
+
+def in_noise(c: dict, spans: "Sequence[tuple[float, float]]") -> bool:
+    """A flagged event touched by a noise stretch (its doubt settled)."""
+    return any(c["t"] < b and c["t_end"] > a for a, b in spans)
 
 
 MAYBE_PROM = 0.1        # a possible breath: ≥ this share of the median prominence
@@ -740,33 +797,29 @@ def set_decision(review: "list[dict]", cand: "dict", ok: "Optional[bool]") -> No
 def kept(res: Breaths, review: "Optional[Sequence[dict]]"
          ) -> "tuple[np.ndarray, np.ndarray, int]":
     """(breath in the analysis, per breath; interval in the analysis, per
-    interval; number of events excluded)."""
+    interval; number of breaths left out). *review*: the exclusions (see
+    exclusions): noise stretches, and an older session's decisions."""
     n = res.n
     b_ok, i_ok = np.ones(n, bool), np.ones(max(0, n - 1), bool)
-    n_excl = 0
-    for c in candidates(res):
-        if decision(c, review) is not False:
-            continue
-        n_excl += 1
-        i = c["i"]
-        if c["kind"] == "interval":
-            i_ok[i] = False
-        else:
-            b_ok[i] = False
-            if i - 1 >= 0:
-                i_ok[i - 1] = False
-            if i < n - 1:
-                i_ok[i] = False
-    return b_ok, i_ok, n_excl
+    spans = noise_spans(review) + noise_spans(legacy_noise(res, [
+        d for d in review or () if d.get("op") is None]))
+    tp = res.t_peak
+    for a, b in spans:
+        b_ok &= ~((tp >= a) & (tp <= b))
+        if n > 1:
+            i_ok &= ~((tp[:-1] < b) & (tp[1:] > a))
+    if n > 1:
+        i_ok &= b_ok[:-1] & b_ok[1:]
+    return b_ok, i_ok, int((~b_ok).sum())
 
 
 def breath_metrics(res: "Optional[Breaths]", t_lo: float = 0.0,
                    t_hi: "Optional[float]" = None,
                    review: "Optional[Sequence[dict]]" = None) -> "dict[str, float]":
     """BREATH_METRICS of the breaths whose peak lies in [t_lo, t_hi) (seconds
-    from the start of the trace; t_hi None = its end), without the events the
-    user excluded (*review*). An interval counts when both its breaths are
-    inside; nan where too few breaths."""
+    from the start of the trace; t_hi None = its end), without the breaths
+    and intervals in noise (*review*: see exclusions). An interval counts
+    when both its breaths are inside; nan where too few breaths."""
     out = {k: float("nan") for k, _n, _u in BREATH_METRICS}
     if res is None or not res.n:
         out["br_n"] = 0.0
@@ -775,10 +828,7 @@ def breath_metrics(res: "Optional[Breaths]", t_lo: float = 0.0,
     hi = float(res.env_t[-1]) if t_hi is None else float(t_hi)
     inside = (res.t_peak >= t_lo) & (res.t_peak < hi)
     b_ok, i_ok, _n = kept(res, review)
-    # events excluded in the window (an interval: its first breath inside)
-    out["br_excluded"] = float(sum(
-        1 for c in candidates(res) if decision(c, review) is False
-        and t_lo <= float(res.t_peak[c["i"]]) < hi))
+    out["br_excluded"] = float((inside & ~b_ok).sum())     # breaths in noise
     m = inside & b_ok
     idx = np.flatnonzero(m)
     n = len(idx)
@@ -809,7 +859,7 @@ def breath_metrics(res: "Optional[Breaths]", t_lo: float = 0.0,
 def rate_series(res: Breaths, review: "Optional[Sequence[dict]]" = None
                 ) -> "tuple[np.ndarray, np.ndarray]":
     """(time of each breath from the second, breaths / min of its interval),
-    the intervals excluded by the user left out."""
+    the intervals in noise left out."""
     if res.n < 2:
         return np.array([]), np.array([])
     _b, i_ok, _n = kept(res, review)

@@ -46,7 +46,7 @@ The app has six analysis tabs and a report, organised by question:
 | **Compare segments** | Is window B different from window A? | Two windows: metric table, RR tachograms or Poincaré, export, group table |
 | **Morphology & Intervals** | What does a beat look like and how long are its intervals? | Steps: mean beat, landmarks, intervals |
 | **Events** | What happened that should not have? | Event ribbon, event list, ECG zoom |
-| **Breathing** | How did the animal breathe? | Breaths found between the beats, rate, irregular events kept or excluded by you |
+| **Breathing** | How did the animal breathe? | Breaths found between the beats, rate, doubts pointed out, breaths and noise annotated by you |
 | **Group** | Do the animals of the experiment differ, by group or sex? | Group table, animals, figure, statistics, Prism |
 | **Report** | What goes out? | Provenance, module states, Include, exports |
 
@@ -417,7 +417,7 @@ it: check the peaks before using that segment.
 (HR = 60000 / RR, in bpm, laid out like the RR ones; **Figures…** saves both).
 **Breathing** draws each segment's breathing rate the same way: each breath's
 rate faint, the running median of 9 breaths in the segment's colour, its mean
-dashed, the events excluded on the Breathing tab left out. It needs the
+dashed, the breaths in noise on the Breathing tab left out. It needs the
 breaths found on the current peaks (open the Breathing tab once); **Figures…**
 then also saves it (*_breathing*). The tachograms are
 drawn one after the other on one plot, in time order (Pre then Post, a dashed
@@ -1470,8 +1470,8 @@ earlier ones (**Find breaths** again).
 The tab shows, on one line, the settings (band, blanking, k), **Auto-tune**,
 **Find breaths**, **Export CSV…** and **?** (how the breaths are found, the
 settings chosen, the rules below); then the summary tiles (breaths, median
-rate, interval CV and RMSSD, burst duration, **HR swing / breath**, events to
-review) and one view at a time:
+rate, interval CV and RMSSD, burst duration, **HR swing / breath**, doubts)
+and one view at a time:
 - **Trace**: the ECG with each breath's burst shaded, over the activity
   envelope (grey: the EMG activity, the beats taken out; blue: smoothed) with
   one dot at the top of each burst. 10 s at first: the **2 s · 5 s · 10 s ·
@@ -1506,50 +1506,50 @@ follows the breathing rate (their cross-correlation over the slow changes,
 10 s averages, within ±30 s; negative: the heart rate leads) and their
 correlation there.
 
-**Breaths edited by you.** A noisy stretch can give a false breath, a weak
-one can be missed. Press **Edit breaths** (above the graph, it turns orange):
-on the Trace, a click where a breath was missed adds one (placed on the top
-of the activity nearby, circled in green), a click on a breath's dot removes
-it (a grey ×). Before you click, the mouse shows what the click would do: the
-breath it would add (a green circle on the top of the activity, its burst
-shaded on the ECG), the one it would remove (a ×), or that a breath is
-already there. **Undo edit** takes back the last one; press **Edit breaths**
-again to stop. The edits are kept by time: they apply again when the breaths
-are found with other settings (**Find breaths**, **Auto-tune**), and every
-count, the events to review, Compare segments and the CSV (column
-*added_by_user*) use the edited breaths. Like the decisions on the events,
-they are kept while the recording is open, not in the session.
+**Annotate: Breath and Noise.** A weak breath can be missed, a noisy
+stretch can give false ones. **Annotate** (under the views: **Off · Breath ·
+Noise**) works on the Trace:
+- **Breath**: a click where a breath was missed adds one (placed on the top
+  of the activity nearby, circled in green), a click on a breath's dot removes
+  it (a grey ×). Before you click, the mouse shows what the click would do:
+  the breath it would add (a green circle, its burst shaded on the ECG), the
+  one it would remove (a ×), or that a breath is already there.
+- **Noise**: drag over a stretch too noisy to trust; it is shaded grey and
+  hatched, on the Trace and the Rate. Its breaths leave every statistic, and
+  the intervals touching it leave the interval statistics (not bridged). A
+  click on a noise stretch removes it.
+
+**Undo** takes back the last annotation. The annotations are kept by time:
+they apply again when the breaths are found with other settings (**Find
+breaths**, **Auto-tune**), and every count, Compare segments, the Group table
+and the CSV (columns *added_by_user*, *breath_in_analysis*,
+*interval_in_analysis*) use them; *Breaths in noise (n)* says how many breaths
+the noise left out.
 
 The annotations (shaded, with their label) are drawn on the Trace and the
 Rate; the Spike2 marker channels and the noisy regions are not, so the
 breaths stay readable.
 
-**Events to review: kept or excluded by you.** The breathing is irregular at
-places, and two rules flag what may need a look: a **long interval** (at
-least 2× the median of the ~9 intervals around it: a missed burst, a gap;
-compared with its neighbours, so a breathing that slows down is not flagged
-all along) and a **large burst** (at least 2.5× the median amplitude: a deep
-breath, or noise from a movement or the cable). The tab does not decide what
-they are: each one stays in the analysis until you exclude it. The **Review**
-bar under the views shows them one at a time (◀ ▶, or click the *To review*
-tile), in the middle of the trace: **Keep in the analysis** or **Exclude**,
-**Undo** to look at it again. When a long interval has a weak bump of
-activity in its middle (at least a tenth of the usual breath's prominence),
-it is circled in orange as a **possible breath ?** and **Add the possible
-breath** adds it (an edit, undone with *Undo edit*): the interval, split in
-two, is no longer flagged. The keyboard does the same: **K** keep, **E**
-exclude, **A** add the possible breath, **U** undo, **◀ ▶** (arrow keys) the
-previous / next event. **Keep all left** and **Exclude all left** decide
-every event still to review at once (excluding asks first). An excluded interval leaves the interval
-statistics (rate, mean, SD, CV, RMSSD; no successive difference across it);
-an excluded burst leaves every statistic, with the two intervals it bounds
-(not bridged). The tiles, the Rate over time and Compare segments follow;
-*Breath events excluded (n)* says how many. The decisions are kept for the
-recording open (by time, so finding the breaths again keeps them).
-**Save Session** keeps the settings the breaths were found with, these
-decisions and the breaths edited by hand; on restore, the breaths are found
-again with those settings when the tab opens, and the decisions and edits
-apply as before.
+**Doubts: shown, not decided.** The breathing is irregular at places, and two
+rules point out what may need a look: a **long interval** (at least 2× the
+median of the ~9 intervals around it: a missed burst, a gap; compared with its
+neighbours, so a breathing that slows down is not flagged all along) and a
+**large burst** (at least 2.5× the median amplitude: a deep breath, or noise
+from a movement or the cable). They are doubts, nothing more: every breath
+stays in the analysis. The **Doubts** bar under the views shows them one at a
+time (◀ ▶ or the arrow keys, or click the *Doubts* tile), in the middle of the
+trace; what you see there you settle by annotating — a breath added or
+removed, a noise stretch over it (a doubt in noise is greyed, *in noise*, and
+no longer counted). When a long interval has a weak bump of activity in its
+middle (at least a tenth of the usual breath's prominence), it is circled in
+orange as a **possible breath ?** and **Add the possible breath** (or **A**)
+adds it as a Breath annotation: the interval, split in two, is no longer a
+doubt. **Save Session** keeps the settings the breaths were found with and
+your annotations; on restore, the breaths are found again with those settings
+when the tab opens and the annotations apply as before. Sessions saved by
+earlier versions, with events kept or excluded, still open: each excluded
+event becomes a noise stretch over it (the same breaths and intervals left
+out), the kept ones are dropped.
 
 On subcutaneous leads each breath shows as a short burst of fast, small
 activity between the beats (the respiratory muscles). The tab band-passes

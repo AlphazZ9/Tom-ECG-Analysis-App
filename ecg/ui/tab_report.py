@@ -268,9 +268,9 @@ class TabReportMixin:
         res = getattr(self.analysis, "breathing", None)
         text = "—"
         if res is not None and getattr(res, "n", 0):
-            from ecg.experimental.respiration import breath_metrics
-            m = breath_metrics(res, review=getattr(self.analysis, "breathing_review", None) or [])
-            # The breaths kept (the excluded events left out), as the rate.
+            from ecg.experimental.respiration import breath_metrics, exclusions
+            m = breath_metrics(res, review=exclusions(self.analysis))
+            # The breaths in the analysis (those in noise left out), as the rate.
             n_kept = m.get("br_n", float("nan"))
             n_txt = f"{n_kept:.0f}" if n_kept == n_kept else str(res.n)   # nan: the count
             text = f"{n_txt} breaths · {m['br_rate']:.0f} /min"

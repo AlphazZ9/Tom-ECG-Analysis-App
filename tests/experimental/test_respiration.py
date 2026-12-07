@@ -3,6 +3,8 @@ synthetic mouse trace with sharp beats every 185 ms and a 120 ms burst of
 fast noise every 0.5 s (120 breaths / min) gives one breath per burst."""
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -116,29 +118,52 @@ def test_a_long_interval_and_a_large_burst_are_flagged_and_excluded_on_demand():
     long_, large = resp.flags(r)
     assert long_.sum() == 1 and 21.4 < r.t_peak[1:][long_][0] < 22.0   # the breath ending it
     assert large.sum() >= 1 and np.min(np.abs(r.t_peak[large] - tb)) < 0.05
-    # flagged, kept until excluded: the metrics as if nothing was flagged
+    # flagged: doubts only, every breath in the analysis
     m0 = resp.breath_metrics(r, review=[])
     assert m0["br_n"] == r.n and m0["br_excluded"] == 0
     assert set(m0) == {k for k, _n, _u in resp.BREATH_METRICS}
-    review: list = []
     cands = resp.candidates(r)
-    gap = next(c for c in cands if c["kind"] == "interval")
-    resp.set_decision(review, gap, False)
-    m1 = resp.breath_metrics(r, review=review)
-    assert m1["br_excluded"] == 1 and m1["br_n"] == r.n
-    assert m1["br_iv_mean"] < m0["br_iv_mean"]          # the long interval left out
     burst = next(c for c in cands if c["kind"] == "burst")
-    resp.set_decision(review, burst, False)
-    b_ok, i_ok, n_x = resp.kept(r, review)
-    assert n_x == 2 and not b_ok[burst["i"]]
-    assert not i_ok[burst["i"]] and not i_ok[burst["i"] - 1]   # its two intervals too
-    m2 = resp.breath_metrics(r, review=review)
-    assert m2["br_n"] == r.n - 1 and m2["br_excluded"] == 2
-    t_r, rate = resp.rate_series(r, review)
+    # a noise stretch over the burst: the breath out, and its two intervals
+    noise = [{"op": "noise", "t_start": burst["t"], "t_end": burst["t_end"]}]
+    assert resp.in_noise(burst, resp.noise_spans(noise))
+    b_ok, i_ok, n_x = resp.kept(r, noise)
+    assert n_x == 1 and not b_ok[burst["i"]] and b_ok.sum() == r.n - 1
+    assert not i_ok[burst["i"]] and not i_ok[burst["i"] - 1]
+    m1 = resp.breath_metrics(r, review=noise)
+    assert m1["br_n"] == r.n - 1 and m1["br_excluded"] == 1
+    t_r, rate = resp.rate_series(r, noise)
     assert len(rate) == int(i_ok.sum())
-    # kept explicitly: counted again
+    # a stretch between two breaths: the interval out, the breaths in
+    gap = next(c for c in cands if c["kind"] == "interval")
+    mid = (gap["t"] + gap["t_end"]) / 2
+    m2 = resp.breath_metrics(r, review=[{"op": "noise", "t_start": mid - 0.1,
+                                         "t_end": mid + 0.1}])
+    assert m2["br_n"] == r.n and m2["br_iv_mean"] < m0["br_iv_mean"]
+
+
+def test_an_older_session_s_exclusions_still_count_as_noise():
+    from ecg.experimental import respiration as resp
+    x, pk, _t_b = _trace(dur=40.0, seed=2)
+    r = detect_breaths(x, FS, pk)
+    r.amplitude = np.asarray(r.amplitude, dtype=float).copy()
+    r.amplitude[8] = 10 * float(np.median(r.amplitude))
+    burst = next(c for c in resp.candidates(r) if c["kind"] == "burst")
+    review: list = []
+    resp.set_decision(review, burst, False)
+    old = resp.kept(r, review)
+    # as noise stretches: the same breaths and intervals out
+    new = resp.kept(r, resp.legacy_noise(r, review))
+    assert np.array_equal(old[0], new[0]) and np.array_equal(old[1], new[1])
+    assert not old[0][burst["i"]]
+    # a kept decision leaves nothing out
     resp.set_decision(review, burst, True)
-    assert resp.breath_metrics(r, review=review)["br_n"] == r.n
+    assert resp.legacy_noise(r, review) == [] and resp.kept(r, review)[2] == 0
+    an = SimpleNamespace(breathing_review=[{"kind": "burst", "t": burst["t"], "ok": False}],
+                         breathing_edits=[{"op": "add", "t": 1.0},
+                                          {"op": "noise", "t_start": 3.0, "t_end": 4.0}])
+    ex = resp.exclusions(an)
+    assert len(ex) == 2 and resp.noise_spans(ex) == [(3.0, 4.0)]
 
 
 def test_breathing_is_its_own_family():

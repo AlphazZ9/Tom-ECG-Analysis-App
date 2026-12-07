@@ -35,7 +35,6 @@ from ecg.ui.popover import Popover
 from ecg.ui.theme import (
     BG, BLUE, BORDER, BORDER2, CARD, combo_style, FONT_BADGE, FONT_BTN_PRIMARY, FONT_HINT, FONT_MICRO, FONT_SMALL, MUTED,
     ORANGE, PAGE_PAD_X, PAGE_PAD_Y, SPACE_S, TEXT, button_style, card_style, input_style,
-    toggle_style,
     cell_style, FONT_KPI_LABEL, FONT_KPI_VALUE,
 )
 from ecg.ui.widgets import PillGroup
@@ -69,12 +68,14 @@ _TILES = (
     ("br_iv_rmssd", "Interval RMSSD", "ms", "{:.0f}"),
     ("br_burst_ms", "Burst duration", "ms", "{:.0f}"),
     ("rsa_bpm", "HR swing / breath", "bpm", "{:.1f}"),
-    ("review", "To review", "", "{:.0f}"),
+    ("review", "Doubts", "", "{:.0f}"),
 )
 LONG_RULE = f"interval ≥ {resp.LONG_FACTOR:g}× the median of the ~9 around it"
 LARGE_RULE = f"burst ≥ {resp.LARGE_FACTOR:g}× the median amplitude"
 KIND_NAME = {"interval": "long interval", "burst": "large burst"}
-FLAG_COL = "#B26A00"      # a flagged event not looked at yet (amber, dark)
+FLAG_COL = "#B26A00"      # a doubt (amber, dark)
+ANNOTATE = ("Off", "Breath", "Noise")    # what a click / a drag on the trace does
+NOISE_MIN_S = 0.05        # a shorter drag in Noise mode is a click
 
 HELP = (
     "Breaths are found as the bursts of fast activity between the beats (the "
@@ -84,23 +85,24 @@ HELP = (
     "with the clearest breathing rhythm and the sensitivity k giving one regular "
     "burst per cycle. Find breaths uses the settings as typed (lower k finds weaker "
     "bursts).\n\n"
-    "Events to review: the breathing is irregular at places, and two rules flag "
-    "them: a long interval (at least "
+    "Doubts: the breathing is irregular at places, and two rules point them out: a "
+    "long interval (at least "
     f"{resp.LONG_FACTOR:g}× the median of the ~9 intervals around it: a missed burst, a "
     "gap) and a large burst (at least "
     f"{resp.LARGE_FACTOR:g}× the median amplitude: a deep breath, or noise from a "
-    "movement or the cable). Each one is kept in the analysis until you exclude it "
-    "(Review bar under the views): an excluded interval leaves the interval "
-    "statistics; an excluded burst leaves every statistic, with the two intervals it "
-    "bounds (not bridged). Here and in Compare segments.\n\n"
-    "Edit breaths (Trace view): a click where a breath was missed adds one, on the "
-    "top of the activity nearby; a click on a breath (its dot) removes it. The edits "
-    "are kept by time: they apply again when the breaths are found with other "
-    "settings, and every count, the Check bar, Compare segments and the CSV use them.\n\n"
-    "Keys: K keep, E exclude, A add the possible breath (circled in orange in a long "
-    "interval), U undo, ◀ ▶ the previous / next event.\n\n"
-    "Save Session keeps the settings, your decisions and your edits; the breaths are "
-    "found again with them when the tab opens."
+    "movement or the cable). The Doubts bar only shows where they are (◀ ▶); what "
+    "you see there you settle by annotating.\n\n"
+    "Annotate (Trace view): Breath — a click where a breath was missed adds one, on "
+    "the top of the activity nearby; a click on a breath (its dot) removes it. "
+    "Noise — drag over a stretch too noisy to trust: its breaths leave every "
+    "statistic, the intervals touching it leave the interval statistics; a click "
+    "on a noise stretch removes it. The annotations are kept by time: they apply "
+    "again when the breaths are found with other settings, and every count, "
+    "Compare segments, the Group table and the CSV use them.\n\n"
+    "Keys: A add the possible breath (circled in orange in a long interval), "
+    "◀ ▶ the previous / next doubt.\n\n"
+    "Save Session keeps the settings and your annotations; the breaths are found "
+    "again with them when the tab opens."
 )
 
 
@@ -163,14 +165,11 @@ def _style(ax: Any) -> None:
         s.set_color(P["border"])
 
 
-def _cand_look(c: dict, ok: "Optional[bool]") -> "tuple[str, str]":
-    """(colour, text) of a flagged event: to review, kept or excluded."""
-    name = KIND_NAME[c["kind"]]
-    if ok is False:
-        return NOISE_COL, "excluded"
-    if ok:
-        return th.GREEN, "kept"
-    return FLAG_COL, name + " ?"
+def _cand_look(c: dict, noisy: bool) -> "tuple[str, str]":
+    """(colour, text) of a doubt: still one, or in a noise stretch."""
+    if noisy:
+        return NOISE_COL, "in noise"
+    return FLAG_COL, KIND_NAME[c["kind"]] + " ?"
 
 
 def _legend(ax: Any, handles: "Optional[list]" = None) -> None:
@@ -186,9 +185,8 @@ def _legend(ax: Any, handles: "Optional[list]" = None) -> None:
 
 def _cand_handles() -> list:
     from matplotlib.patches import Patch
-    return [Patch(fc="none", ec=FLAG_COL, hatch="///", label="to review"),
-            Patch(fc="none", ec=th.GREEN, label="kept"),
-            Patch(fc="none", ec=NOISE_COL, hatch="xx", label="excluded")]
+    return [Patch(fc="none", ec=FLAG_COL, hatch="///", label="doubt"),
+            Patch(fc=NOISE_COL, alpha=0.25, ec=NOISE_COL, hatch="xx", label="noise")]
 
 
 TRACE_MAX_PTS = 12000    # a wide trace is drawn as the min and max of each bin
@@ -219,7 +217,7 @@ def draw_trace(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: floa
                edits: "Sequence[dict]" = (), width: float = VIEW_S) -> None:
     """The ECG with the bursts (shaded) and the activity envelope with one dot
     per breath, *view* .. *view* + *width* s from the trace start; the flagged
-    events (to review, kept, excluded) and the annotations."""
+    doubts, the noise stretches and the annotations."""
     P = th.PLOT
     gs = fig.add_gridspec(2, 1, height_ratios=(1.15, 1.0))
     ax1 = fig.add_subplot(gs[0])
@@ -232,21 +230,24 @@ def draw_trace(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: floa
     shown = (res.t_off >= a) & (res.t_on <= b)
     for on, off in zip(res.t_on[shown], res.t_off[shown]):
         ax1.axvspan(t0 + on, t0 + off, color=th.ORANGE, alpha=0.22, lw=0, zorder=0)
+    spans = resp.noise_spans(review)
+    for na, nb in spans:
+        if nb < a or na > b:
+            continue
+        for ax in (ax1, ax2):
+            ax.axvspan(t0 + na, t0 + nb, fc=NOISE_COL, alpha=0.18, ec=NOISE_COL,
+                       hatch="xx", lw=0.8, zorder=1)
     for c in cands:
         if c["t_end"] < a or c["t"] > b:
             continue
-        ok = resp.decision(c, review)
-        col, text = _cand_look(c, ok)
+        noisy = resp.in_noise(c, spans)
+        col, text = _cand_look(c, noisy)
         cur = current is not None and current["kind"] == c["kind"] and current["t"] == c["t"]
         lw = 2.2 if cur else 0.9
-        if ok is False:
-            kw = dict(fc=NOISE_COL, alpha=0.18, ec=NOISE_COL, hatch="xx", lw=lw)
-        elif ok:
-            kw = dict(fc="none", ec=col, lw=lw)
-        else:
-            kw = dict(fc="none", ec=col, hatch="///", lw=lw)
-        for ax in (ax1, ax2):
-            ax.axvspan(t0 + c["t"], t0 + c["t_end"], zorder=1, **kw)
+        if not noisy:
+            for ax in (ax1, ax2):
+                ax.axvspan(t0 + c["t"], t0 + c["t_end"], zorder=1, fc="none", ec=col,
+                           hatch="///", lw=lw)
         ax1.text(t0 + (c["t"] + c["t_end"]) / 2, 0.97, text, transform=ax1.get_xaxis_transform(),
                  ha="center", va="top", fontsize=8, fontweight="bold", color=col, zorder=9,
                  bbox=dict(boxstyle="round,pad=0.15", fc=P["axes"], ec=col if cur else "none",
@@ -282,7 +283,7 @@ def draw_trace(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: floa
             ax1.axvline(t0 + p, color=TEXT_DARK, lw=1.0, ls=":", alpha=0.8, zorder=4)
     maybe = [float(c["maybe"]) for c in cands
              if c.get("maybe") is not None and a <= c["maybe"] <= b
-             and resp.decision(c, review) is None]
+             and not resp.in_noise(c, spans)]
     if maybe:
         g = np.asarray(maybe)
         ax2.plot(t0 + g, np.interp(g, res.env_t, res.smooth) + base, "o", ms=9, mfc="none",
@@ -322,7 +323,7 @@ def draw_rate(fig: Any, res: "resp.Breaths", t0: float, view: float = 0.0,
     """The breathing rate over the recording (a line: the median of
     RATE_SMOOTH breaths, over the rate of each breath, faint) with the heart
     rate, the flagged events and the annotations. One graph; the intervals
-    excluded are left out. *span*: the seconds shown (from the start; None,
+    in noise are left out. *span*: the seconds shown (from the start; None,
     all of it), the rate axis fitted to them; *show_median*: the dashed line
     of the median rate of the whole recording."""
     P = th.PLOT
@@ -348,18 +349,22 @@ def draw_rate(fig: Any, res: "resp.Breaths", t0: float, view: float = 0.0,
         pad = 0.15 * max(1e-6, q99 - q1)
         ax.set_ylim(max(0.0, q1 - pad), q99 + 2.2 * pad)
     ax.axvspan(t0 + view, t0 + view + width, color=P["grid"], alpha=0.6, lw=0, zorder=0)
+    spans = resp.noise_spans(review)
+    for na, nb in spans:
+        ax.axvspan(t0 + na, t0 + nb, fc=NOISE_COL, alpha=0.18, ec=NOISE_COL, hatch="xx",
+                   lw=0.5, zorder=1)
     for c in cands:
-        ok = resp.decision(c, review)
-        col, _text = _cand_look(c, ok)
+        noisy = resp.in_noise(c, spans)
+        col, _text = _cand_look(c, noisy)
         mk = "v" if c["kind"] == "burst" else "|"
         ax.plot([t0 + c["t"]], [0.97], mk, transform=ax.get_xaxis_transform(), ms=9,
-                mew=2, color=col, mfc=col if ok else "none", zorder=9, clip_on=False)
+                mew=2, color=col, mfc=col if noisy else "none", zorder=9, clip_on=False)
     from matplotlib.lines import Line2D
     extra = [Line2D([], [], ls="none", marker="v", color=FLAG_COL, ms=7, label="large burst"),
              Line2D([], [], ls="none", marker="|", mew=2, color=FLAG_COL, ms=9,
                     label="long interval"),
              Line2D([], [], ls="none", marker="|", mew=2, color=NOISE_COL, ms=9,
-                    label="excluded")]
+                    label="in noise")]
     ax.set_ylabel("Breaths / min")
     ax.set_xlabel("Time (s)  ·  click to see the trace there")
     if rpeaks is not None and len(rpeaks) > 2:
@@ -392,10 +397,11 @@ def draw_distributions(fig: Any, res: "resp.Breaths", cands: "Sequence[dict]" = 
     P = th.PLOT
     ax = fig.add_subplot(121)
     bx = fig.add_subplot(122)
-    n_c = {k: [0, 0] for k in ("interval", "burst")}     # [flagged, excluded]
+    n_c = {k: [0, 0] for k in ("interval", "burst")}     # [flagged, in noise]
+    spans = resp.noise_spans(review)
     for c in cands:
         n_c[c["kind"]][0] += 1
-        if resp.decision(c, review) is False:
+        if resp.in_noise(c, spans):
             n_c[c["kind"]][1] += 1
     iv = res.intervals * 1000.0
     if len(iv):
@@ -416,7 +422,7 @@ def draw_distributions(fig: Any, res: "resp.Breaths", cands: "Sequence[dict]" = 
                 color=FLAG_COL)
         ax.set_xlim(0, hi)
     ax.set_title(f"Intervals between breaths  ·  long: {n_c['interval'][0]} flagged, "
-                 f"{n_c['interval'][1]} excluded", loc="left", fontsize=9)
+                 f"{n_c['interval'][1]} in noise", loc="left", fontsize=9)
     ax.set_xlabel("Breath interval (ms)")
     ax.set_ylabel("Count")
     amp = res.amplitude if len(res.amplitude) == res.n else res.prominence
@@ -439,7 +445,7 @@ def draw_distributions(fig: Any, res: "resp.Breaths", cands: "Sequence[dict]" = 
         bx.xaxis.set_major_formatter(FuncFormatter(lambda v, _p: f"{v:g}"))
         bx.xaxis.set_minor_formatter(NullFormatter())
     bx.set_title(f"Burst amplitudes  ·  large: {n_c['burst'][0]} flagged, "
-                 f"{n_c['burst'][1]} excluded", loc="left", fontsize=9)
+                 f"{n_c['burst'][1]} in noise", loc="left", fontsize=9)
     bx.set_xlabel("Burst amplitude (EMG activity, log scale)")
     bx.set_ylabel("Count")
     for a_ in (ax, bx):
@@ -584,6 +590,44 @@ def breath_hover_marker(fig: Any, res: "resp.Breaths", pv: dict, t0: float) -> l
     return out
 
 
+def noise_hover_marker(fig: Any, pv: dict, t0: float) -> list:
+    """Annotate Noise, under the mouse: the stretch being dragged (grey,
+    hatched), the noise stretch a click would remove, or where a drag
+    starts."""
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Rectangle
+    axes = list(fig.axes)
+    if len(axes) < 2:
+        return []
+    ax1, ax2 = axes[0], axes[1]
+    out: list = []
+    op = pv["op"]
+    if op in ("noise", "unnoise"):
+        a, b = t0 + float(pv["t_on"]), t0 + float(pv["t_off"])
+        for ax in (ax1, ax2):
+            out.append(ax.add_artist(Rectangle(
+                (a, 0), max(b - a, 1e-6), 1, transform=ax.get_xaxis_transform(),
+                fc=NOISE_COL, alpha=0.28 if op == "noise" else 0.10, ec=TEXT_DARK,
+                lw=1.2, ls="-" if op == "noise" else "--", hatch="xx", zorder=3)))
+        x_txt = (a + b) / 2
+        text = (f"noise {b - a:.2f} s" if op == "noise"
+                else "click: remove this noise stretch")
+    else:
+        x_txt = t0 + float(pv["t"])
+        for ax in (ax1, ax2):
+            out.append(ax.add_artist(Line2D([x_txt] * 2, [0, 1],
+                                            transform=ax.get_xaxis_transform(),
+                                            color=NOISE_COL, lw=1.0, ls="--", zorder=8)))
+        text = "drag: mark noise"
+    out.append(ax1.annotate(text, xy=(x_txt, 1.0), xycoords=ax1.get_xaxis_transform(),
+                            xytext=(0, -14), textcoords="offset points", ha="center",
+                            va="top", fontsize=8, fontweight="bold", color=TEXT_DARK,
+                            zorder=12, annotation_clip=False,
+                            bbox=dict(boxstyle="round,pad=0.2", fc=th.PLOT["axes"],
+                                      ec=NOISE_COL, alpha=0.9, lw=0.8)))
+    return out
+
+
 class BreathingTabMixin:
     """ECGApp Breathing tab."""
 
@@ -604,7 +648,9 @@ class BreathingTabMixin:
         self._br_busy = False
         self._br_which = V_TRACE
         self._br_cand_i = 0
-        self._br_edit = False
+        self._br_edit = False              # Annotate: Breath
+        self._br_noise = False             # Annotate: Noise
+        self._br_drag: "Optional[float]" = None     # a Noise drag's start (s)
         small = dict(height=26, font=FONT_SMALL)
 
         # one line: the settings, the actions, ? and the status
@@ -746,23 +792,31 @@ class BreathingTabMixin:
                                             **button_style("secondary", **small))
         self.btn_br_evt_csv.pack(side="left")
         # Editing the breaths: on, a click on the trace adds or removes one
-        self.btn_br_edit = ctk.CTkButton(nav, text="Edit breaths", width=0,
-                                         command=self._toggle_breathing_edit,
-                                         **{**button_style("secondary", **small),
-                                            **toggle_style(False)})
-        self.btn_br_edit.pack(side="right")
-        self.btn_br_edit_undo = ctk.CTkButton(nav, text="Undo edit", width=0,
+        self._br_nav_end = ctk.CTkFrame(nav, fg_color="transparent", width=1, height=1)
+        self._br_nav_end.pack(side="left")
+        # a second line: where the view is, and the annotation tools
+        row2 = ctk.CTkFrame(plot, fg_color="transparent")
+        row2.pack(fill="x", padx=SPACE_S, pady=(4, 0))
+        # Annotate: a click adds / removes a breath, a drag marks noise
+        self.br_annotate = PillGroup(row2, list(ANNOTATE), command=self._set_breathing_annotate,
+                                     compact=True)
+        self.br_annotate.set("Off")
+        self.br_annotate.pack(side="right")
+        ctk.CTkLabel(row2, text="Annotate", font=FONT_HINT, text_color=MUTED
+                     ).pack(side="right", padx=(8, 4))
+        self.btn_br_edit_undo = ctk.CTkButton(row2, text="Undo", width=0,
                                               command=self._undo_breathing_edit,
                                               **button_style("link", **small))
-        self.lbl_br_edits = ctk.CTkLabel(nav, text="", font=FONT_HINT, text_color=MUTED)
+        self.lbl_br_edits = ctk.CTkLabel(row2, text="", font=FONT_HINT, text_color=MUTED)
         self.lbl_br_edits.pack(side="right", padx=(0, 6))
-        self.lbl_br_view = ctk.CTkLabel(nav, text="", font=FONT_HINT, text_color=MUTED)
-        self.lbl_br_view.pack(side="left", padx=(6, 0))
+        self.lbl_br_view = ctk.CTkLabel(row2, text="", font=FONT_HINT, text_color=MUTED)
+        self.lbl_br_view.pack(side="left", padx=(2, 0))
 
-        # Review bar: one flagged event at a time, kept or excluded
+        # Doubts bar: where the rules see something odd, one at a time (to
+        # look at; settled by annotating: a breath added, a noise stretch)
         self._br_check = ctk.CTkFrame(plot, fg_color=BG, corner_radius=8)
         chk = self._br_check
-        ctk.CTkLabel(chk, text="REVIEW", font=FONT_BADGE, text_color=MUTED
+        ctk.CTkLabel(chk, text="DOUBTS", font=FONT_BADGE, text_color=MUTED
                      ).pack(side="left", padx=(10, 8), pady=4)
         ctk.CTkButton(chk, text="◀", width=30, command=lambda: self._breathing_goto(-1),
                       **button_style("secondary", **small)).pack(side="left", padx=(0, 4))
@@ -771,33 +825,12 @@ class BreathingTabMixin:
         self.lbl_br_cand = ctk.CTkLabel(chk, text="", font=FONT_SMALL, text_color=TEXT,
                                         anchor="w")
         self.lbl_br_cand.pack(side="left", padx=(0, 10))
-        self.btn_br_yes = ctk.CTkButton(chk, text="Keep in the analysis", width=0,
-                                        command=lambda: self._breathing_decide(True),
-                                        **button_style("primary", **small))
-        self.btn_br_yes.pack(side="left", padx=(0, 4))
-        self.btn_br_no = ctk.CTkButton(chk, text="Exclude", width=0,
-                                       command=lambda: self._breathing_decide(False),
-                                       **button_style("secondary", **small))
-        self.btn_br_no.pack(side="left", padx=(0, 4))
         # a long interval with a weak bump in its middle: add it as a breath
         self.btn_br_maybe = ctk.CTkButton(chk, text="Add the possible breath", width=0,
                                           command=self._breathing_add_maybe,
                                           **button_style("secondary", **small))
-        self.btn_br_undo = ctk.CTkButton(chk, text="Undo", width=0,
-                                         command=lambda: self._breathing_decide(None),
-                                         **button_style("link", **small))
-        self.btn_br_undo.pack(side="left")
         self.lbl_br_left = ctk.CTkLabel(chk, text="", font=FONT_HINT, text_color=MUTED)
         self.lbl_br_left.pack(side="right", padx=10)
-        # every event still to review at once
-        self.btn_br_excl_all = ctk.CTkButton(chk, text="Exclude all left", width=0,
-                                             command=lambda: self._breathing_decide_all(False),
-                                             **button_style("link", **small))
-        self.btn_br_excl_all.pack(side="right")
-        self.btn_br_keep_all = ctk.CTkButton(chk, text="Keep all left", width=0,
-                                             command=lambda: self._breathing_decide_all(True),
-                                             **button_style("link", **small))
-        self.btn_br_keep_all.pack(side="right")
 
         holder = ctk.CTkFrame(plot, fg_color="transparent")
         holder.pack(fill="both", expand=True, padx=SPACE_S, pady=SPACE_S)
@@ -811,6 +844,8 @@ class BreathingTabMixin:
                                                         self._breathing_scroll)
             self._slots["breathing"].canvas.mpl_connect("motion_notify_event",
                                                         self._breathing_hover)
+            self._slots["breathing"].canvas.mpl_connect("button_release_event",
+                                                        self._breathing_release)
             self._slots["breathing"].canvas.mpl_connect("figure_leave_event",
                                                         lambda _e: self._breathing_unhover())
         except Exception as exc:
@@ -826,16 +861,20 @@ class BreathingTabMixin:
         return getattr(self.analysis, "breathing", None)
 
     def _breathing_review(self: ECGApp) -> "list[dict]":
-        """The user's decisions on the flagged events (kept by time, for the
-        recording open)."""
-        rv = getattr(self.analysis, "breathing_review", None)
-        if rv is None:
-            rv = []
-            try:
-                self.analysis.breathing_review = rv
-            except AttributeError:
-                pass
-        return rv
+        """What leaves breaths out of the analysis: the noise stretches (and
+        an older session's decisions not turned into noise yet)."""
+        return resp.exclusions(self.analysis)
+
+    def _breathing_settle_legacy(self: ECGApp) -> None:
+        """An older session's decisions on the flagged events: the excluded
+        ones become noise stretches (the same breaths and intervals out),
+        the others are dropped (every breath is in the analysis now)."""
+        review = getattr(self.analysis, "breathing_review", None)
+        res = self._breathing_current()
+        if not review or res is None:
+            return
+        self._breathing_edits().extend(resp.legacy_noise(res, review))
+        self.analysis.breathing_review = []
 
     def _breathing_state(self: ECGApp) -> str:
         res = self._breathing_current()
@@ -929,13 +968,16 @@ class BreathingTabMixin:
                                 if state == OUT_OF_DATE else ())
         except Exception as exc:
             log.debug("breathing tab state: %s", exc)
+        if state != OUT_OF_DATE:
+            self._breathing_settle_legacy()
         res = self._breathing_current()
         review = self._breathing_review()
         met = resp.breath_metrics(res, review=review)
         cands = resp.candidates(res)
-        decided = [resp.decision(c, review) for c in cands]
-        n_todo = sum(d is None for d in decided)
-        n_excl = sum(d is False for d in decided)
+        spans = resp.noise_spans(review)
+        noisy = [resp.in_noise(c, spans) for c in cands]
+        n_todo = sum(not x for x in noisy)
+        n_noise = len(cands) - n_todo
         met["review"] = float(n_todo) if res is not None else float("nan")
         cp, cp_known = self._breathing_coupling(res, review, later=quick)
         for key, _l, unit, fmt in _TILES:
@@ -949,7 +991,7 @@ class BreathingTabMixin:
             tile = self._br_tiles[key]
             tile.value_label.configure(text=fmt.format(v) if np.isfinite(v) else "—")
             if key == "review":
-                head = (f"of {len(cands)} flagged · {n_excl} excluded" if cands
+                head = (f"of {len(cands)} flagged · {n_noise} in noise" if cands
                         else "nothing flagged")
                 tile.note_label.configure(text=head + "\n" + LONG_RULE + " · " + LARGE_RULE,
                                           text_color=MUTED)
@@ -1001,19 +1043,19 @@ class BreathingTabMixin:
         view = self._br_view
         which = getattr(self, "_br_which", V_TRACE)
         if which == V_RATE:
-            self._br_rate_nav.pack(side="left", before=self.lbl_br_view)
+            self._br_rate_nav.pack(side="left", before=self._br_nav_end)
         else:
             self._br_rate_nav.pack_forget()
         er, er_msg = None, ""
         if which == V_EVT:
-            self._br_evt_nav.pack(side="left", before=self.lbl_br_view)
+            self._br_evt_nav.pack(side="left", before=self._br_nav_end)
             er, er_msg = self._breathing_events_response()
         else:
             self._br_evt_nav.pack_forget()
         rate_span = self._breathing_rate_window(dur)
         show_median = bool(self.chk_br_median.get()) if hasattr(self, "chk_br_median") else True
         if which == V_TRACE:
-            self._br_nav.pack(side="left", before=self.lbl_br_view)
+            self._br_nav.pack(side="left", before=self._br_nav_end)
             self.lbl_br_view.configure(
                 text=f"{t0 + view:.1f}–{t0 + min(dur, view + width):.1f} s of "
                      f"{t0:.0f}–{t0 + dur:.0f} s  (◀ ▶ one window, ◀◀ ▶▶ six; "
@@ -1194,17 +1236,25 @@ class BreathingTabMixin:
         self._br_view = getattr(self, "_br_view", 0.0) + d * self._breathing_width()
         self._draw_breathing()
 
+    def _breathing_t0(self: ECGApp) -> float:
+        t = self.signal.time
+        return float(t[0]) if t is not None and len(t) else 0.0
+
     def _breathing_click(self: ECGApp, event: Any) -> None:
-        """A click on the rate: the trace at that time. On the trace, while
-        Edit breaths is on: add a breath there, or remove the one clicked."""
+        """A click on the rate: the trace at that time. On the trace, with
+        Annotate Breath: add a breath there, or remove the one clicked; with
+        Annotate Noise: the start of a drag (or a click on a noise stretch,
+        which removes it, on the release)."""
         which = getattr(self, "_br_which", V_TRACE)
         if event.inaxes is None or event.xdata is None or event.button != 1:
             return
         tb = getattr(self._slots["breathing"], "_toolbar", None)
         if tb is not None and getattr(tb, "mode", ""):
             return                                  # zooming / panning
-        t = self.signal.time
-        t0 = float(t[0]) if t is not None and len(t) else 0.0
+        t0 = self._breathing_t0()
+        if which == V_TRACE and getattr(self, "_br_noise", False):
+            self._br_drag = float(event.xdata) - t0
+            return
         if which == V_TRACE and getattr(self, "_br_edit", False):
             self._edit_breath_at(float(event.xdata) - t0)
             return
@@ -1212,6 +1262,37 @@ class BreathingTabMixin:
             return
         self._br_view = float(event.xdata) - t0 - self._breathing_width() / 2
         self._breathing_show(V_TRACE)
+
+    def _breathing_release(self: ECGApp, event: Any) -> None:
+        """The end of a Noise drag: a noise stretch from where it started
+        to here; no drag (a click): the noise stretch clicked is removed."""
+        start = getattr(self, "_br_drag", None)
+        self._br_drag = None
+        if start is None or not getattr(self, "_br_noise", False):
+            return
+        end = (float(event.xdata) - self._breathing_t0()
+               if event.xdata is not None and event.inaxes is not None
+               else getattr(self, "_br_drag_last", start))
+        self._br_drag_last = start
+        self._breathing_unhover()
+        if self._breathing_noise_at(start, end):
+            self._after_breathing_edit()
+
+    def _breathing_noise_at(self: ECGApp, start: float, end: float) -> bool:
+        """A Noise drag from *start* to *end* (s from the trace start): a
+        noise stretch; shorter than NOISE_MIN_S (a click): the noise stretch
+        there removed. False: nothing changed."""
+        a, b = sorted((float(start), float(end)))
+        edits = self._breathing_edits()
+        if b - a >= NOISE_MIN_S:
+            edits.append({"op": resp.NOISE_OP, "t_start": round(a, 4), "t_end": round(b, 4)})
+            return True
+        hit = [i for i, e in enumerate(edits) if e.get("op") == resp.NOISE_OP
+               and float(e["t_start"]) <= a <= float(e["t_end"])]
+        if not hit:
+            return False
+        del edits[hit[-1]]
+        return True
 
     # ── breaths edited by the user ────────────────────────────────
 
@@ -1258,14 +1339,23 @@ class BreathingTabMixin:
                 refresh()
         self._br_cmp_after = self.after(400, run)
 
-    def _toggle_breathing_edit(self: ECGApp) -> None:
-        self._br_edit = not getattr(self, "_br_edit", False)
-        self.btn_br_edit.configure(**toggle_style(self._br_edit, warn=True))
-        if not self._br_edit:
-            self._breathing_unhover()
-        if self._br_edit and getattr(self, "_br_which", V_TRACE) != V_TRACE:
+    def _set_breathing_annotate(self: ECGApp, mode: str) -> None:
+        """Annotate Off, Breath (a click adds or removes a breath) or Noise
+        (a drag marks a noise stretch, a click on one removes it); either
+        shows the Trace."""
+        self._br_edit = mode == "Breath"
+        self._br_noise = mode == "Noise"
+        self._br_drag = None
+        if self.br_annotate.get() != mode:
+            self.br_annotate.set(mode)
+        self._breathing_unhover()
+        if mode != "Off" and getattr(self, "_br_which", V_TRACE) != V_TRACE:
             self._breathing_show(V_TRACE)
         self._update_breathing_edit_bar()
+
+    def _toggle_breathing_edit(self: ECGApp) -> None:
+        """Annotate Breath on, or back to Off."""
+        self._set_breathing_annotate("Off" if getattr(self, "_br_edit", False) else "Breath")
 
     def _breathing_hover(self: ECGApp, event: Any) -> None:
         """While Edit breaths is on, on the trace: what a click there would
@@ -1273,7 +1363,9 @@ class BreathingTabMixin:
         snapped to the top of the activity, with its burst; the one it
         would remove; or that a breath is there already). Drawn on a
         HoverLayer: the figure is not redrawn as the mouse moves."""
-        if (not getattr(self, "_br_edit", False) or getattr(self, "_br_which", V_TRACE) != V_TRACE
+        noise = getattr(self, "_br_noise", False)
+        if (not (getattr(self, "_br_edit", False) or noise)
+                or getattr(self, "_br_which", V_TRACE) != V_TRACE
                 or event.inaxes is None or event.xdata is None):
             self._breathing_unhover()
             return
@@ -1284,8 +1376,24 @@ class BreathingTabMixin:
         res = self._breathing_current()
         if res is None:
             return
-        t = self.signal.time
-        t0 = float(t[0]) if t is not None and len(t) else 0.0
+        t0 = self._breathing_t0()
+        if noise:
+            at = float(event.xdata) - t0
+            start = getattr(self, "_br_drag", None)
+            spans = resp.noise_spans(self._breathing_edits())
+            if start is not None:
+                self._br_drag_last = at
+                a, b = sorted((start, at))
+                pv = {"op": "noise", "t_on": a, "t_off": b}
+            else:
+                hit = [sp for sp in spans if sp[0] <= at <= sp[1]]
+                pv = ({"op": "unnoise", "t_on": hit[-1][0], "t_off": hit[-1][1], "t": at}
+                      if hit else {"op": "noise?", "t": at})
+            key = (pv["op"], round(pv.get("t_on", pv.get("t", 0.0)), 3),
+                   round(pv.get("t_off", 0.0), 3))
+            layer_for(self._slots["breathing"]).show(
+                key, lambda fig: noise_hover_marker(fig, pv, t0))
+            return
         pv = resp.edit_preview(res, float(event.xdata) - t0)
         key = (pv["op"], round(pv["t"], 3), id(res))
         layer_for(self._slots["breathing"]).show(
@@ -1320,11 +1428,15 @@ class BreathingTabMixin:
             return
         ed = self._breathing_edits()
         n_add = sum(e.get("op") == "add" for e in ed)
-        n_rem = len(ed) - n_add
-        parts = ([f"{n_add} added"] if n_add else []) + ([f"{n_rem} removed"] if n_rem else [])
-        on = getattr(self, "_br_edit", False)
+        n_rem = sum(e.get("op") == "remove" for e in ed)
+        n_noise = sum(e.get("op") == resp.NOISE_OP for e in ed)
+        parts = ([f"{n_add} added"] if n_add else []) + ([f"{n_rem} removed"] if n_rem else []) \
+            + ([f"{n_noise} noise"] if n_noise else [])
+        on = getattr(self, "_br_edit", False) or getattr(self, "_br_noise", False)
         if on:
-            text = "click: add a breath · click a dot: remove it"
+            text = ("click: add a breath · click a dot: remove it"
+                    if getattr(self, "_br_edit", False) else
+                    "drag: mark noise · click a noise stretch: remove it")
             if parts:
                 text = " · ".join(parts) + "  —  " + text
         else:
@@ -1354,27 +1466,24 @@ class BreathingTabMixin:
                                 before=self._br_holder)
         c = self._breathing_cand()
         assert c is not None
-        ok = resp.decision(c, review)
-        t = self.signal.time
-        t0 = float(t[0]) if t is not None and len(t) else 0.0
+        spans = resp.noise_spans(review)
+        noisy = resp.in_noise(c, spans)
+        t0 = self._breathing_t0()
         what = (f"{c['ratio']:.1f}× the median interval around it" if c["kind"] == "interval"
                 else f"{c['ratio']:.1f}× the median burst")
-        status = {None: "to review (kept for now)", True: "kept", False: "excluded"}[ok]
         self.lbl_br_cand.configure(
             text=f"{KIND_NAME[c['kind']].capitalize()} {self._br_cand_i + 1} of {len(cands)} · "
-                 f"{t0 + c['t']:.2f} s · {what} · {status}",
-            text_color=ORANGE if ok is None else TEXT)
-
-        if c.get("maybe") is not None and ok is None:
+                 f"{t0 + c['t']:.2f} s · {what}" + (" · in noise" if noisy else ""),
+            text_color=MUTED if noisy else ORANGE)
+        if c.get("maybe") is not None and not noisy:
             if not self.btn_br_maybe.winfo_manager():
-                self.btn_br_maybe.pack(side="left", padx=(0, 4), before=self.btn_br_undo)
+                self.btn_br_maybe.pack(side="left", padx=(0, 4))
         else:
             self.btn_br_maybe.pack_forget()
-        n_todo = sum(resp.decision(k, review) is None for k in cands)
-        self.lbl_br_left.configure(text=f"{n_todo} left to review · keys K E A U ◀ ▶"
-                                   if n_todo else "all reviewed ✓")
-        for b in (self.btn_br_keep_all, self.btn_br_excl_all):
-            b.configure(state="normal" if n_todo else "disabled")
+        n_todo = sum(not resp.in_noise(k, spans) for k in cands)
+        self.lbl_br_left.configure(
+            text=f"{n_todo} doubt{'s' if n_todo != 1 else ''} outside noise · keys ◀ ▶ A"
+            if n_todo else "every doubt is in noise")
 
     def _breathing_goto(self: ECGApp, d: int, idx: "Optional[int]" = None,
                         refresh: bool = False) -> None:
@@ -1397,41 +1506,20 @@ class BreathingTabMixin:
         self._draw_breathing()
 
     def _breathing_goto_todo(self: ECGApp, refresh: bool = False) -> None:
-        """The first flagged event still to review (else the first one)."""
+        """The first doubt outside noise (else the first one)."""
         cands = resp.candidates(self._breathing_current())
         if not cands:
             if refresh:
                 self._refresh_breathing_tab(quick=True)
             return
-        review = self._breathing_review()
-        todo = [i for i, c in enumerate(cands) if resp.decision(c, review) is None]
+        spans = resp.noise_spans(self._breathing_review())
+        todo = [i for i, c in enumerate(cands) if not resp.in_noise(c, spans)]
         self._breathing_goto(0, (todo or [0])[0], refresh=refresh)
 
-    def _breathing_decide_all(self: ECGApp, ok: bool, confirm: bool = True) -> int:
-        """Keep (True) or exclude (False) every flagged event still to review
-        (excluding asks first). Returns how many were decided."""
-        cands = resp.candidates(self._breathing_current())
-        review = self._breathing_review()
-        todo = [c for c in cands if resp.decision(c, review) is None]
-        if not todo:
-            return 0
-        if confirm and not ok:
-            from tkinter import messagebox
-            if not messagebox.askyesno(
-                    "Exclude all left",
-                    f"Exclude the {len(todo)} events still to review from the analysis?\n"
-                    "Each one can be kept again from the Review bar.", parent=self):
-                return 0
-        for c in todo:
-            resp.set_decision(review, c, ok)
-        self._refresh_breathing_tab(quick=True)
-        self._breathing_changed()
-        return len(todo)
-
     def _breathing_key(self: ECGApp, key: str) -> None:
-        """The keyboard on the Breathing tab: ◀ ▶ the previous / next flagged
-        event (without any: the trace, 10 s); K keep, E exclude, A add the
-        possible breath, U undo the decision of the event shown."""
+        """The keyboard on the Breathing tab: ◀ ▶ the previous / next doubt
+        (without any: the trace, one window); A adds the possible breath of
+        the long interval shown."""
         try:
             if self.tabs.get() != TAB_BREATHING or not hasattr(self, "_br_check"):
                 return
@@ -1445,21 +1533,13 @@ class BreathingTabMixin:
             elif getattr(self, "_br_which", V_TRACE) == V_TRACE:
                 self._breathing_step(d)
             return
-        if not has_cands:
-            return
-        if key == "k":
-            self._breathing_decide(True)
-        elif key == "e":
-            self._breathing_decide(False)
-        elif key == "u":
-            self._breathing_decide(None)
-        elif key == "a":
+        if has_cands and key == "a":
             self._breathing_add_maybe()
 
     def _breathing_add_maybe(self: ECGApp) -> None:
         """Add the possible breath of the long interval shown (an edit, undone
         with Undo edit); the interval, split, is no longer flagged; then the
-        next event still to review."""
+        next doubt outside noise."""
         c = self._breathing_cand()
         if c is None or c.get("maybe") is None:
             return
@@ -1468,29 +1548,6 @@ class BreathingTabMixin:
             return
         self._after_breathing_edit(redraw=False)
         self._breathing_goto_todo(refresh=True)
-
-    def _breathing_decide(self: ECGApp, ok: "Optional[bool]") -> None:
-        """Keep (True), exclude (False) or forget (None) the flagged event
-        shown; then the next one still to review."""
-        c = self._breathing_cand()
-        if c is None:
-            return
-        review = self._breathing_review()
-        resp.set_decision(review, c, ok)
-        cands = resp.candidates(self._breathing_current())
-        nxt = None
-        if ok is not None:
-            n = len(cands)
-            for j in range(1, n + 1):
-                k = (self._br_cand_i + j) % n
-                if resp.decision(cands[k], review) is None:
-                    nxt = k
-                    break
-        self._breathing_changed()
-        if nxt is not None:
-            self._breathing_goto(0, nxt, refresh=True)
-        else:
-            self._refresh_breathing_tab(quick=True)
 
     # ── computing ─────────────────────────────────────────────────
 
@@ -1603,12 +1660,13 @@ class BreathingTabMixin:
         rows = res.rows() if res is not None else []
         t = self.signal.time
         t0 = float(t[0]) if t is not None and len(t) else 0.0
-        # each flagged event: "" none, "to review", "kept" or "excluded"
+        # each doubt: "" none, "doubt", or "in noise"
         iv_s: "dict[int, str]" = {}
         burst_s: "dict[int, str]" = {}
         review = self._breathing_review()
+        spans = resp.noise_spans(review)
         for c in resp.candidates(res):
-            st = {None: "to review", True: "kept", False: "excluded"}[resp.decision(c, review)]
+            st = "in noise" if resp.in_noise(c, spans) else "doubt"
             (iv_s if c["kind"] == "interval" else burst_s)[c["i"]] = st
         b_ok, i_ok, _n = (resp.kept(res, review) if res is not None and res.n
                           else (np.ones(0, bool), np.ones(0, bool), 0))
