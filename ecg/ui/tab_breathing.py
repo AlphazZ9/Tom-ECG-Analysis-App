@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any, Optional, Sequence
 import customtkinter as ctk  # type: ignore[import-untyped]
 import numpy as np
 
+from ecg.experimental import breath_eval
 from ecg.experimental import breath_hr as bh
 from ecg.experimental import respiration as resp
 from ecg.ui import theme as th
@@ -76,11 +77,14 @@ KIND_NAME = {"interval": "long interval", "burst": "large burst"}
 FLAG_COL = "#B26A00"      # a doubt (amber, dark)
 ANNOTATE = ("Off", "Breath", "Noise")    # what a click / a drag on the trace does
 NOISE_MIN_S = 0.05        # a shorter drag in Noise mode is a click
+BR_REFIND_MS = 600        # the breaths found again this long after the noise changed
 
 HELP = (
     "Breaths are found as the bursts of fast activity between the beats (the "
-    "respiratory muscles' EMG): the band-passed signal, the beats blanked out, "
-    "gives an activity envelope; each of its peaks is a breath.\n\n"
+    "respiratory muscles' EMG): the band-passed signal, the average beat taken "
+    "off (Subtract beat; unticked: the beats blanked out), gives an activity "
+    "envelope; each of its peaks is a breath. The noise stretches you mark are "
+    "left out: the breaths are found again without them.\n\n"
     "Auto-tune picks, for this recording, the blanking around the beats, the band "
     "with the clearest breathing rhythm and the sensitivity k giving one regular "
     "burst per cycle. Find breaths uses the settings as typed (lower k finds weaker "
@@ -98,7 +102,9 @@ HELP = (
     "statistic, the intervals touching it leave the interval statistics; a click "
     "on a noise stretch removes it. The annotations are kept by time: they apply "
     "again when the breaths are found with other settings, and every count, "
-    "Compare segments, the Group table and the CSV use them.\n\n"
+    "Compare segments, the Group table and the CSV use them. Once you added or "
+    "removed breaths, the bar says how much correcting the detection needed: the "
+    "share of your breaths it found, and of its own the share you kept.\n\n"
     "Keys: A add the possible breath (circled in orange in a long interval), "
     "◀ ▶ the previous / next doubt.\n\n"
     "Save Session keeps the settings and your annotations; the breaths are found "
@@ -671,6 +677,13 @@ class BreathingTabMixin:
             e.pack(side="left", padx=(0, 8))
             e.bind("<Return>", lambda _e: self._run_breathing())
             self._br_ent[key] = e
+        # the average beat taken off (the blanking then only ±a few ms); an
+        # older session found without it keeps the blanking
+        self._br_subtract = ctk.BooleanVar(value=True)
+        self.chk_br_subtract = ctk.CTkCheckBox(
+            bar, text="Subtract beat", variable=self._br_subtract, font=FONT_HINT,
+            checkbox_width=16, checkbox_height=16, width=0)
+        self.chk_br_subtract.pack(side="left", padx=(0, 8))
         self.btn_br_tune = ctk.CTkButton(bar, text="Auto-tune", width=0,
                                          command=lambda: self._run_breathing(tune=True),
                                          **button_style("primary", **small))
@@ -897,6 +910,7 @@ class BreathingTabMixin:
                                  ("post", saved["blank_ms"][1]), ("k", saved["k"])):
                     self._br_ent[key].delete(0, "end")
                     self._br_ent[key].insert(0, f"{float(val):g}")
+                self._br_subtract.set(bool(saved.get("subtract", False)))
                 self._run_breathing(tune=False, restored=bool(saved.get("tuned")))
             else:
                 self._run_breathing(tune=True)
@@ -1314,7 +1328,35 @@ class BreathingTabMixin:
             self.analysis.breathing_detected = det
         self.analysis.breathing = resp.apply_edits(det, self._breathing_edits())
 
+    def _breathing_noise(self: ECGApp) -> "list[tuple[float, float]]":
+        """The noise stretches marked (s from the trace start)."""
+        return resp.noise_spans(self._breathing_edits())
+
+    def _breathing_refind_later(self: ECGApp) -> None:
+        """The noise stretches changed since the breaths were found: find them
+        again (same settings) once the user pauses, so none is looked for in
+        the noise and the rhythm and thresholds come from the rest."""
+        pend = getattr(self, "_br_refind_job", None)
+        if pend is not None:
+            try:
+                self.after_cancel(pend)
+            except Exception:
+                pass
+
+        def go() -> None:
+            self._br_refind_job = None
+            if getattr(self, "_br_busy", False):
+                self._breathing_refind_later()
+                return
+            if (self._breathing_current() is not None
+                    and self._breathing_noise() != getattr(self, "_br_noise_used", [])):
+                st = getattr(self.analysis, "breathing_settings", None) or {}
+                self._run_breathing(tune=False, restored=bool(st.get("tuned")))
+        self._br_refind_job = self.after(BR_REFIND_MS, go)
+
     def _after_breathing_edit(self: ECGApp, redraw: bool = True) -> None:
+        if self._breathing_noise() != getattr(self, "_br_noise_used", []):
+            self._breathing_refind_later()
         self._apply_breathing_edits()
         if redraw:
             self._refresh_breathing_tab(quick=True)
@@ -1441,12 +1483,29 @@ class BreathingTabMixin:
                 text = " · ".join(parts) + "  —  " + text
         else:
             text = " · ".join(parts) + (" by you" if parts else "")
+            agree = self._breathing_agreement()
+            if agree:
+                text += "  —  " + agree
         self.lbl_br_edits.configure(text=text, text_color=ORANGE if on else MUTED)
         if ed:
             if not self.btn_br_edit_undo.winfo_manager():
                 self.btn_br_edit_undo.pack(side="right", padx=(0, 4), before=self.lbl_br_edits)
         elif self.btn_br_edit_undo.winfo_manager():
             self.btn_br_edit_undo.pack_forget()
+
+    def _breathing_agreement(self: ECGApp) -> str:
+        """How much correcting the detection needed, once breaths were added
+        or removed: of the breaths as the user left them (outside the noise),
+        the share it found, and of the ones it found, the share kept."""
+        ed = self._breathing_edits()
+        if not any(e.get("op") in ("add", "remove") for e in ed):
+            return ""
+        sc = breath_eval.correction_score(getattr(self.analysis, "breathing_detected", None),
+                                          self._breathing_current(), self._breathing_noise())
+        if not sc or not sc["n_ref"] or not sc["n_det"]:
+            return ""
+        return (f"detection found {100 * sc['sensitivity']:.0f} % of your breaths, "
+                f"{100 * sc['ppv']:.0f} % of its own kept")
 
     # ── reviewing the flagged events ──────────────────────────────
 
@@ -1587,16 +1646,18 @@ class BreathingTabMixin:
         box: "dict[str, Any]" = {}
         basis = resp.peaks_basis(rp)
         filepath = self.signal.filepath
+        sub = bool(self._br_subtract.get())
+        noise = self._breathing_noise()
 
         def work() -> None:
             try:
                 b_, bl_, k_ = band, blank, k
                 if tune:
-                    tu = resp.auto_tune(x, fs, rp)
+                    tu = resp.auto_tune(x, fs, rp, noise=noise, subtract=sub)
                     box["tune"] = tu
                     b_, bl_, k_ = tu.band, tu.blank_ms, tu.k
                 box["res"] = resp.detect_breaths(x, fs, rp, band=b_, k_prominence=k_,
-                                                 blank_ms=bl_)
+                                                 blank_ms=bl_, noise=noise, subtract=sub)
             except Exception as exc:    # shown, never raised in a thread
                 log.warning("breathing: %s", exc)
                 box["err"] = str(exc)
@@ -1631,7 +1692,8 @@ class BreathingTabMixin:
             self.analysis.breathing_settings = {
                 "band": [float(b_[0]), float(b_[1])],
                 "blank_ms": [float(bl_[0]), float(bl_[1])], "k": float(k_),
-                "tuned": "tune" in box or restored}
+                "subtract": sub, "tuned": "tune" in box or restored}
+            self._br_noise_used = noise
             self.analysis.breathing_detected = box["res"]
             self.analysis.breathing = resp.apply_edits(box["res"], self._breathing_edits())
             self.analysis.breathing_basis = basis

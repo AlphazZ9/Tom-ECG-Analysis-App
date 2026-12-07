@@ -5,7 +5,11 @@ fast, low-amplitude activity between the beats (the respiratory muscles'
 EMG). The bursts are found from that activity only, not from the beats:
 
 1. band-pass the trace in the EMG band (150–900 Hz by default) and blank
-   the QRS / T of every accepted beat (−15 ms to +35 ms around the R peak);
+   the QRS / T of every accepted beat (−15 ms to +35 ms around the R peak),
+   or (*subtract*) take off the average beat (subtract_beats: the median of
+   the beats around each, aligned and scaled to it) and blank only ±3–5 ms;
+   the *noise* stretches the user marked are left out (the envelope bridged
+   over them, no breath found there);
 2. take off what every beat leaves in the power of that band beyond the
    blanking (its median over the beats, locked on the R peak: the breaths
    are not locked on the beats), then the RMS on 10 ms bins (an envelope at
@@ -133,13 +137,80 @@ def _minus_beat_residue(power: np.ndarray, pk: "Optional[np.ndarray]",
     return np.clip(out, 0.0, None)
 
 
+SUBTRACT_RESIDUAL_MS = (3.0, 5.0)   # blanked once the average beat is taken off
+TEMPLATE_BEATS = 31                 # the average beat: median of this many around each
+ALIGN_SAMPLES = 3                   # each beat aligned on it within ± this many samples
+
+
+def _span_mask(n: int, fs: float, spans: "Optional[Sequence[tuple[float, float]]]"
+               ) -> np.ndarray:
+    """True on the samples inside the *spans* (s from the start)."""
+    m = np.zeros(n, dtype=bool)
+    for a, b in spans or ():
+        i, j = max(0, int(np.floor(a * fs))), min(n, int(np.ceil(b * fs)) + 1)
+        if j > i:
+            m[i:j] = True
+    return m
+
+
+def subtract_beats(hp: np.ndarray, fs: float, rpeaks: "Sequence[int]",
+                   window_ms: "tuple[float, float]") -> np.ndarray:
+    """*hp* (the band-passed trace) less the average beat over *window_ms*
+    (before, after the R peak): for each beat, the median of the
+    TEMPLATE_BEATS beats around it, the beat aligned on it within
+    ±ALIGN_SAMPLES (a sample of jitter at 500 Hz is a quarter of a cycle)
+    and scaled to it (least squares, 0.5–2×). The breaths are not locked on
+    the beats: the median keeps none of them, and what lies between the
+    QRS stays, where the blanking took it out."""
+    hp = np.asarray(hp, dtype=np.float64)
+    pk = np.asarray(rpeaks, dtype=np.int64)
+    a = int(round(window_ms[0] * fs / 1000))
+    b = int(round(window_ms[1] * fs / 1000))
+    J = ALIGN_SAMPLES
+    pk = pk[(pk - a - J >= 0) & (pk + b + J <= len(hp))]
+    if len(pk) < 10 or a + b < 4:
+        return hp
+    offs = np.arange(-a, b)
+    seg = hp[pk[:, None] + offs[None, :]]
+    tpl0 = np.median(seg[np.linspace(0, len(pk) - 1, min(len(pk), 600)).astype(int)], axis=0)
+    # the shift that best matches the overall average beat
+    best = np.full(len(pk), -np.inf)
+    shift = np.zeros(len(pk), dtype=np.int64)
+    for d in range(-J, J + 1):
+        c = hp[(pk + d)[:, None] + offs[None, :]] @ tpl0
+        better = c > best
+        best[better], shift[better] = c[better], d
+    pk = pk + shift
+    seg = hp[pk[:, None] + offs[None, :]]
+    # the running median over TEMPLATE_BEATS beats (computed on blocks of a
+    # quarter of that, each with its neighbours)
+    h = TEMPLATE_BEATS // 2
+    step = max(1, TEMPLATE_BEATS // 4)
+    tpl = np.empty_like(seg)
+    for i in range(0, len(pk), step):
+        lo, hi = max(0, i - h), min(len(pk), i + step + h)
+        tpl[i:i + step] = np.median(seg[lo:hi], axis=0)
+    den = np.einsum("ij,ij->i", tpl, tpl)
+    g = np.clip(np.einsum("ij,ij->i", seg, tpl) / np.where(den > 0, den, 1.0), 0.5, 2.0)
+    out = hp.copy()
+    np.subtract.at(out, (pk[:, None] + offs[None, :]).ravel(), (g[:, None] * tpl).ravel())
+    return out
+
+
 def emg_envelope(signal: np.ndarray, fs: float, rpeaks: "Optional[Sequence[int]]",
                  band: "tuple[float, float]" = EMG_BAND_HZ,
                  blank_ms: "tuple[float, float]" = QRS_BLANK_MS,
-                 with_amplitude: bool = False) -> "tuple[np.ndarray, ...]":
+                 with_amplitude: bool = False,
+                 noise: "Optional[Sequence[tuple[float, float]]]" = None,
+                 subtract: bool = False) -> "tuple[np.ndarray, ...]":
     """(times, RMS envelope at ENV_FS) of the activity between the beats;
     with *with_amplitude*, also the envelope for the bursts' amplitude (the
-    large samples kept, but next to the beats)."""
+    large samples kept, but next to the beats).
+
+    *noise*: stretches (s from the start) left out, the envelope bridged
+    over them. *subtract*: the average beat is taken off (subtract_beats,
+    over the *blank_ms* window) and only SUBTRACT_RESIDUAL_MS is blanked,
+    instead of the whole *blank_ms* window."""
     x = np.asarray(signal, dtype=np.float64)
     fs = float(fs)
     hi = min(band[1], 0.45 * fs)
@@ -149,7 +220,11 @@ def emg_envelope(signal: np.ndarray, fs: float, rpeaks: "Optional[Sequence[int]]
                          f"(≥ {2.7 * band[0]:g} Hz needed).")
     sos = butter(4, [band[0], hi], btype="band", fs=fs, output="sos")
     hp = sosfiltfilt(sos, x)
-    keep = np.ones(len(x), dtype=bool)
+    keep = ~_span_mask(len(x), fs, noise)
+    if subtract and rpeaks is not None and len(rpeaks) >= 10:
+        hp = subtract_beats(hp, fs, rpeaks, blank_ms)
+        blank_ms = (min(blank_ms[0], SUBTRACT_RESIDUAL_MS[0]),
+                    min(blank_ms[1], SUBTRACT_RESIDUAL_MS[1]))
     if rpeaks is not None and len(rpeaks):
         a, b = int(round(blank_ms[0] * fs / 1000)), int(round(blank_ms[1] * fs / 1000))
         pk = np.asarray(rpeaks, dtype=np.int64)
@@ -387,14 +462,22 @@ def detect_breaths(signal: np.ndarray, fs: float, rpeaks: "Optional[Sequence[int
                    band: "tuple[float, float]" = EMG_BAND_HZ,
                    rate_range_hz: "tuple[float, float]" = RATE_RANGE_HZ,
                    k_prominence: float = 0.5,
-                   blank_ms: "tuple[float, float]" = QRS_BLANK_MS) -> Breaths:
-    """The breathing bursts of *signal* (see the module docstring)."""
+                   blank_ms: "tuple[float, float]" = QRS_BLANK_MS,
+                   noise: "Optional[Sequence[tuple[float, float]]]" = None,
+                   subtract: bool = False) -> Breaths:
+    """The breathing bursts of *signal* (see the module docstring); none
+    inside the *noise* stretches (s from the start), which are left out of
+    the envelope, its rhythm and its thresholds; *subtract*: the average
+    beat taken off instead of the blanking (emg_envelope)."""
     tt, env, env_amp = emg_envelope(signal, fs, rpeaks, band=band, blank_ms=blank_ms,
-                                    with_amplitude=True)
+                                    with_amplitude=True, noise=noise, subtract=subtract)
     notes: "list[str]" = []
     smooth, _d = _smoothed(env, rpeaks, fs, rate_range_hz)
     dom, _r = _dominant(smooth, rate_range_hz)
     pk, prom = _find(tt, smooth, _local_rhythm(smooth, rate_range_hz), k_prominence)
+    if noise and len(pk):
+        out = _span_mask(len(tt), ENV_FS, noise)
+        pk, prom = pk[~out[pk]], prom[~out[pk]]
     amp = np.zeros(len(pk))
     if len(pk):
         # The burst's edges on the envelope smoothed up to 8 Hz only (the
@@ -498,7 +581,9 @@ def _regularity(pk: np.ndarray) -> float:
 
 
 def auto_tune(signal: np.ndarray, fs: float, rpeaks: "Sequence[int]",
-              rate_range_hz: "tuple[float, float]" = RATE_RANGE_HZ) -> Tuning:
+              rate_range_hz: "tuple[float, float]" = RATE_RANGE_HZ,
+              noise: "Optional[Sequence[tuple[float, float]]]" = None,
+              subtract: bool = False) -> Tuning:
     """The settings for this recording, tried on up to four 60 s windows
     spread over it:
 
@@ -509,6 +594,9 @@ def auto_tune(signal: np.ndarray, fs: float, rpeaks: "Sequence[int]",
     * k: of K_GRID, the one whose bursts are most regular and closest to
       one per cycle of the dominant rhythm (score = regularity − |found −
       expected| / expected); on a tie, the one nearest 0.5.
+
+    The *noise* stretches (s from the start) are left out; *subtract*: as
+    detect_breaths.
     """
     x = np.asarray(signal, dtype=np.float64)
     pk_all = np.asarray(rpeaks, dtype=np.int64)
@@ -518,16 +606,19 @@ def auto_tune(signal: np.ndarray, fs: float, rpeaks: "Sequence[int]",
     parts = []
     for s0, s1 in wins:
         rp = pk_all[(pk_all >= s0) & (pk_all < s1)] - s0
-        parts.append((x[s0:s1], rp))
+        t0, t1 = s0 / fs, s1 / fs
+        nz = [(max(a, t0) - t0, min(b, t1) - t0) for a, b in (noise or ()) if b > t0 and a < t1]
+        parts.append((x[s0:s1], rp, nz))
     tried: "list[dict]" = []
     best: "Optional[tuple]" = None
     bands = sorted({(lo, min(hi, 0.45 * fs)) for lo in BAND_LOWS for hi in BAND_HIGHS
                     if min(hi, 0.45 * fs) >= 2 * lo})
     for lo, hi_c in bands:
         try:
-            envs = [_smoothed(emg_envelope(seg, fs, rp, band=(lo, hi_c), blank_ms=blank)[1],
+            envs = [_smoothed(emg_envelope(seg, fs, rp, band=(lo, hi_c), blank_ms=blank,
+                                           noise=nz, subtract=subtract)[1],
                               rp, fs, rate_range_hz)[0]
-                    for seg, rp in parts]
+                    for seg, rp, nz in parts]
             rh = float(np.mean([_dominant(e, rate_range_hz)[1] for e in envs]))
         except ValueError:
             continue

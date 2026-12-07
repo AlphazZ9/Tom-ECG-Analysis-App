@@ -358,6 +358,8 @@ def test_settings_from_the_session_are_used_on_opening(root):
     assert "from the saved session" in app.lbl_br_tune.cget("text")
     assert app.analysis.breathing_settings["tuned"] is True
     assert app.analysis.breathing.manual.sum() <= 1
+    assert app._br_subtract.get() is False                    # found by blanking then
+    assert app.analysis.breathing_settings["subtract"] is False
 
 
 def test_the_possible_breath_by_keyboard(root):
@@ -370,6 +372,7 @@ def test_the_possible_breath_by_keyboard(root):
     app = _app(root, x, pk)
     app.analysis.breathing_review = []
     app.analysis.breathing_edits = []
+    app._br_subtract.set(False)       # blanked: the weak burst stays a doubt
     app._run_breathing()
     _wait(root, lambda: app.analysis.breathing is not None)
     res = app.analysis.breathing
@@ -518,3 +521,37 @@ def test_a_wide_trace_is_drawn_from_min_and_max():
     assert len(yy) <= 2000 and yy.max() == 9.0 and yy.min() == pytest.approx(y.min(), abs=1e-6)
     assert np.all(np.diff(tt) >= 0)
     assert _minmax(t[:500], y[:500], n=2000)[1] is not None
+
+
+def test_a_noise_stretch_finds_the_breaths_again_without_it(root):
+    from ecg.experimental import respiration as resp
+    x, pk, _t_b = _trace(dur=40.0)
+    app = _app(root, x, pk)
+    app.analysis.breathing_review = []
+    app.analysis.breathing_edits = []
+    app._run_breathing()
+    _wait(root, lambda: app.analysis.breathing is not None)
+    first = app.analysis.breathing_detected
+    assert app.analysis.breathing_settings["subtract"] is True       # the default now
+    assert np.any((first.t_peak > 10.0) & (first.t_peak < 14.0))
+    assert app._breathing_noise_at(10.0, 14.0)
+    app._after_breathing_edit()
+    _wait(root, lambda: app.analysis.breathing_detected is not first)
+    again = app.analysis.breathing_detected
+    assert again is not first
+    assert not np.any((again.t_peak >= 10.0) & (again.t_peak <= 14.0))
+    assert app._br_noise_used == [(10.0, 14.0)]
+
+
+def test_the_edit_bar_says_how_much_correcting_was_needed(root):
+    x, pk, _t_b = _trace(dur=40.0)
+    app = _app(root, x, pk)
+    app.analysis.breathing_review = []
+    app.analysis.breathing_edits = []
+    app._run_breathing()
+    _wait(root, lambda: app.analysis.breathing is not None)
+    assert "detection found" not in app.lbl_br_edits.cget("text")
+    t = float(app.analysis.breathing.t_peak[5])
+    app._edit_breath_at(t)                                      # one removed
+    text = app.lbl_br_edits.cget("text")
+    assert "detection found 100 % of your breaths" in text and "% of its own kept" in text

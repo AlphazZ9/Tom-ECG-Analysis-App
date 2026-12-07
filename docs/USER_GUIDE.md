@@ -1467,7 +1467,8 @@ after **Detect Peaks** finds them, with the settings auto-tuned for the
 recording; ● on the tab head says they were found on the current peaks, ◆ on
 earlier ones (**Find breaths** again).
 
-The tab shows, on one line, the settings (band, blanking, k), **Auto-tune**,
+The tab shows, on one line, the settings (band, blanking, k, **Subtract
+beat**), **Auto-tune**,
 **Find breaths**, **Export CSV…** and **?** (how the breaths are found, the
 settings chosen, the rules below); then the summary tiles (breaths, median
 rate, interval CV and RMSSD, burst duration, **HR swing / breath**, doubts)
@@ -1517,7 +1518,12 @@ Noise**) works on the Trace:
 - **Noise**: drag over a stretch too noisy to trust; it is shaded grey and
   hatched, on the Trace and the Rate. Its breaths leave every statistic, and
   the intervals touching it leave the interval statistics (not bridged). A
-  click on a noise stretch removes it.
+  click on a noise stretch removes it. A moment after you mark or remove one,
+  the breaths are found again (same settings) with the noise left out: none
+  is looked for there, and the breathing rhythm and the thresholds come from
+  the rest of the trace. A movement of a second or two, left in, can make the
+  rhythm read several times too slow and most breaths go missing; marked as
+  noise, it no longer counts.
 
 **Undo** takes back the last annotation. The annotations are kept by time:
 they apply again when the breaths are found with other settings (**Find
@@ -1525,6 +1531,11 @@ breaths**, **Auto-tune**), and every count, Compare segments, the Group table
 and the CSV (columns *added_by_user*, *breath_in_analysis*,
 *interval_in_analysis*) use them; *Breaths in noise (n)* says how many breaths
 the noise left out.
+
+**How much correcting it needed.** Once you added or removed breaths, the bar
+under the views says, outside the noise, the share of your breaths (as you
+left them) the detection had found, and the share of its own breaths you
+kept — on this recording, its sensitivity and its precision against you.
 
 The annotations (shaded, with their label) are drawn on the Trace and the
 Rate; the Spike2 marker channels and the noisy regions are not, so the
@@ -1553,8 +1564,12 @@ out), the kept ones are dropped.
 
 On subcutaneous leads each breath shows as a short burst of fast, small
 activity between the beats (the respiratory muscles). The tab band-passes
-the trace (the EMG band), blanks every QRS / T around the R peak, takes the
-RMS of the rest on 10 ms bins (less what every beat leaves there, its
+the trace (the EMG band), takes off the average beat (**Subtract beat**: for
+each beat, the median of the 31 beats around it, aligned on it to the
+sample and scaled to it; only ±3–5 ms around the R peak are then blanked) —
+or, unticked, blanks every QRS / T around the R peak (−15 to +35 ms by
+default, half of each cycle at 600 bpm) —, takes the RMS of the rest on 10 ms
+bins (less what every beat leaves there, its
 beat-locked median), finds the breathing rhythm (0.2–6 Hz, i.e. 12–360 / min,
 from all its harmonics, so slow breathing is not mistaken for twice its rate)
 and keeps one burst per cycle. The smallest spacing allowed between two
@@ -1579,8 +1594,18 @@ Change any and press **Find breaths** to use them as typed; **Auto-tune**
 chooses them again. Lower k finds weaker bursts. The CSV gives, per breath, its
 onset, peak and end (recording time), duration, interval, rate, whether
 it was added by you, the long interval before it and its burst when flagged
-(*to review*, *kept* or *excluded*), and whether the breath and the interval
+(*doubt*, or *in noise*), and whether the breath and the interval
 before it are in the analysis.
+
+**Subtract beat** is ticked for breaths found from now on; a session saved
+before keeps the blanking it was found with (tick it and **Find breaths**
+to change). On synthetic mouse recordings whose breaths are known
+(`python tools/breath_bench.py`: 450–700 bpm, weak bursts, pauses, deep
+breaths, two movements marked as noise, R peaks jittered by up to 3
+samples), it found more of the breaths at every burst size — F1 0.94 vs
+0.93 for clear bursts, 0.79 vs 0.54 for medium ones, 0.43 vs 0.24 for faint
+ones — and placed them 2–3× closer to the true time; without the movements
+marked, the blanking found 13 % of them.
 
 The sampling rate must be at least ~400 Hz (the bursts are above 150 Hz).
 Still being developed: check the shaded bursts on your recordings.
