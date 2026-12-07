@@ -187,9 +187,9 @@ class ECGApp(
         # text entry, where Left/Right must move the text cursor instead).
         self.bind("<Left>",  lambda e: None if self._typing_in_entry() else self._kb_navigate(-1))
         self.bind("<Right>", lambda e: None if self._typing_in_entry() else self._kb_navigate(+1))
-        # Breathing review: K keep, E exclude, A add the possible breath, U undo
+        # Breathing doubts: A adds the possible breath of the long interval shown
         # (the tab checks it is the one shown)
-        for key in "keau":
+        for key in "a":
             for k in (key, key.upper()):
                 self.bind(f"<KeyPress-{k}>", lambda e, k=key: None if self._typing_in_entry()
                           else self._breathing_key(k))

@@ -108,7 +108,7 @@ def recording_lines(results: "Optional[dict]", metric_rows: "Any", annotations: 
 def breathing_rows(app: "Any") -> "list[Any]":
     """The whole-recording Breathing metrics of the recording open (the
     breaths of the Breathing tab, found on the current peaks, without the
-    events excluded there) and the heart with the breathing (RSA, lag), as
+    breaths in noise there) and the heart with the breathing (RSA, lag), as
     metric-table rows (label, unit, value); none without breaths."""
     from types import SimpleNamespace
     from ecg.experimental import breath_hr as bh
@@ -118,7 +118,7 @@ def breathing_rows(app: "Any") -> "list[Any]":
     rp = getattr(getattr(app, "detection", None), "rpeaks_ok", None)
     if res is None or rp is None or getattr(an, "breathing_basis", None) != resp.peaks_basis(rp):
         return []
-    review = list(getattr(an, "breathing_review", None) or [])
+    review = resp.exclusions(an)
     vals = resp.breath_metrics(res, review=review)
     try:
         vals.update(bh.coupling_metrics(bh.coupling(res, rp, float(app.signal.fs), review)))

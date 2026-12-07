@@ -1187,6 +1187,7 @@ class CompareSegmentsMixin:
             from ecg.experimental.breath_hr import COUPLING_METRICS, coupling, coupling_metrics
             from ecg.experimental.respiration import BREATH_METRICS, breath_metrics
             from ecg.experimental.respiration import rate_series as resp_rate_series
+            from ecg.experimental.respiration import exclusions as resp_exclusions
             br = getattr(self.analysis, "breathing", None)
             det = getattr(self, "detection", None)
             rp_now = getattr(det, "rpeaks_ok", None)
@@ -1195,7 +1196,7 @@ class CompareSegmentsMixin:
                   and getattr(self.analysis, "breathing_basis", None) == peaks_basis(rp_now))
             if ok:
                 from ecg.ui.tab_breathing import rate_trend
-                review_all = getattr(self.analysis, "breathing_review", None) or []
+                review_all = resp_exclusions(self.analysis)
                 t_all, each_all = resp_rate_series(br, review_all)
                 _t2, trend_all = rate_trend(br, review=review_all)
             for s_ in segs:
@@ -1208,8 +1209,8 @@ class CompareSegmentsMixin:
                           & (t_all < float(s_.get("t_hi", 0.0))))
                     s_["t_br"], s_["br_each"] = t_all[m_], each_all[m_]
                     s_["br_trend"] = trend_all[m_]
-                    # without the events excluded on the Breathing tab
-                    review = getattr(self.analysis, "breathing_review", None) or []
+                    # without the breaths in noise (Breathing tab)
+                    review = resp_exclusions(self.analysis)
                     lo_, hi_ = float(s_.get("t_lo", 0.0)), float(s_.get("t_hi", 0.0))
                     s_.update(breath_metrics(br, lo_, hi_, review=review))
                     # the heart with the breathing: RSA, the lag

@@ -121,43 +121,78 @@ def test_says_what_is_missing(root):
     assert "number" in app.lbl_br_status.cget("text")
 
 
-def test_flagged_events_are_kept_until_excluded(root, tmp_path):
+def test_the_doubts_are_shown_and_a_noise_stretch_settles_them(root, tmp_path):
     from ecg.experimental import respiration as resp
     x, pk, _t_b = _trace(dur=40.0)
     app = _app(root, x, pk)
-    app.analysis.breathing_review = []
     app._breathing_on_open()
     _wait(root, lambda: app.analysis.breathing is not None)
     res = app.analysis.breathing
-    # a much bigger burst: flagged, kept in the analysis until excluded
+    # a much bigger burst: a doubt, in the analysis all the same
     res.amplitude = np.asarray(res.amplitude, dtype=float).copy()
     res.amplitude[5] = 10 * float(np.median(res.amplitude))
     app._refresh_breathing_tab()
     cands = resp.candidates(res)
     n_flag = len(cands)
     assert [c["kind"] for c in cands].count("burst") >= 1
-    assert "pauses" not in "".join(app._br_tiles)          # no pause / sigh tiles
     assert app._br_tiles["review"].value_label.cget("text") == str(n_flag)
     assert app._br_tiles["br_n"].value_label.cget("text") == str(res.n)
-    assert app._br_check.winfo_manager()                   # the Review bar is shown
+    assert app._br_check.winfo_manager()                   # the Doubts bar is shown
+    # no keep / exclude any more: the bar only shows where the doubts are
+    assert not hasattr(app, "btn_br_yes") and not hasattr(app, "_breathing_decide")
     app._breathing_goto_todo()
     c = app._breathing_cand()
     assert app._br_view == pytest.approx(max(0.0, (c["t"] + c["t_end"]) / 2 - 5.0), abs=0.01)
     burst = next(k for k in cands if k["kind"] == "burst")
     app._breathing_goto(0, cands.index(burst))
-    app._breathing_decide(False)                           # excluded
+    # Annotate Noise: a drag over the burst
+    app._set_breathing_annotate("Noise")
+    assert app._br_noise and not app._br_edit and app._br_which == "Trace"
+    ax = app._slots["breathing"].fig.axes[0]
+    press = SimpleNamespace(inaxes=ax, xdata=100.0 + burst["t"] - 0.02, button=1)
+    app._breathing_click(press)
+    app._breathing_hover(SimpleNamespace(inaxes=ax, xdata=100.0 + burst["t_end"] + 0.02))
+    app._breathing_release(SimpleNamespace(inaxes=ax, xdata=100.0 + burst["t_end"] + 0.02))
+    assert resp.noise_spans(app.analysis.breathing_edits)
     assert app._br_tiles["br_n"].value_label.cget("text") == str(res.n - 1)
     assert app._br_tiles["review"].value_label.cget("text") == str(n_flag - 1)
-    assert "1 excluded" in app._br_tiles["review"].note_label.cget("text")
+    assert "1 in noise" in app._br_tiles["review"].note_label.cget("text")
+    assert "1 noise" in app.lbl_br_edits.cget("text")
     app.write_breathing_csv(str(tmp_path / "b.csv"))
     rows = list(csv.DictReader(open(tmp_path / "b.csv", encoding="utf-8")))
-    assert rows[burst["i"]]["large_burst"] == "excluded"
+    assert rows[burst["i"]]["large_burst"] == "in noise"
     assert rows[burst["i"]]["breath_in_analysis"] == "no"
-    # Undo: to review again, back in the analysis
-    app._breathing_goto(0, cands.index(burst))
-    app._breathing_decide(None)
-    assert resp.decision(burst, app.analysis.breathing_review) is None
+    # a click on the noise stretch removes it
+    mid = 100.0 + (burst["t"] + burst["t_end"]) / 2
+    app._breathing_click(SimpleNamespace(inaxes=ax, xdata=mid, button=1))
+    app._breathing_release(SimpleNamespace(inaxes=ax, xdata=mid))
+    assert resp.noise_spans(app.analysis.breathing_edits) == []
     assert app._br_tiles["br_n"].value_label.cget("text") == str(res.n)
+    # ... and Undo brings it back
+    app._breathing_click(press)
+    app._breathing_release(SimpleNamespace(inaxes=ax, xdata=100.0 + burst["t_end"] + 0.02))
+    app._breathing_click(SimpleNamespace(inaxes=None, xdata=None, button=1))
+    app._undo_breathing_edit()
+    assert resp.noise_spans(app.analysis.breathing_edits) == []
+    app._set_breathing_annotate("Off")
+    assert not app._br_noise
+
+
+def test_an_older_session_s_decisions_become_noise(root):
+    from ecg.experimental import respiration as resp
+    x, pk, _t_b = _trace(dur=40.0)
+    app = _app(root, x, pk)
+    app._breathing_on_open()
+    _wait(root, lambda: app.analysis.breathing is not None)
+    res = app.analysis.breathing
+    res.amplitude = np.asarray(res.amplitude, dtype=float).copy()
+    res.amplitude[5] = 10 * float(np.median(res.amplitude))
+    burst = next(c for c in resp.candidates(res) if c["kind"] == "burst")
+    app.analysis.breathing_review = [{"kind": "burst", "t": burst["t"], "ok": False}]
+    app._refresh_breathing_tab()
+    assert app.analysis.breathing_review == []
+    assert len(resp.noise_spans(app.analysis.breathing_edits)) == 1
+    assert app._br_tiles["br_n"].value_label.cget("text") == str(res.n - 1)
 
 
 def test_only_the_annotations_are_drawn():
@@ -255,31 +290,24 @@ def test_the_edit_is_previewed_under_the_mouse(root):
     assert not lay.shown
 
 
-def test_a_decision_draws_the_figure_once(root):
+def test_an_annotation_draws_the_figure_once(root):
     from ecg.experimental import respiration as resp
     x, pk, _t_b = _trace(dur=40.0)
     app = _app(root, x, pk)
-    app.analysis.breathing_review = []
     app._breathing_on_open()
     _wait(root, lambda: app.analysis.breathing is not None)
     res = app.analysis.breathing
-    res.amplitude = np.asarray(res.amplitude, dtype=float).copy()
-    for i in (5, 15):
-        res.amplitude[i] = 10 * float(np.median(res.amplitude))
-    app._refresh_breathing_tab()
-    assert len(resp.candidates(res)) >= 2
     calls = []
     slot = app._slots["breathing"]
     real = slot.update
     slot.update = lambda fn: (calls.append(1), real(fn))
-    app._breathing_goto_todo()
-    calls.clear()
-    app._breathing_decide(True)
+    assert app._breathing_noise_at(float(res.t_peak[3]) - 0.05, float(res.t_peak[3]) + 0.05)
+    app._after_breathing_edit()
     assert len(calls) == 1
+    assert resp.kept(app.analysis.breathing, app._breathing_review())[2] == 1
     # the heart-breathing tile follows a moment later, then is kept
     _wait(root, lambda: getattr(app, "_br_cp_after", None) is None, 5.0)
     assert app._br_tiles["rsa_bpm"].value_label.cget("text") != "—"
-
 
 def test_rate_over_time_zooms_and_hides_the_median(root):
     x, pk, _t_b = _trace(dur=200.0)
@@ -330,9 +358,11 @@ def test_settings_from_the_session_are_used_on_opening(root):
     assert "from the saved session" in app.lbl_br_tune.cget("text")
     assert app.analysis.breathing_settings["tuned"] is True
     assert app.analysis.breathing.manual.sum() <= 1
+    assert app._br_subtract.get() is False                    # found by blanking then
+    assert app.analysis.breathing_settings["subtract"] is False
 
 
-def test_review_by_keyboard_in_bulk_and_the_possible_breath(root):
+def test_the_possible_breath_by_keyboard(root):
     from ecg.experimental import respiration as resp
     x, pk, t_b = _trace(dur=40.0, breath_hz=1.0, seed=7)
     x0, _p, _t = _trace(dur=40.0, breath_hz=1.0, seed=7, amp=0.0)
@@ -342,6 +372,7 @@ def test_review_by_keyboard_in_bulk_and_the_possible_breath(root):
     app = _app(root, x, pk)
     app.analysis.breathing_review = []
     app.analysis.breathing_edits = []
+    app._br_subtract.set(False)       # blanked: the weak burst stays a doubt
     app._run_breathing()
     _wait(root, lambda: app.analysis.breathing is not None)
     res = app.analysis.breathing
@@ -354,27 +385,17 @@ def test_review_by_keyboard_in_bulk_and_the_possible_breath(root):
     assert app.analysis.breathing.n == n0 + 1
     assert app.analysis.breathing.manual.sum() == 1
     assert not any(c.get("maybe") for c in resp.candidates(app.analysis.breathing))
-    # flag a burst, then K / E / U by keyboard
+    # the other keys do nothing; ◀ ▶ walk the doubts
     app.analysis.breathing.amplitude = np.asarray(app.analysis.breathing.amplitude, float).copy()
     app.analysis.breathing.amplitude[5] = 10 * float(np.median(app.analysis.breathing.amplitude))
     app._refresh_breathing_tab()
     app._breathing_goto_todo()
-    c = app._breathing_cand()
-    app._breathing_key("e")
-    assert resp.decision(c, app.analysis.breathing_review) is False
-    app._breathing_goto(0, resp.candidates(app.analysis.breathing).index(c))
-    app._breathing_key("u")
-    assert resp.decision(c, app.analysis.breathing_review) is None
-    app._breathing_key("k")
-    assert resp.decision(c, app.analysis.breathing_review) is True
-    # ◀ ▶ walk the events
+    i0 = app._br_cand_i
+    for k in "keu":
+        app._breathing_key(k)
+    assert app._breathing_edits() and resp.noise_spans(app._breathing_edits()) == []
     app._breathing_key("Right")
-    # all left at once
-    app.analysis.breathing_review.clear()
-    n = app._breathing_decide_all(False, confirm=False)
-    assert n == len(resp.candidates(app.analysis.breathing))
-    assert "all reviewed" in app.lbl_br_left.cget("text")
-    assert app.btn_br_keep_all.cget("state") == "disabled"
+    assert app._br_cand_i == (i0 + 1) % len(resp.candidates(app.analysis.breathing))
 
 
 def test_around_events_and_the_hr_swing_tile(root, tmp_path):
@@ -457,3 +478,80 @@ def test_a_toolbar_zoom_click_on_the_rate_is_not_a_selection(root):
         tb.zoom()                                   # off again
     app._breathing_click(SimpleNamespace(inaxes=object(), xdata=150.0, button=1))
     assert app._br_which == "Trace"
+
+
+def test_the_trace_window_is_set_by_the_buttons_and_the_wheel(root):
+    x, pk, _t_b = _trace(dur=200.0)
+    app = _app(root, x, pk)
+    app._breathing_on_open()
+    _wait(root, lambda: app.analysis.breathing is not None)
+    app._br_view = 50.0
+    app._draw_breathing()
+    assert app.br_view_zoom.get() == "10 s"
+    ax = app._slots["breathing"].fig.axes[0]
+    assert ax.get_xlim()[1] - ax.get_xlim()[0] == pytest.approx(10.0, abs=0.01)
+    # a button: the middle of the view stays where it was
+    app._breathing_view_zoom("2 s")
+    assert app._br_view == pytest.approx(54.0)
+    ax = app._slots["breathing"].fig.axes[0]
+    assert ax.get_xlim() == pytest.approx((154.0, 156.0), abs=0.01)
+    # ◀ ▶ move one window
+    app._breathing_step(1.0)
+    assert app._br_view == pytest.approx(56.0)
+    # the wheel: zoom out around the time under the cursor, which stays put
+    app._breathing_scroll(SimpleNamespace(xdata=156.5, button="down"))
+    assert app._breathing_width() == pytest.approx(4.0)
+    assert app._br_view == pytest.approx(55.5)     # 156.5 s stays a quarter in
+    assert app.br_view_zoom.get() in (None, "")         # no button for 4 s
+    for _ in range(10):
+        app._breathing_scroll(SimpleNamespace(xdata=156.5, button="down"))
+    assert app._breathing_width() == pytest.approx(120.0)      # at most 2 min
+    for _ in range(10):
+        app._breathing_scroll(SimpleNamespace(xdata=156.5, button="up"))
+    assert app._breathing_width() == pytest.approx(1.0)        # at least 1 s
+    assert "one window" in app.lbl_br_view.cget("text")
+
+
+def test_a_wide_trace_is_drawn_from_min_and_max():
+    from ecg.ui.tab_breathing import _minmax
+    t = np.arange(100_000) / 1000.0
+    y = np.sin(t)
+    y[54_321] = 9.0                       # a spike: kept
+    tt, yy = _minmax(t, y, n=2000)
+    assert len(yy) <= 2000 and yy.max() == 9.0 and yy.min() == pytest.approx(y.min(), abs=1e-6)
+    assert np.all(np.diff(tt) >= 0)
+    assert _minmax(t[:500], y[:500], n=2000)[1] is not None
+
+
+def test_a_noise_stretch_finds_the_breaths_again_without_it(root):
+    from ecg.experimental import respiration as resp
+    x, pk, _t_b = _trace(dur=40.0)
+    app = _app(root, x, pk)
+    app.analysis.breathing_review = []
+    app.analysis.breathing_edits = []
+    app._run_breathing()
+    _wait(root, lambda: app.analysis.breathing is not None)
+    first = app.analysis.breathing_detected
+    assert app.analysis.breathing_settings["subtract"] is True       # the default now
+    assert np.any((first.t_peak > 10.0) & (first.t_peak < 14.0))
+    assert app._breathing_noise_at(10.0, 14.0)
+    app._after_breathing_edit()
+    _wait(root, lambda: app.analysis.breathing_detected is not first)
+    again = app.analysis.breathing_detected
+    assert again is not first
+    assert not np.any((again.t_peak >= 10.0) & (again.t_peak <= 14.0))
+    assert app._br_noise_used == [(10.0, 14.0)]
+
+
+def test_the_edit_bar_says_how_much_correcting_was_needed(root):
+    x, pk, _t_b = _trace(dur=40.0)
+    app = _app(root, x, pk)
+    app.analysis.breathing_review = []
+    app.analysis.breathing_edits = []
+    app._run_breathing()
+    _wait(root, lambda: app.analysis.breathing is not None)
+    assert "detection found" not in app.lbl_br_edits.cget("text")
+    t = float(app.analysis.breathing.t_peak[5])
+    app._edit_breath_at(t)                                      # one removed
+    text = app.lbl_br_edits.cget("text")
+    assert "detection found 100 % of your breaths" in text and "% of its own kept" in text

@@ -206,16 +206,17 @@ class AnalysisState:
     breathing: Any = None
     breathing_tuning: Any = None
     breathing_basis: Optional[tuple] = None
-    # The user's decisions on the flagged breathing events (kept / excluded): [{kind, t, ok}]
-    # (ecg.experimental.respiration.set_decision); kept by time, for the
-    # recording open, so finding the breaths again keeps them.
+    # Sessions of earlier versions: the decisions on the flagged events
+    # (kept / excluded): [{kind, t, ok}]; the Breathing tab turns the excluded
+    # ones into noise stretches among the edits (respiration.legacy_noise).
     breathing_review: list = field(default_factory=list)
     # Breathing: the breaths as found (breathing holds them with the user's
-    # edits applied) and the edits, by time ({"op": "add" | "remove", "t"})
+    # edits applied) and the annotations, by time ({"op": "add" | "remove",
+    # "t"}; a noise stretch {"op": "noise", "t_start", "t_end"})
     breathing_detected: Any = None
     breathing_edits: list = field(default_factory=list)
     # The settings the breaths were last found with ({"band", "blank_ms",
-    # "k", "tuned"}), saved in the session with the decisions and the edits.
+    # "k", "tuned"}), saved in the session with the annotations.
     breathing_settings: Optional[dict] = None
     # Cumulative artifact report (merge_artifact_reports): "removed_samples"
     # / "removed_types" are every removal still in effect (re-applied after

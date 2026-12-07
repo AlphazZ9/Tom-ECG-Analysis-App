@@ -124,8 +124,9 @@ def pacing_as_annotations(periods: "Any") -> "list[dict]":
 
 def breathing_to_session(analysis: Any) -> "Optional[dict]":
     """The Breathing tab's work worth keeping: the settings the breaths were
-    found with, the decisions on the flagged events and the breaths edited by
-    hand (None: nothing yet)."""
+    found with and the annotations (breaths added or removed, noise
+    stretches; an older session's decisions on the flagged events too);
+    None: nothing yet."""
     out = {}
     settings = getattr(analysis, "breathing_settings", None)
     if settings:
