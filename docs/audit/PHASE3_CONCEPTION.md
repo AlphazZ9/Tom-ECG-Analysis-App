@@ -1,0 +1,202 @@
+# Phase 3 — Conception (à valider avant toute implémentation)
+
+Base : `sync-local-work` @ v6.2.5. Décisions utilisateur : 1 recommandé, 2a,
+3 ajouter, 4 à définir précisément, 5 archiver, 6 refactor opportuniste (UI d'abord).
+
+Principe commun : chaque lot = une PR vers `sync-local-work`, précédée de ses
+tests ; les résultats scientifiques ne changent que là où c'est l'objet du lot
+(et c'est alors mesuré et documenté).
+
+---
+
+## Lot 0 — Filet de sécurité (avant tout le reste)
+
+**0.1 Golden master** — `tests/golden/`
+- 3 enregistrements de référence générés de façon déterministe (graine fixe) :
+  synthétique propre 600 bpm (120 s), synthétique bruité avec 2 artefacts,
+  `bench.mat` tronqué à 5 min si sa licence permet de le versionner, sinon un
+  3ᵉ synthétique à 350 bpm.
+- `tools/golden_snapshot.py` exécute le pipeline *core* sans UI (détection →
+  `analyse_core` → epochs → autonome → intervalles → arythmies → respiration)
+  et écrit un JSON : nb de pics, RR moyen/SD, HRV temporel et fréquentiel,
+  intervalles PR/QRS/QT médians, nb d'événements par type, nb de respirations.
+- `tests/golden/test_golden.py` compare à `tests/golden/*.json` avec tolérance
+  relative 1e-6 (exact sauf bruit flottant). Toute variation = test rouge ; on
+  la régénère seulement volontairement (`--update`), le diff JSON est versionné
+  dans la PR → traçabilité de chaque changement de résultat.
+
+**0.2 Smoke test des onglets** — `tests/ui/test_tabs_smoke.py`
+- charge un synthétique, Analyze, ouvre chaque onglet via `app.tabs`, vérifie
+  qu'aucune exception Tk n'est levée et que les états vides ont un texte.
+
+**0.3 Référence de performance** — `tools/perf_baseline.py` (temps par module,
+non bloquant en CI, imprimé dans la PR).
+
+---
+
+## P0-1 — Trous NaN → zones de bruit automatiques (décision 1)
+
+Constat : un NaN rend tout le signal NaN après `normalize`, 0 pic, message vert.
+
+Nouveau module `ecg/core/gaps.py` (pur numpy, testable seul) :
+```
+find_gaps(x, fs, min_s=0.0) -> list[(i0, i1)]          # runs de NaN/±inf
+fill_for_filtering(x, gaps) -> np.ndarray               # interpolation linéaire
+gap_regions(gaps, fs, margin_s) -> list[dict]           # {t_start,t_end,note,auto}
+```
+Flux dans `signal_controller.load_raw_only` :
+1. `find_gaps` sur le signal brut. Aucun trou → chemin actuel inchangé (golden
+   identique).
+2. Si trous : signal rempli **uniquement** pour filtrer/détecter ; la
+   normalisation se fait sur les échantillons valides.
+3. Chaque trou + marge (= demi-longueur du plus long filtre, ~50 ms) devient une
+   zone de bruit `{t_start, t_end, note: "Missing samples", auto: True}` dans
+   `analysis.noise_regions`.
+4. Les pics tombant dans une zone auto sont supprimés ; `noise_breaks()` exclut
+   déjà les RR qui chevauchent → **aucune valeur interpolée n'entre dans les
+   résultats** (HRV, intervalles, respiration — `respiration` ignore déjà le bruit).
+5. Statut orange : « 2 gaps (1.0 s missing) marked as noise ». Signal 100 % NaN
+   → erreur rouge explicite, pas d'analyse.
+6. Les zones `auto` sont affichées comme les autres mais avec une teinte
+   distincte ; on peut les supprimer à la main (traçable, undo existant).
+   Sauvegardées en session avec le flag `auto`.
+
+À vérifier pendant l'implémentation : base de temps des zones quand une fenêtre
+d'analyse/crop est active (les zones sont en temps absolu du fichier aujourd'hui ;
+je le confirmerai par un test).
+
+Risque de régression : faible (chemin sans NaN inchangé, prouvé par le golden).
+
+---
+
+## P1-1 — Journal et erreurs non masquées
+
+`ecg/logging_setup.py` :
+- `RotatingFileHandler` 5 × 1 Mo ; dossier : macOS `~/Library/Logs/TomECG`,
+  Windows `%LOCALAPPDATA%\TomECG\Logs`, Linux `~/.local/state/tomecg/logs`.
+- Niveau INFO fichier, WARNING console ; en-tête : version, OS, Python, Tk.
+- `sys.excepthook`, `threading.excepthook`, `Tk.report_callback_exception` →
+  log complet + boîte « Une erreur inattendue s'est produite — détails dans le
+  journal » (une fois par minute max pour ne pas spammer).
+- Menu ⋯ : « Open log folder ».
+- Appelé en tout premier dans `ecg/__main__.main()`.
+
+**P1-3 except silencieux** : les 22 `except …: pass` sont revus un par un ;
+chacun devient soit `log.debug(..., exc_info=True)` (cas attendus, ex. widget
+détruit), soit un message visible (cas `metric_table.py:296` « RR mean »
+abandonné). Liste et décision par cas dans la PR.
+
+---
+
+## P1-2 — Nouveau score de qualité (décision 4, définition précise)
+
+Défaut actuel : `ratio = n_battements / (durée × 500 bpm)` pénalise toute FC ≠
+500 bpm (324 bpm → 64 % « fair » sur un bon signal).
+
+**Définition proposée** (indépendante de la fréquence cardiaque) :
+
+Sur la fenêtre d'analyse de durée *D*, zones de bruit/trous de durée totale *N* :
+
+| Terme | Définition | Rôle |
+|---|---|---|
+| Couverture *C* | `(D − N) / D` | part analysable |
+| Morphologie *M* | médiane de `beat_corr` (Pearson de chaque battement avec le gabarit), bornée [0, 1] | forme stable |
+| Complétude *K* | `1 − T_manq / (D − N)` où `T_manq = Σ (RR − m)` sur les RR > 1,6 × *m*, *m* = médiane glissante de 15 RR, RR hors zones de bruit | battements manqués |
+| Extras *E* | part des RR < 0,5 × *m* | faux positifs |
+
+**Score = round(100 × M × K × (1 − E))**, affiché avec la couverture à part :
+« Signal quality 92 % · 97 % analysable ». La couverture n'entre pas dans le
+score : un tracé excellent avec une zone de bruit marquée reste « bon » ;
+l'utilisateur voit séparément ce qui a été exclu.
+
+Avant Analyze (pas de `beat_corr`) : *M* calculé directement sur ≤ 300
+battements répartis (gabarit médian, ±40 ms) — même formule, plus de fallback
+basé sur le CV du RR (qui pénalisait l'arythmie sinusale physiologique).
+
+Seuils : « good » ≥ 80, « fair » ≥ 50 — **à calibrer** : je mesurerai le score
+sur des synthétiques 300/450/600/700 bpm, à 3 niveaux de bruit et avec 1 %, 5 %
+de battements manqués, plus `bench.mat`, et je joindrai le tableau à la PR. Les
+seuils finaux te seront soumis avant merge.
+
+Le score n'est qu'un indicateur affiché et exporté (« Signal quality N % ») ;
+il ne modifie aucun calcul. L'export ajoute « Analysable N % ». Documenté dans
+METHODS + CHANGELOG.
+
+---
+
+## P1-6 — « Analyze all » calcule vraiment tout (décision 2a)
+
+Chaîne en arrière-plan, après le *core* actuel :
+
+| Étape | Fonction existante | Temps (30 min, bench.mat) |
+|---|---|---|
+| Core (détection + HRV) | `_run_analysis` | 3,1 s |
+| Time course | `_recompute_time_mode` | 4,2 s |
+| Autonomic | `_compute_autonomic` | ~0,3 s (à remesurer) |
+| Events | `run_arrhythmia_analysis` | à mesurer |
+| Morphology & intervals | `_run_intervals` | 18,8 s |
+| Breathing (expérimental) | `_run_breathing` | à mesurer |
+
+Conception :
+- Nouveau `ecg/ui/pipeline.py` : `AnalyzeAllPipeline(steps)` séquentiel, chaque
+  étape = callable qui démarre le job existant et rappelle `next()` dans son
+  `_done`. Pas de nouveau thread pool : on réutilise les workers existants
+  (`run_busy` / `_worker`), donc mêmes garde-fous de fraîcheur (`_basis_moved`).
+- Barre de statut : « Analyze all — 3/6 Events… » ; bouton Cancel (arrêt entre
+  deux étapes, résultats déjà faits conservés et marqués à jour).
+- Une étape en échec n'arrête pas la chaîne : elle est signalée (orange + log),
+  le bilan final liste « 5/6 done, Breathing failed (see log) ».
+- Un réglage dans Settings « Analyze all includes: ☑ Intervals ☑ Breathing »
+  pour qui veut un Analyze rapide (défaut : tout coché, conformément à 2a).
+- Les boutons individuels de chaque onglet restent (recalcul local).
+
+Risque : moyen (enchaînement asynchrone). Tests : chaîne complète sur
+synthétique, annulation au milieu, étape qui lève, changement de fichier pendant
+la chaîne (résultat jeté).
+
+---
+
+## P3-2 — Respiration dans les exports (décision 3)
+
+- Excel : feuille « Breathing (experimental) » — en-tête d'avertissement, réglages
+  (bande, blank, k, subtract), puis une ligne par respiration (t, intervalle,
+  amplitude, doute/bruit) et un résumé (fréquence médiane, CV, n exclus).
+- Rapport : section « Breathing — experimental » avec le résumé et le tracé ;
+  absente si la respiration n'a pas été calculée.
+- `metric_table` : module `breathing` avec statut, pour que le Group et le
+  rapport le voient (lignes marquées *experimental*).
+- Via `export.py build_and_write` existant ; tests sur la présence/absence de la
+  feuille et le contenu.
+
+---
+
+## Hygiène et refactor (décisions 5 et 6)
+
+- `prototypes/qt_view` → `docs/archive/qt_view/` + README de 3 lignes
+  (pourquoi archivé, date, dernier commit actif).
+- Refactor opportuniste UI d'abord : uniquement les fonctions touchées par les
+  lots ci-dessus (`load_raw_only`, `update_signal_quality`, `_run_analysis`,
+  fonctions d'export respiration), découpées en sous-fonctions nommées sans
+  changement de comportement, golden + smoke verts avant/après. Pas de grande
+  refonte de `_build_compare_segments` etc. dans ce cycle.
+- `theme.py` : constantes statiques à la place de `globals().update`.
+- ruff (règles F, E9) en CI, imports inutilisés retirés par lot.
+
+---
+
+## Ordre et livrables
+
+| # | PR | Contenu | Validation demandée |
+|---|---|---|---|
+| 1 | Lot 0 | golden, smoke, perf | — |
+| 2 | P0-1 | trous NaN | base de temps des zones |
+| 3 | P1-1/P1-3 | journal, except | liste des except modifiés |
+| 4 | P1-2 | score qualité | **seuils finaux** |
+| 5 | P1-6 | Analyze all | — |
+| 6 | P1-4/P1-5 | CI macOS + `--self-test` | — |
+| 7 | P3-2 | respiration exports | format de la feuille |
+| 8 | P2-x | états vides, textes tronqués, theme, hygiène, archive, docs | — |
+
+Phases 5–7 : chaque PR montre golden avant/après, suite complète, couverture ;
+CHANGELOG et USER_GUIDE mis à jour dans la PR concernée ; rapport final en 12
+sections à la fin.
