@@ -17,6 +17,7 @@ from tkinter import messagebox
 import customtkinter as ctk
 import numpy as np
 import pandas as pd
+import tkinter as tk
 
 from ecg.core.models import (
     MouseECG, ArrhythmiaEvent, QTC_FORMULA_LABELS, normalize_qtc_formula,
@@ -526,8 +527,10 @@ class AnalysisController:
             for name, vlf, lf, hf in MouseECG.FREQ_BAND_PRESETS:
                 if name == sel:
                     return vlf, lf, hf
-        except Exception:
-            pass
+        except (tk.TclError, AttributeError, ValueError) as exc:
+            log.warning("Frequency band preset not read (%s): default mouse bands used", exc)
+            self.app._set_status("Frequency bands: the preset could not be read, the default "
+                                 "mouse bands (VLF 0–0.4, LF 0.4–1.5, HF 1.5–5 Hz) are used.", ORANGE)
         return (0.0, 0.4), (0.4, 1.5), (1.5, 5.0)
 
     EVENTS_READY_TEXT = "  Click Classify events"
@@ -1015,8 +1018,10 @@ class AnalysisController:
         kind_icons = self._KIND_ICONS
         # ── Build clickable event cards ───────────────────
         for w in self.app._arr_card_widgets:
-            try: w.destroy()
-            except Exception: pass
+            try:
+                w.destroy()
+            except tk.TclError:
+                log.debug("event card already destroyed", exc_info=True)
         self.app._arr_card_widgets.clear()
 
         if not events:

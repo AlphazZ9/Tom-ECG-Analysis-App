@@ -679,7 +679,7 @@ def _jsonable(obj: Any) -> Any:
         try:
             return _jsonable(tolist())
         except Exception:
-            pass
+            log.debug("tolist() failed; stored as text", exc_info=True)
     return str(obj)
 
 

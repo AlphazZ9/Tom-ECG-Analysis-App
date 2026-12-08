@@ -141,7 +141,7 @@ def _release() -> None:
             try:
                 h.close()
             except Exception:
-                pass
+                log.debug("shared-memory handle already closed", exc_info=True)
     _ATTACHED.clear()
 
 

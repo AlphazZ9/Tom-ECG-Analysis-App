@@ -151,8 +151,9 @@ def breathing_from_session(state: dict) -> dict:
             out["settings"] = {"band": [float(v) for v in st["band"]][:2],
                                "blank_ms": [float(v) for v in st["blank_ms"]][:2],
                                "k": float(st["k"]), "tuned": bool(st.get("tuned", False))}
-    except (KeyError, TypeError, ValueError):
-        pass
+    except (KeyError, TypeError, ValueError) as exc:
+        log.warning("Breathing settings in the session not readable (%s): defaults used", exc)
+        out["settings_unreadable"] = True
     out["review"] = [{"kind": str(d["kind"]), "t": float(d["t"]),
                       "ok": None if d.get("ok") is None else bool(d["ok"])}
                      for d in raw.get("review") or []
@@ -750,6 +751,8 @@ class SessionController:
         legacy = "; ".join(list(bundle.get("legacy_notes") or [])
                            + ([quality_note] if quality_note else []))
         legacy_note = f"  |  older session: {legacy}" if legacy else ""
+        if (bundle.get("breathing") or {}).get("settings_unreadable"):
+            legacy_note += "  |  Breathing settings not readable: defaults used"
         self.app._set_status(
             f"Session restored — {n_beats} beats  |  "
             f"{n_samples / fs:.0f} s recording  |  results ready{excl_note}{legacy_note}",

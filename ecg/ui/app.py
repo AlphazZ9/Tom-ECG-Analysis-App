@@ -301,8 +301,8 @@ class ECGApp(
         for child in self.winfo_children():
             try:
                 child.destroy()
-            except Exception:
-                pass
+            except (tk.TclError, AttributeError):
+                log.debug("widget already destroyed during the rebuild", exc_info=True)
 
         # Reset widget registries
         self._slots = {}
