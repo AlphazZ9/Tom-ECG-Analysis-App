@@ -203,7 +203,8 @@ utilisés sont indiqués à l'écran et dans les exports.
 | **Template correlation** | `quality.mean_corr` | Moyenne des corrélations par battement. | — |
 | **Beats below 0.90** | `quality.n_bad`, `quality.bad_pct` | Nombre et % de battements dont la corrélation au gabarit est < 0,90 (forme anormale : artefact, extrasystole, bruit). | battements, % |
 | **Time below 0.90** (« Poor-shape-match time ») | `quality.noisy_time_pct` | % du **temps** (somme des RR) dont le battement de **début** d'intervalle a une corrélation < 0,90. | % |
-| **Signal quality score** | `quality.score` | `100 × corrélation moyenne × ratio`, borné à 0–100. Le ratio vaut nombre de pics détectés / nombre attendu à 500 bpm, borné à 0,5–1,5. Avant l'analyse complète, la corrélation est remplacée par `1 − CV des RR`. **Indicatif** : le ratio pénalise une fréquence cardiaque basse (anesthésie) même si le signal est propre. | /100 |
+| **Signal quality score** | `quality.score` | `round(100 × M × K × (1 − 2E))`, indépendant de la FC : *M* = corrélation moyenne au gabarit (≤ 300 battements, hors zones de bruit), *K* = 1 − temps de battements manqués (RR > 1,6 × médiane glissante) / temps analysable, *E* = part des RR < 0,5 × médiane glissante. Good ≥ 80, fair ≥ 50. **Indicatif** : aucun résultat n'en dépend. Voir METHODES, *Score de qualité du signal*. | /100 |
+| **Analysable time** | `quality.coverage` | % du tracé hors zones de bruit et trous d'échantillons ; affiché à côté du score, pas dedans. | % |
 | Auto-corrected (artefacts) | `artifact.removed`, `artifact.n_duplicate`, `artifact.n_nonphysio`, `artifact.n_ectopic` | Battements retirés par la correction automatique d'artefacts, et le motif : doublon, non physiologique, ectopique. | battements |
 | Template correlation over time / histogram | (figures) | Corrélation de chaque battement au cours du temps (avec moyenne glissante sur 50 battements), et sa distribution. | |
 

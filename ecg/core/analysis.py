@@ -1465,6 +1465,58 @@ def _scored_beats(
     return half_win, valid_rp
 
 
+def _two_pass_template(beat_matrix: np.ndarray) -> "tuple[np.ndarray, np.ndarray, np.ndarray]":
+    """(beat_template, beat_sd, beat_corr) of the beats in *beat_matrix*
+    (one row per beat): Pearson r of each beat with a rough mean, a refined
+    template from the beats with r >= 0.75, then r again against it. Shared
+    by compute_beat_correlation and the signal quality score
+    (ecg.core.quality.sample_beat_corr)."""
+    # ── Pass 1: rough mean beat from all beats ───────────────────────
+    rough_mean    = beat_matrix.mean(axis=0)
+
+    # ── Correlation via dot-product — 50× faster than corrcoef loop ──
+    # Beat quality: Pearson r with rough template. Beats with r < 0.75
+    # (ectopics, artefacts, transitions) are excluded from the refined
+    # template, giving a much cleaner P/Q/R/S/T reference.
+    tmpl_c = rough_mean - rough_mean.mean()
+    tmpl_n = np.linalg.norm(tmpl_c)
+    if tmpl_n > 1e-9:
+        beats_c   = beat_matrix - beat_matrix.mean(axis=1, keepdims=True)
+        norms     = np.linalg.norm(beats_c, axis=1, keepdims=True)
+        norms     = np.where(norms < 1e-9, 1.0, norms)
+        beat_corr = (beats_c @ tmpl_c) / (norms.ravel() * tmpl_n)
+    else:
+        beat_corr = np.ones(len(beat_matrix))
+
+    # ── Pass 2: refined mean beat from high-quality beats only ───────
+    good_mask     = beat_corr >= 0.75
+    n_good        = int(good_mask.sum())
+    if n_good >= max(5, len(beat_matrix) // 10):
+        # Use high-quality beats for the template
+        refined_matrix = beat_matrix[good_mask]
+        beat_template  = refined_matrix.mean(axis=0)
+        beat_sd        = refined_matrix.std(axis=0)
+        log.debug("Beat template: %d/%d high-quality beats (corr≥0.75)",
+                  n_good, len(beat_matrix))
+    else:
+        # Fall back to all beats if too few pass quality filter
+        beat_template = rough_mean
+        beat_sd       = beat_matrix.std(axis=0)
+        log.debug("Beat template: quality filter yielded only %d/%d — using all",
+                  n_good, len(beat_matrix))
+
+    # Re-compute beat_corr against the refined template
+    tmpl_c = beat_template - beat_template.mean()
+    tmpl_n = np.linalg.norm(tmpl_c)
+    if tmpl_n > 1e-9:
+        beats_c   = beat_matrix - beat_matrix.mean(axis=1, keepdims=True)
+        norms     = np.linalg.norm(beats_c, axis=1, keepdims=True)
+        norms     = np.where(norms < 1e-9, 1.0, norms)
+        beat_corr = (beats_c @ tmpl_c) / (norms.ravel() * tmpl_n)
+
+    return beat_template, beat_sd, beat_corr
+
+
 def compute_beat_correlation(
     cleaned:   np.ndarray,
     rpeaks:    np.ndarray,
@@ -1502,48 +1554,7 @@ def compute_beat_correlation(
             beat_time     = np.arange(-half_win, half_win) / fs * 1000
             peak_amps     = beat_matrix[:, half_win].copy() # copy before shrinking matrix
 
-            # ── Pass 1: rough mean beat from all beats ───────────────────────
-            rough_mean    = beat_matrix.mean(axis=0)
-
-            # ── Correlation via dot-product — 50× faster than corrcoef loop ──
-            # Beat quality: Pearson r with rough template. Beats with r < 0.75
-            # (ectopics, artefacts, transitions) are excluded from the refined
-            # template, giving a much cleaner P/Q/R/S/T reference.
-            tmpl_c = rough_mean - rough_mean.mean()
-            tmpl_n = np.linalg.norm(tmpl_c)
-            if tmpl_n > 1e-9:
-                beats_c   = beat_matrix - beat_matrix.mean(axis=1, keepdims=True)
-                norms     = np.linalg.norm(beats_c, axis=1, keepdims=True)
-                norms     = np.where(norms < 1e-9, 1.0, norms)
-                beat_corr = (beats_c @ tmpl_c) / (norms.ravel() * tmpl_n)
-            else:
-                beat_corr = np.ones(len(beat_matrix))
-
-            # ── Pass 2: refined mean beat from high-quality beats only ───────
-            good_mask     = beat_corr >= 0.75
-            n_good        = int(good_mask.sum())
-            if n_good >= max(5, len(beat_matrix) // 10):
-                # Use high-quality beats for the template
-                refined_matrix = beat_matrix[good_mask]
-                beat_template  = refined_matrix.mean(axis=0)
-                beat_sd        = refined_matrix.std(axis=0)
-                log.debug("Beat template: %d/%d high-quality beats (corr≥0.75)",
-                          n_good, len(beat_matrix))
-            else:
-                # Fall back to all beats if too few pass quality filter
-                beat_template = rough_mean
-                beat_sd       = beat_matrix.std(axis=0)
-                log.debug("Beat template: quality filter yielded only %d/%d — using all",
-                          n_good, len(beat_matrix))
-
-            # Re-compute beat_corr against the refined template
-            tmpl_c = beat_template - beat_template.mean()
-            tmpl_n = np.linalg.norm(tmpl_c)
-            if tmpl_n > 1e-9:
-                beats_c   = beat_matrix - beat_matrix.mean(axis=1, keepdims=True)
-                norms     = np.linalg.norm(beats_c, axis=1, keepdims=True)
-                norms     = np.where(norms < 1e-9, 1.0, norms)
-                beat_corr = (beats_c @ tmpl_c) / (norms.ravel() * tmpl_n)
+            beat_template, beat_sd, beat_corr = _two_pass_template(beat_matrix)
 
             # ── Free the full beat_matrix immediately after statistics are done.
             # On a long recording (10k beats, fs=20kHz, 0.1s window) it can reach

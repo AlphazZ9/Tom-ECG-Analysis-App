@@ -26,6 +26,7 @@ from ecg.ui.theme import input_style
 from ecg.ui.theme import BTN_H, button_style, disabled_style, toggle_style
 from ecg.core.detection import detect_rr_artifacts
 from ecg.core.models import MouseECG
+from ecg.core.quality import quality_word
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.tab_keys import TAB_DETECTION
 from ecg.ui import ml_examples
@@ -782,9 +783,14 @@ class TabDetectionMixin:
         if score is None:
             text, word, color = "—", "", TEXT
         else:
-            word = "good" if score >= 70 else ("fair" if score >= 40 else "poor")
-            color = GREEN if score >= 70 else (ORANGE if score >= 40 else RED)
+            # Words and thresholds: ecg.core.quality (calibrated, docs/METHODS.md).
+            word = quality_word(score)
+            color = {"good": GREEN, "fair": ORANGE}.get(word, RED)
             text, word = f"{score}", f"/ 100 · {word}"
+            cov = det.quality_coverage()
+            if cov is not None and cov < 0.9995:
+                # Noisy regions / gaps are outside the score: said beside it.
+                word += f" · {100 * cov:.0f} % analysable"
         if vals["sq_score"].cget("text") != text or self.lbl_quality_word.cget("text") != word:
             vals["sq_score"].configure(text=text, text_color=color)
             self.lbl_quality_word.configure(text=word)

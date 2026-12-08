@@ -2429,7 +2429,7 @@ class PlotController:
             r, sig_quality=self.app.detection.sig_quality,
             artifact_report=self.app.analysis.artifact_report,
             window=self._report_window(), signal_end_s=self._signal_end_s(),
-            asymmetry=asym_ix)
+            asymmetry=asym_ix, quality_coverage=self.app.detection.quality_coverage())
 
         self.plot_quality_panel(r, t)
         self.plot_rhythm_view(t)
@@ -2702,7 +2702,7 @@ class PlotController:
             self.app.analysis.results, sig_quality=self.app.detection.sig_quality,
             artifact_report=self.app.analysis.artifact_report,
             window=self._report_window(), signal_end_s=self._signal_end_s(),
-            asymmetry=None)
+            asymmetry=None, quality_coverage=self.app.detection.quality_coverage())
 
         # Tiles are optional: only those a view registered in _kpi are
         # written (the right panel's STATISTICS, which held them all, is

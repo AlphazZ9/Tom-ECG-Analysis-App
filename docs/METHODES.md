@@ -65,12 +65,41 @@ expérimentales de votre étude.
   non-physiologiques et battements ectopiques, avec une liste de candidats
   à valider avant toute suppression.
 - **Qualité du signal** — un score composite de qualité (0–100) et une jauge
-  calculés à partir de la corrélation au template de battement, plus deux
+  (voir *Score de qualité du signal* ci-dessous), plus deux
   indicateurs de bruit : un pourcentage par nombre de battements et un
   pourcentage pondéré par la durée « % du temps sous le seuil de
   corrélation » (ce dernier révèle les portions bruitées où très peu de
   battements sont détectés, que le seul pourcentage par battements
   sous-estimerait).
+
+#### Score de qualité du signal
+
+Depuis 6.2.6, le score ne dépend plus de la fréquence cardiaque
+(`ecg/core/quality.py`). Sur le tracé de durée *D*, zones de bruit et trous
+d'échantillons de durée totale *N* :
+
+| Terme | Définition |
+|---|---|
+| *M*, forme | moyenne des r de Pearson (bornés à 0–1) de ≤ 300 battements répartis sur le tracé, hors zones de bruit, avec le gabarit en deux passes |
+| *K*, complétude | 1 − T_manq / (D − N) ; T_manq = Σ (RR − m) sur les RR > 1,6 m, m = médiane glissante de 15 RR ; RR chevauchant une zone de bruit exclus |
+| *E*, extras | part des RR < 0,5 m |
+
+**score = round(100 × M × K × (1 − 2E))** (un pic en trop fausse deux
+intervalles), affiché avec le temps analysable *(D − N) / D* à côté, pas
+dedans (« 100 / 100 · good · 99 % analysable » ; exporté en
+`quality.coverage`). Mots : good ≥ 80, fair ≥ 50, poor en dessous. Pas de
+score avec moins de 5 RR. Simple indicateur : aucun résultat n'en dépend.
+Même score avant et après Analyze sur les mêmes pics.
+
+L'ancien score multipliait la corrélation moyenne par le nombre de pics sur
+le nombre attendu à 500 bpm (borné 0,5–1,5) : un tracé propre à 324 bpm
+donnait 64, et avant Analyze il utilisait 1 − CV des RR, qui prend
+l'arythmie sinusale pour du bruit. La moyenne (et non la médiane) des r est
+utilisée car si le détecteur prend une bosse de bruit entre deux battements,
+la moitié des « battements » ne ressemblent pas au gabarit et une médiane
+tombe alors d'un côté ou de l'autre au hasard. Tableau de calibration :
+[METHODS.md](METHODS.md#signal-quality-score)
+(`python -m tools.quality_calibration`).
 
 ### Onglets
 

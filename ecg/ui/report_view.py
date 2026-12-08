@@ -272,7 +272,8 @@ def report_text(
     if full.has("quality.score") and full.finite("quality.score") is not None:
         out += ["", title("SIGNAL QUALITY", REPORT_QUALITY),
                 row("Score", f"{full.text('quality.score', 0)} / 100")]
-        for key, label, unit, dec in (("quality.mean_corr", "Mean beat correlation", "", 3),
+        for key, label, unit, dec in (("quality.coverage", "Analysable time", "%", 1),
+                                      ("quality.mean_corr", "Mean beat correlation", "", 3),
                                       ("quality.bad_pct", "Beats below 0.90", "%", 1),
                                       ("quality.noisy_time_pct", "Time below 0.90", "%", 1)):
             rec = full.row(key)

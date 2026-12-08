@@ -2162,12 +2162,9 @@ class AnalysisController:
         _rp_ok   = self.app.detection.rpeaks_ok
         _rp_used = bundle.get("rpeaks_analysed", _rp_ok)  # windowed subset
 
-        # Re-score signal quality now that beat_corr exists -- update_signal_
-        # quality() falls back to an RR-regularity heuristic when it's None
-        # (i.e. always, at the earlier Detect Peaks-time call), which reads
-        # a genuine bradycardia/pause as "noisy" even on a clean recording.
-        # The gauge otherwise stays pinned to that provisional score forever,
-        # visibly disagreeing with the beat-shape-correlation badge below it.
+        # Re-score signal quality on the peaks Analyze leaves (its artifact
+        # correction may have changed them); same score as before Analyze
+        # on the same peaks (ecg.core.quality).
         if _rp_ok is not None:
             self.app.detection_ctrl.update_signal_quality(_rp_ok)
         n_total  = len(_rp_ok)  if _rp_ok   is not None else 0

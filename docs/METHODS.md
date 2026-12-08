@@ -57,11 +57,50 @@ strain and experimental conditions.
   precision, F1 and a confusion matrix), then refit on all examples.
 - **RR artifact handling** — duplicate/non-physiological/ectopic-beat
   detection with a reviewable candidate list before anything is removed.
-- **Signal quality** — a 0–100 composite quality score and gauge from
-  beat-template correlation, plus both a beat-count and a duration-weighted
-  "% time below correlation threshold" KPI (the latter catches noisy
-  stretches with very few detected beats that a pure beat-count percentage
-  would understate).
+- **Signal quality** — a 0–100 composite quality score and gauge (see
+  [Signal quality score](#signal-quality-score) below), plus both a
+  beat-count and a duration-weighted "% time below correlation threshold"
+  KPI (the latter catches noisy stretches with very few detected beats that
+  a pure beat-count percentage would understate).
+
+#### Signal quality score
+
+Since 6.2.6 the score is independent of the heart rate (`ecg/core/quality.py`).
+On the trace of duration *D*, with noisy regions and gaps of missing samples
+of total length *N*:
+
+| Term | Definition |
+|---|---|
+| *M*, shape | mean Pearson r (clipped to 0–1) of ≤ 300 beats spread over the trace, outside the noisy regions, with the two-pass beat template |
+| *K*, completeness | 1 − T_missed / (D − N); T_missed = Σ (RR − m) over the RR > 1.6 m, m = running median of 15 RR; RR overlapping a noisy region left out |
+| *E*, extras | fraction of RR < 0.5 m |
+
+**score = round(100 × M × K × (1 − 2E))** (an extra peak spoils two
+intervals), shown with the analysable time *(D − N) / D* beside it, not in
+it ("100 / 100 · good · 99 % analysable"; exported as `quality.coverage`).
+Words: good ≥ 80, fair ≥ 50, poor below. No score with fewer than 5 RR.
+It is an indicator only: no result depends on it. The score is the same
+before and after Analyze on the same peaks.
+
+The score it replaces multiplied the mean correlation by the number of beats
+over the number expected at 500 bpm (clipped 0.5–1.5): a clean recording at
+324 bpm read 64, and before Analyze it used 1 − CV of RR, which reads sinus
+arrhythmia as noise. The mean (not the median) of r is used because when the
+detector takes a noise bump between every two beats, half the "beats" do not
+match the template, and a median then falls on either side by chance.
+
+Calibration (`python -m tools.quality_calibration`; default filters,
+threshold 0.50; old → new score):
+
+| Recording | As detected | 1 % missed | 5 % missed | 2 % extra |
+|---|---|---|---|---|
+| 450 bpm, clean / noisy / very noisy | 100 / 98 / 88 | 99 / 97 / 87 | 95 / 93 / 84 | 94 / 92 / 85 |
+| 600 bpm, clean / noisy / very noisy | 100 / 98 / 90 | 99 / 97 / 89 | 95 / 94 / 85 | 93 / 93 / 87 |
+| 700 bpm, clean / noisy / very noisy | 100 / 98 / 91 | 99 / 97 / 90 | 95 / 93 / 87 | 94 / 93 / 86 |
+| 300 bpm (detector doubled the peaks) | 53 / 65 / 56 | 50 / 52 / 44 | 50 / 54 / 48 | 45 / 49 / 46 |
+| Real recording, 600 bpm | 99 (old 97) | | | |
+| Real recording, 300 bpm, 14 % extra peaks | 60 (old 58) | | | |
+| Real recording, 327 bpm, 5 % extra peaks | 82 (old 65) | | | |
 
 ### Tabs
 

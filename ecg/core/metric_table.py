@@ -429,9 +429,15 @@ def interval_rows(ivl: "Optional[pd.DataFrame]") -> "list[MetricRow]":
     return rows
 
 
-def _quality_rows(r: dict, sig_quality: "Optional[int]") -> "list[MetricRow]":
+def _quality_rows(r: dict, sig_quality: "Optional[int]",
+                  coverage: "Optional[float]" = None) -> "list[MetricRow]":
     rows = [MetricRow("quality.score", "core", "Signal quality", "Signal quality score",
                       sig_quality if sig_quality is not None else float("nan"), "%", decimals=0)]
+    if coverage is not None:
+        # Beside the score, not in it (ecg.core.quality): the part of the
+        # trace outside the noisy regions and the gaps of missing samples.
+        rows.append(MetricRow("quality.coverage", "core", "Signal quality", "Analysable time",
+                              100.0 * coverage, "%", decimals=1))
     bc = r.get("beat_corr")
     n = len(bc) if bc is not None else 0
     if n:
@@ -597,6 +603,7 @@ def build_metric_table(
     event_params:    "Optional[dict]" = None,
     events:          "Optional[list]" = None,
     premature:       "Optional[dict]" = None,
+    quality_coverage: "Optional[float]" = None,
 ) -> MetricTable:
     """Every metric row of the current results. *states* maps a module (MODULES)
     to its state; *asymmetry* is an rr_asymmetry_indices() dict, or None for no
@@ -613,7 +620,7 @@ def build_metric_table(
         if dur is not None:
             rows.append(MetricRow("core.duration_s", "core", "Heart rate", "Analysed duration",
                                   dur, "s", decimals=0))
-        rows += _quality_rows(r, sig_quality)
+        rows += _quality_rows(r, sig_quality, quality_coverage)
         n_pairs = _pairs_n(r)
         n_rr = rep["n_valid"]
         rr_text = _rr_basis(n_rr, rep["n_intervals"])

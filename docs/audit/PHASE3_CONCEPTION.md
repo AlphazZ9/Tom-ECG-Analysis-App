@@ -122,6 +122,16 @@ Le score n'est qu'un indicateur affiché et exporté (« Signal quality N % ») 
 il ne modifie aucun calcul. L'export ajoute « Analysable N % ». Documenté dans
 METHODS + CHANGELOG.
 
+**Implémenté (PR P1-2), deux écarts issus de la calibration, à valider :**
+*M* = **moyenne** (et non médiane) des r — quand le détecteur prend une bosse
+de bruit entre chaque battement (cas trouvé à 300 bpm), la médiane tombait
+au hasard à 0,25 ou 0,99 ; et **(1 − 2E)** au lieu de (1 − E) — un pic en
+trop fausse deux RR ; avec (1 − E), 14 % de faux pics restaient « good ».
+*M* est toujours calculé sur ≤ 300 battements des pics actuels (aussi après
+Analyze), donc le score ne saute plus au clic Analyze. Pas de CHANGELOG dans
+le dépôt (prévu en P2) : documenté dans METHODS / METHODES / GLOSSAIRE /
+USER_GUIDE.
+
 ---
 
 ## P1-6 — « Analyze all » calcule vraiment tout (décision 2a)

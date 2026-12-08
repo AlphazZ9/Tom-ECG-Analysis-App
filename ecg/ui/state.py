@@ -88,6 +88,8 @@ class DetectionState:
     all_prominences: Optional[np.ndarray] = None  # corresponding prominences
     thresh_amp: float = 0.0
     sig_quality: Optional[int] = None
+    # Its parts and the analysable fraction (ecg.core.quality.Quality).
+    sig_quality_parts: Optional[Any] = None
 
     # Live per-beat correlation cache for the Detection tab's Quality
     # mini-plot (plot_controller.py's _ensure_beat_corr_cache()) -- computed
@@ -130,6 +132,11 @@ class DetectionState:
     agreement_summary: str = ""                  # last run's human-readable summary line
     agreement_pct: Optional[float] = None        # last run's % of beats confirmed by >=1 other method
     agreement_peaks: Optional[np.ndarray] = None  # the peaks that run was on; other peaks = no value
+
+    def quality_coverage(self) -> Optional[float]:
+        """The analysable fraction shown beside the score, None if unscored."""
+        parts = self.sig_quality_parts
+        return float(parts.coverage) if parts is not None else None
 
 
 @dataclass

@@ -140,20 +140,8 @@ class DelegatesMixin:
         """
         return self.detection_ctrl.run_detection(thresh)
 
-    def _update_signal_quality(self: ECGApp, accepted: np.ndarray) -> None:
-        """Compute a 0–100 quality score and update the KPI label.
-
-        Quality is based on:
-        1. Beat morphology (primary): mean beat-to-template correlation from
-           the last analysis run.  High correlation = clean, consistent QRS.
-           Falls back to RR regularity if no template analysis has been run yet.
-        2. Detection completeness (secondary): ratio of detected to expected
-           beats, clipped to [0.5, 1.5] so it modulates but never dominates.
-
-        The previous formula (1 - rr_cv) was unreliable because a healthy mouse
-        at high HR during stress has a low rr_cv not from noise but from genuine
-        sympathetic activation.
-        """
+    def _update_signal_quality(self: ECGApp, accepted: "Optional[np.ndarray]") -> None:
+        """The signal quality score of *accepted* (ecg.core.quality)."""
         self.detection_ctrl.update_signal_quality(accepted)
 
     def _on_project_name_change(self: ECGApp, event=None) -> None:
@@ -703,6 +691,8 @@ class DelegatesMixin:
         and the results computed before shown as out of date (their RR
         intervals are left out of HR / HRV from the next run)."""
         self._session_dirty = True
+        # The score leaves the noisy regions out and shows the analysable part.
+        self._update_signal_quality(self.detection.rpeaks_ok)
         self._draw_detail()
         self._update_noise_count()
         for name in ("_refresh_tab_states", "_refresh_context_strip"):
