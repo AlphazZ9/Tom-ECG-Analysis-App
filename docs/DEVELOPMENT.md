@@ -104,8 +104,9 @@ ecg-analysis            # after `pip install -e .`
 ├── packaging/           # PyInstaller spec, constraints.txt, README_BUILD.md
 ├── prototypes/qt_view/  # PySide6 + pyqtgraph prototype of the detection view
 │                        # and its benchmark (not part of the app)
-├── tests/               # pytest suite (core, io, ui), run by .github/workflows/tests.yml
-├── tools/               # build_icons.py (app icons from packaging/icon/)
+├── tests/               # pytest suite (core, io, ui, golden), run by .github/workflows/tests.yml
+├── tools/               # build_icons.py (app icons), golden_snapshot.py, perf_baseline.py,
+│                        # breath_bench.py
 ├── Lancer ECG.bat / Lancer ECG.command  # one-click launchers
 └── README.md / README.fr.md
 ```
@@ -120,6 +121,25 @@ launching the GUI.
   HRV interval validation, segment statistics, and ML persistence/splitting;
   GUI workflows, file-format variations, and wave delineation still need
   broader integration coverage.
+- **Golden master** (`tests/golden/`): the real app runs headless, in its own
+  process, on three synthetic recordings rebuilt from a fixed seed
+  (`tests/golden/recordings.py`: 600 bpm with breathing and artefacts, 450 bpm
+  with premature beats and a dropped beat, 700 bpm noisy with baseline wander).
+  It loads, runs Analyze, Time course, Autonomic, Intervals, Events (after
+  Intervals: the classification uses the PR intervals) and Breathing, then
+  opens every tab. Every metric of the Excel export, the R peaks, the epoch
+  table and the breathing result must match `tests/golden/<name>.json`
+  (relative tolerance 1e-6), and no step or tab may raise. A change of results
+  fails the test; when it is intended, run
+  `python tools/golden_snapshot.py --update` and commit the JSON diff with the
+  change, so the reviewer sees exactly which numbers moved. The runs use an
+  empty HOME, so your own detector model and preferences are not read. Make
+  the references in an environment installed with
+  `pip install -r requirements.txt -c packaging/constraints.txt` (the shipped
+  versions, recorded in each JSON); with other versions (the CI's "newest
+  deps" job) a difference is listed in full as an expected failure (xfail).
+- `python tools/perf_baseline.py --minutes 30` times each step on a synthetic
+  recording; paste its table before and after a change touching the pipeline.
 - The UI is a single large window (`ecg/ui/app.py`) delegating to per-concern
   controllers in `ecg/ui/*_controller.py` — see each controller's docstring
   for its area of responsibility.
@@ -169,9 +189,16 @@ then extract the whole ZIP), and double-click the launcher in that folder:
 **Internals.** The launchers install the libraries of `requirements.txt`
 pinned to the tested versions of
 [`packaging/constraints.txt`](../packaging/constraints.txt)
-(`uv pip install -r requirements.txt -c packaging/constraints.txt`), not the
-latest releases. They store a SHA-256 fingerprint of both files in the folder
-above and reinstall only when one of them changes. They stop with an error
+(`uv pip install --compile-bytecode -r requirements.txt -c packaging/constraints.txt`),
+not the latest releases. `--compile-bytecode` matters: unlike pip, uv does not
+write `.pyc` files at install time, so without it every start recompiles all
+the libraries, and keeps doing so whenever `PYTHONDONTWRITEBYTECODE` is set
+(on a MacBook Air, `import ecg.ui.app` took 6.6 s instead of 2.3 s). An
+existing environment can be fixed in place with
+`python -m compileall -q -j0 <venv>/lib/python3.12/site-packages`.
+
+The launchers store a SHA-256 fingerprint of both files in the folder above
+and reinstall only when one of them changes. They stop with an error
 if `ecg_app.py`, `requirements.txt` or `packaging/constraints.txt` cannot be
 found next to them, i.e. if the launcher was moved out of the extracted
 repository folder.
