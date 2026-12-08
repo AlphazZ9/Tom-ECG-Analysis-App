@@ -2,7 +2,7 @@
  "breathing": {
   "metrics": {
    "br_amp": 0.04056350161503626,
-   "br_burst_ms": 86.50766234108076,
+   "br_burst_ms": 86.50766234107365,
    "br_excluded": 0.0,
    "br_iv_cv": 34.35254735945802,
    "br_iv_mean": 2953.5,
@@ -334,7 +334,7 @@
    "basis_n": 1193,
    "basis_total": 1193,
    "state": "up to date",
-   "value": 0.8441892888979725
+   "value": 0.8441892888979721
   },
   "hrv_nonlin.HRV_CMSEn": {
    "basis_n": 1193,
@@ -400,7 +400,7 @@
    "basis_n": 1193,
    "basis_total": 1193,
    "state": "up to date",
-   "value": 1.6682175008244076
+   "value": 1.6682175008244082
   },
   "hrv_nonlin.HRV_IALS": {
    "basis_n": 1193,
@@ -982,5 +982,11 @@
  "peaks": {
   "n": 1194,
   "sha1": "19f92ea765aedd12f2136da9f8a05e9eccd8560c"
+ },
+ "versions": {
+  "neurokit2": "0.2.13",
+  "numpy": "2.4.4",
+  "pandas": "2.3.3",
+  "scipy": "1.17.1"
  }
 }

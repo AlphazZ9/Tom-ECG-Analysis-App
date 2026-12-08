@@ -58,12 +58,22 @@ def _num(v):
     return str(v)
 
 
+VERSIONED = ("numpy", "scipy", "pandas", "neurokit2")
+
+
+def library_versions() -> "dict[str, str]":
+    """The versions of the libraries the numbers depend on: the references
+    are made with the shipped ones (packaging/constraints.txt)."""
+    from importlib.metadata import version
+    return {name: version(name) for name in VERSIONED}
+
+
 def snapshot(app) -> dict:
     import numpy as np
     from ecg.experimental import respiration as resp
 
     a = app.analysis
-    out: dict = {}
+    out: dict = {"versions": library_versions()}
     rp = app.detection.rpeaks_ok
     rp = np.asarray(rp if rp is not None else [], dtype=np.int64)
     out["peaks"] = {"n": int(len(rp)),
@@ -166,6 +176,11 @@ def run(path: str, tabs: bool) -> dict:
                 print(f"  states {fr.states()}", file=sys.stderr, flush=True)
         app.after(200, lambda: start(i + 1))
 
+    # Show the window before the loop: on Windows CTk.mainloop() otherwise
+    # runs an update() of its own first (title bar colour), outside the
+    # loop, and a job started from an after() fired inside it would hand its
+    # result back while Tk is not in the main loop (RuntimeError).
+    app.update()
     app.after(1000, lambda: start(0))
     app.mainloop()
     out.pop("_tabs_added", None)
@@ -201,7 +216,9 @@ def run_isolated(recording: str, out: str, tabs: bool = False, timings: bool = F
 
 def update_all() -> None:
     """Regenerate tests/golden/<name>.json from the current code. Run it only
-    when a change of results is intended; the JSON diff goes in the PR."""
+    when a change of results is intended, in an environment installed with
+    packaging/constraints.txt (the shipped versions); the JSON diff goes in
+    the PR."""
     import tempfile
     sys.path.insert(0, ROOT)
     from tests.golden.recordings import write_all

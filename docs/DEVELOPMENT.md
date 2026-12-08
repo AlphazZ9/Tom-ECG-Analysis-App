@@ -133,7 +133,11 @@ launching the GUI.
   fails the test; when it is intended, run
   `python tools/golden_snapshot.py --update` and commit the JSON diff with the
   change, so the reviewer sees exactly which numbers moved. The runs use an
-  empty HOME, so your own detector model and preferences are not read.
+  empty HOME, so your own detector model and preferences are not read. Make
+  the references in an environment installed with
+  `pip install -r requirements.txt -c packaging/constraints.txt` (the shipped
+  versions, recorded in each JSON); with other versions (the CI's "newest
+  deps" job) a difference is listed in full as an expected failure (xfail).
 - `python tools/perf_baseline.py --minutes 30` times each step on a synthetic
   recording; paste its table before and after a change touching the pipeline.
 - The UI is a single large window (`ecg/ui/app.py`) delegating to per-concern

@@ -406,7 +406,7 @@
    "basis_n": 893,
    "basis_total": 893,
    "state": "up to date",
-   "value": 1.7807524411450897
+   "value": 1.7807524411450883
   },
   "hrv_nonlin.HRV_IALS": {
    "basis_n": 893,
@@ -550,7 +550,7 @@
    "basis_n": 893,
    "basis_total": "None",
    "state": "up to date",
-   "value": 0.9965397923875432
+   "value": 0.9983221476510067
   },
   "hrv_nonlin.HRV_RCMSEn": {
    "basis_n": 893,
@@ -796,7 +796,7 @@
    "basis_n": 893,
    "basis_total": 893,
    "state": "up to date",
-   "value": 15.625
+   "value": 0.0
   },
   "hrv_time.HRV_pNN20": {
    "basis_n": 892,
@@ -838,7 +838,7 @@
    "basis_n": 894,
    "basis_total": 894,
    "state": "up to date",
-   "value": 0.15861701765901517
+   "value": 0.15861701765901454
   },
   "intervals.QRS_ms": {
    "basis_n": 894,
@@ -988,5 +988,11 @@
  "peaks": {
   "n": 894,
   "sha1": "3c5a703cfd78c5e3c37201256542e920efe58788"
+ },
+ "versions": {
+  "neurokit2": "0.2.13",
+  "numpy": "2.4.4",
+  "pandas": "2.3.3",
+  "scipy": "1.17.1"
  }
 }

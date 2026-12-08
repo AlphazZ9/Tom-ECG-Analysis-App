@@ -10,6 +10,12 @@ the JSON diff with the change, so every result change is visible in review.
 
 Numbers are compared with a relative tolerance of 1e-6: well below any real
 change of a method, above the last-digit noise of a different BLAS or CPU.
+
+The references are made with the shipped libraries (packaging/constraints.txt,
+the versions are recorded in each JSON). Where other versions are installed
+(the CI's "newest deps" job), a difference is reported in full as an expected
+failure (xfail): it says what a library upgrade would change, without making
+that job red until the upgrade is decided.
 """
 from __future__ import annotations
 
@@ -69,8 +75,16 @@ def snapshots(tmp_path_factory) -> "dict[str, dict]":
 def test_the_app_computes_the_recorded_results(snapshots, name):
     with open(os.path.join(HERE, f"{name}.json"), encoding="utf-8") as fh:
         ref = json.load(fh)
-    got = {k: v for k, v in snapshots[name].items() if k not in ("errors", "tabs", "timings")}
-    diff = differences(ref, got)
+    skip = ("errors", "tabs", "timings", "versions")
+    got = {k: v for k, v in snapshots[name].items() if k not in skip}
+    diff = differences({k: v for k, v in ref.items() if k not in skip}, got)
+    shipped, here = ref.get("versions", {}), snapshots[name].get("versions", {})
+    if diff and shipped != here:
+        # Not the shipped libraries (the "newest deps" job): the differences
+        # are reported in full, as an expected failure, not hidden.
+        moved = {k: f"{shipped.get(k)} -> {here.get(k)}" for k in here if shipped.get(k) != here[k]}
+        pytest.xfail(f"libraries differ from the references ({moved}); {len(diff)} result(s) "
+                     "differ:\n" + "\n".join(diff[:60]))
     assert not diff, (f"{len(diff)} result(s) changed for {name} -- if intended, run "
                       "`python tools/golden_snapshot.py --update`:\n" + "\n".join(diff[:60]))
 
