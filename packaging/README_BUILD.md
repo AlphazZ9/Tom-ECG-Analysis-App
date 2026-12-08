@@ -116,6 +116,66 @@ Prendre le zip correspondant à son système dans la rubrique **Assets**.
 3. Le premier démarrage prend plus de temps (10 à 30 s) : macOS vérifie
    tous les fichiers. Les suivants sont plus rapides.
 
+## Dépannage
+
+### Vérifier l'application : `--self-test`
+
+L'application sait se tester elle-même : bibliothèques, une détection de pics
+sur un ECG synthétique, les processus de calcul parallèle et la fenêtre
+principale (ouverte puis refermée). Chaque étape est notée OK ou FAIL avec
+l'erreur ; rien n'est modifié. Le build GitHub lance ce test sur chacune des
+trois applications avant de les publier.
+
+- Windows (PowerShell, dans le dossier extrait) :
+
+  ```powershell
+  & ".\Tom ECG Analysis.exe" --self-test --report "$env:USERPROFILE\Desktop\self_test.txt"
+  ```
+
+  puis ouvrir `self_test.txt` sur le Bureau (l'exe n'a pas de console).
+- macOS (Terminal) :
+
+  ```bash
+  "/Applications/Tom ECG Analysis.app/Contents/MacOS/Tom ECG Analysis" --self-test
+  ```
+
+Sans `--report`, le rapport va dans le dossier des journaux
+(`%LOCALAPPDATA%\TomECG\Logs\self_test.txt`,
+`~/Library/Logs/TomECG/self_test.txt`). Si le test passe mais que
+l'application ne s'ouvre pas par double-clic, c'est le poste (antivirus,
+droits) qui la bloque, pas l'application.
+
+### Windows : « Failed to load Python DLL … python312.dll — Le module spécifié est introuvable »
+
+Ce message vient du lanceur, avant que Python démarre : Windows ne trouve pas
+`_internal\python312.dll` ou une DLL qu'elle charge. Le zip publié les
+contient toutes (`python312.dll`, environ 6,9 Mo, et les DLL Visual C++ :
+`VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`, `MSVCP140.dll`, `ucrtbase.dll`,
+`api-ms-win-*.dll`). Dans l'ordre :
+
+1. **Le dossier est-il complet ?** `_internal\python312.dll` doit exister et
+   faire environ 6,9 Mo. Sinon : supprimer le dossier, clic droit sur le
+   zip > **Propriétés** > cocher **Débloquer** > **OK**, puis clic droit >
+   **Extraire tout...**. Ne pas lancer l'exe depuis l'intérieur du zip, et
+   déplacer le dossier entier, jamais l'exe seul.
+2. **Un antivirus a-t-il retiré une DLL ?** Sécurité Windows > Protection
+   contre les virus et menaces > **Historique de protection**. Un antivirus
+   d'entreprise peut aussi mettre des fichiers en quarantaine sans prévenir :
+   voir avec le service informatique.
+3. **Version de Windows.** L'application demande Windows 10 ou 11 en
+   64 bits (Python 3.12, qu'elle embarque, ne fonctionne pas sous Windows 7). Paramètres >
+   Système > **Informations** : « Type du système » doit indiquer
+   « Système d'exploitation 64 bits, processeur x64 ». Sur un PC à
+   processeur ARM, Windows 11 est nécessaire (Windows 10 ARM ne lance pas les
+   applications x64).
+4. **Chemin.** Un dossier synchronisé (OneDrive « fichiers à la demande »)
+   peut ne pas avoir téléchargé les DLL : extraire dans un dossier local, par
+   exemple `C:\TomECG`.
+
+Si rien de cela ne règle le problème, le lanceur en un clic
+(`Lancer ECG.bat`) fait tourner la même application avec son propre Python,
+installé au premier lancement (voir le README).
+
 ## Taille
 
 - Windows : environ **230 Mo** une fois extrait, environ **100 Mo** pour le
@@ -138,11 +198,16 @@ zip) ne touche pas à ces fichiers.
   l'application s'ouvre, un seul processus au repos, et les processus de
   calcul parallèle (délinéation des longs enregistrements) démarrent
   correctement depuis l'exe, sans relancer l'application en boucle.
-- **macOS (arm64 et Intel) : non testé.** Aucun Mac n'était disponible : le
-  workflow vérifie seulement que l'app est construite et que l'exécutable
-  existe ; il ne la lance pas. À vérifier sur un vrai Mac à la première
-  version : ouverture, chargement d'un fichier, export Excel, et une longue
-  analyse (calcul parallèle).
+- **Chaque build** (Windows, macOS arm64, macOS Intel) est lancé par le
+  workflow avec `--self-test` (voir *Dépannage*) : une application qui ne
+  démarre pas, à qui il manque une bibliothèque ou une DLL, fait échouer le
+  build au lieu d'être publiée. Le workflow tourne aussi sur les pull
+  requests qui touchent au packaging, au point d'entrée ou aux dépendances.
+- **Suite de tests** : Windows, macOS (Apple Silicon) et Linux à chaque pull
+  request (`.github/workflows/tests.yml`).
+- **macOS (arm64 et Intel)** : le self-test couvre le démarrage ; reste à
+  vérifier sur un vrai Mac à la première version : chargement d'un fichier,
+  export Excel, et une longue analyse (calcul parallèle).
 - Le Mac Intel est construit sur l'image GitHub `macos-15-intel` (l'image
   `macos-13` a été retirée par GitHub). L'app demande **macOS 14 (Sonoma)
   ou plus récent** (`LSMinimumSystemVersion` du spec) : sur ces images,

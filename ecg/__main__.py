@@ -60,6 +60,9 @@ def main() -> None:
     setup_logging()
     _set_windows_app_id()
     _point_tcl_at_its_library()
+    from ecg import selftest
+    if selftest.FLAG in sys.argv[1:]:
+        sys.exit(selftest.run())
     from ecg.ui.theme import NK_AVAILABLE
     if not NK_AVAILABLE:
         root = tk.Tk()

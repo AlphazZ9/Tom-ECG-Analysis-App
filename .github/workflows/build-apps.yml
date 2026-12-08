@@ -6,6 +6,12 @@
 #     the version in ecg/__init__.py and setup.py (job "version")
 #   - Actions tab > "Build apps" > Run workflow -> build only (zips under
 #     the run's "Artifacts")
+#   - a pull request that touches the packaging, the entry point or the
+#     dependencies -> build + self-test only (nothing published)
+#
+# Every app built is started with --self-test (ecg/selftest.py): libraries,
+# a detection, worker processes and the main window. A build that cannot
+# start fails here instead of reaching users.
 #
 # See packaging/README_BUILD.md (French) for the full procedure.
 name: Build apps
@@ -13,6 +19,15 @@ name: Build apps
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    paths:
+      - ".github/workflows/build-apps.yml"
+      - "packaging/**"
+      - "requirements.txt"
+      - "setup.py"
+      - "ecg_app.py"
+      - "ecg/__main__.py"
+      - "ecg/selftest.py"
   workflow_dispatch:
 
 permissions:
@@ -101,6 +116,20 @@ jobs:
           $mb = [math]::Round(((Get-ChildItem "dist/$env:APP_NAME" -Recurse | Measure-Object Length -Sum).Sum) / 1MB)
           Write-Host "OK: $exe ($mb MB)"
 
+      # Starts the app as a user would (windowed exe, no console): the exit
+      # code and the report file say whether every step passed.
+      - name: Self-test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $exe = "dist/$env:APP_NAME/$env:APP_NAME.exe"
+          $report = Join-Path $env:RUNNER_TEMP "self_test.txt"
+          $p = Start-Process -FilePath $exe -ArgumentList "--self-test", "--report", $report -PassThru
+          $null = $p.Handle          # keeps the exit code readable after exit
+          if (-not $p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force; throw "Self-test still running after 5 min" }
+          if (Test-Path $report) { Get-Content $report } else { Write-Host "No report written" }
+          if ($p.ExitCode -ne 0) { throw "Self-test failed (exit code $($p.ExitCode))" }
+
       - name: Zip (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -120,6 +149,18 @@ jobs:
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "${app}/Contents/Info.plist"
           codesign --verify --deep --verbose=1 "$app" || echo "::warning::codesign verify failed (app is ad-hoc signed only)"
           du -sh "$app"
+
+      - name: Self-test (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          bin="dist/${APP_NAME}.app/Contents/MacOS/${APP_NAME}"
+          report="${RUNNER_TEMP}/self_test.txt"
+          "$bin" --self-test --report "$report" & pid=$!
+          ( sleep 300; kill -9 "$pid" 2>/dev/null && echo "::error::Self-test still running after 5 min" ) & watchdog=$!
+          set +e; wait "$pid"; code=$?; set -e
+          kill "$watchdog" 2>/dev/null || true
+          [ -f "$report" ] || echo "No report written"
+          if [ "$code" -ne 0 ]; then echo "::error::Self-test failed (exit code $code)"; exit 1; fi
 
       - name: Zip (macOS)
         if: runner.os == 'macOS'

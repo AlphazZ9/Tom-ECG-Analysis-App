@@ -203,6 +203,31 @@ sur 40 000 candidats (une fois par jeu de candidats, mis en cache).
 
 ---
 
+## P1-4 / P1-5 — CI macOS et `--self-test`
+
+**Implémenté (PR P1-4/P1-5).**
+- `ecg/selftest.py` + `python -m ecg --self-test [--report PATH]` (aussi l'exe
+  et l'app macOS) : bibliothèques, détection sur un ECG synthétique 600 bpm
+  (±2 %), deux processus `spawn` (relancent l'exécutable gelé), fenêtre
+  principale ouverte puis fermée. Code 0/1, rapport OK/FAIL par étape (dans
+  le dossier des journaux par défaut : l'exe Windows n'a pas de console).
+- `build-apps.yml` : self-test sur les trois builds (Windows via
+  `Start-Process`, macOS avec chien de garde de 5 min) ; le workflow tourne
+  aussi sur les PR qui touchent au packaging / point d'entrée / dépendances.
+- `tests.yml` : job `macos-15` (image `macos-14` retirée par GitHub) ;
+  `pytest-timeout` (dépendance de test seulement, `PYTEST_TIMEOUT=600`) sur
+  tous les jobs.
+- README_BUILD : section Dépannage (self-test, erreur « Failed to load Python
+  DLL … python312.dll » signalée sur un PC Windows : le zip 6.2.5 contient bien
+  la DLL et les runtimes VC++ ; causes côté poste — extraction incomplète,
+  antivirus, Windows 7 / ARM, OneDrive). Le self-test ne peut pas attraper
+  cette erreur sur le poste de l'utilisateur (elle survient avant Python), il
+  garantit que le build publié démarre.
+- Vérifié localement : build PyInstaller Linux, `--self-test` OK en 7 s
+  (frozen=True, workers spawn compris).
+
+---
+
 ## P3-2 — Respiration dans les exports (décision 3)
 
 - Excel : feuille « Breathing (experimental) » — en-tête d'avertissement, réglages
