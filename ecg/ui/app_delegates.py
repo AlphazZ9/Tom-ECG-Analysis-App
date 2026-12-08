@@ -500,7 +500,30 @@ class DelegatesMixin:
         self.signal_ctrl.reset_analysis_window()
 
     def _run_analysis(self: ECGApp) -> None:
+        """The core analysis alone (then Frequency and Non-linear HRV)."""
         self.analysis_ctrl.run_analysis()
+
+    def _analyze_all(self: ECGApp) -> None:
+        """The Analyze all button (and Ctrl+R): every module, one after the
+        other (ecg.ui.pipeline); while that runs the button reads Stop."""
+        from ecg.io import analyze_all_prefs
+        from ecg.ui.pipeline import AnalyzeAllPipeline, build_steps, left_out_labels
+        running = getattr(self, "_analyze_all_pipeline", None)
+        if running is not None and running.running:
+            running.cancel()
+            return
+        if getattr(self, "_async_busy", False):
+            self._set_status("Another operation is already running — please wait", ORANGE)
+            return
+        prefs = analyze_all_prefs.load()
+        pipe = AnalyzeAllPipeline(self, build_steps(self, prefs), left_out_labels(prefs))
+        self._analyze_all_pipeline = pipe
+        pipe.start()
+
+    def _on_analyze_all_finished(self: ECGApp, pipe) -> None:
+        if getattr(self, "_analyze_all_pipeline", None) is pipe:
+            self._analyze_all_pipeline = None
+        self._analyze_all_last = pipe          # its outcome and timings (tools/)
 
     def _on_analysis_done(self: ECGApp, bundle: dict) -> None:
         self.analysis_ctrl.on_analysis_done(bundle)
@@ -1275,7 +1298,7 @@ class DelegatesMixin:
 
         bindings: "list[tuple[str, Any]]" = [
             ("<space>",       _guarded(self._preview)),
-            ("<Control-r>",   lambda e: self._run_analysis()),
+            ("<Control-r>",   lambda e: self._analyze_all()),
             ("<Control-o>",   lambda e: self._open_file()),
             ("<Control-s>",   lambda e: self._save_session()),
             ("<Control-e>",   lambda e: self._export_excel()),
@@ -1297,7 +1320,7 @@ class DelegatesMixin:
     def _show_shortcuts_help(self: ECGApp) -> None:
         shortcuts = (
             "Space          Detect Peaks\n"
-            "Ctrl+R         Analyze\n"
+            "Ctrl+R         Analyze all (again: stop)\n"
             "Ctrl+O         Open .mat file\n"
             "Ctrl+S         Save session\n"
             "Ctrl+E         Export Excel\n"

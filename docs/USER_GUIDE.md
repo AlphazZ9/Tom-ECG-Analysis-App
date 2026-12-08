@@ -274,12 +274,27 @@ spot them by scrolling through manually.
 
 ## HRV analysis
 
-Click **Analyze all** in the header to compute heart-rate variability metrics. It
-runs the core analysis and Frequency, then Non-linear in the background, then the
-epochs when their auto-run is on; Intervals and Events keep their own buttons. While
-Frequency and Non-linear are still running, Rhythm & HRV and the Report tab say
-**computing**, and an export first asks whether to wait: if you go on, the Excel
-Cover, the Prism notes, the PDF footer and the text report name what is missing.
+Click **Analyze all** in the header (or Ctrl+R) to compute every module of the
+recording, one after the other, in the background: the core analysis with
+Frequency and Non-linear HRV, the epochs, the Autonomic indices, Morphology &
+intervals, Events (after the intervals: the classification uses the PR
+intervals) and Breathing. The tab you are on stays shown; the status line says
+which step runs ("Analyze all — 4/6 Intervals…") and ends with what is up to
+date ("Analyze all — 6/6 up to date (34 s)"), or which step could not be
+computed and why to look at its tab and the log. A step that fails does not
+stop the others; a step already up to date for these peaks is not computed
+again. While the chain runs the button reads **Stop**: it stops after the step
+under way, whose result is kept. Opening another recording stops it too.
+
+About 55 s for 30 min at 600 bpm, most of it the intervals; to leave
+**Morphology & intervals** or **Breathing** (experimental) out of it, use
+⋯ › **Parameters…** › *Analyze all includes* (kept between sessions). Each tab
+keeps its own button to compute it alone.
+
+While Frequency and Non-linear are still running, Rhythm & HRV and the Report
+tab say **computing**, and an export first asks whether to wait: if you go on,
+the Excel Cover, the Prism notes, the PDF footer and the text report name what
+is missing.
 
 **Rhythm & HRV** is one scrolling page: the tachogram has the full width, the
 Poincaré diagram and the multiscale entropy have their own card below it.

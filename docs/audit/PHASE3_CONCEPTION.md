@@ -166,6 +166,16 @@ Risque : moyen (enchaînement asynchrone). Tests : chaîne complète sur
 synthétique, annulation au milieu, étape qui lève, changement de fichier pendant
 la chaîne (résultat jeté).
 
+**Implémenté (PR P1-6).** Le bouton d'annulation est le bouton « Analyze all »
+lui-même, qui affiche « Stop » pendant la chaîne (pas de nouveau bouton dans
+l'en-tête). Une étape déjà à jour pour ces pics est sautée. Pendant la chaîne,
+Events et Epochs ne changent plus d'onglet (l'utilisateur reste où il est) ;
+lancés seuls depuis leur onglet, inchangés. Rolling (Sliding) et Event-locked
+ne font pas partie de la chaîne (paramètres propres à chaque étude). Mesure
+30 min à 600 bpm : 53,3 s pour toute la chaîne en un clic (core 9,8 ; epochs
+0,5 ; autonomic 0,2 ; intervals 36,7 ; events 2,1 ; breathing 2,2), contre
+56,4 s étape par étape au Lot 0.
+
 ---
 
 ## P3-2 — Respiration dans les exports (décision 3)

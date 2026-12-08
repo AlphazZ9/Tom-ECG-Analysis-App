@@ -817,7 +817,7 @@ _SYNC_FONT_NAMES = (
 _SYNC_MODULES = (
     "ecg.ui.app", "ecg.ui.popover", "ecg.ui.plots", "ecg.ui.dialogs",
     "ecg.io.export", "ecg.core.models", "ecg.core.detection",
-    "ecg.io.loaders", "ecg.core.analysis", "ecg.ui.wave_editor",
+    "ecg.io.loaders", "ecg.core.analysis", "ecg.ui.wave_editor", "ecg.ui.pipeline",
     # Controller modules extracted from app.py -- each imports its own
     # subset of colour/font names at module scope, so each needs the
     # same re-sync or its colours freeze at whatever theme was active

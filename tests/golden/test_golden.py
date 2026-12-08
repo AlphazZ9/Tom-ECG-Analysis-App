@@ -75,7 +75,7 @@ def snapshots(tmp_path_factory) -> "dict[str, dict]":
 def test_the_app_computes_the_recorded_results(snapshots, name):
     with open(os.path.join(HERE, f"{name}.json"), encoding="utf-8") as fh:
         ref = json.load(fh)
-    skip = ("errors", "tabs", "timings", "versions")
+    skip = ("errors", "tabs", "timings", "versions", "analyze_all")
     got = {k: v for k, v in snapshots[name].items() if k not in skip}
     diff = differences({k: v for k, v in ref.items() if k not in skip}, got)
     shipped, here = ref.get("versions", {}), snapshots[name].get("versions", {})
@@ -99,6 +99,9 @@ def test_every_step_and_every_tab_runs_without_an_error(snapshots, name):
     for module in ("core", "frequency", "nonlinear", "intervals", "epochs", "autonomic",
                    "events"):
         assert states[module] == "up to date", (module, states[module])
+    # One click on Analyze all computed every step (ecg.ui.pipeline).
+    assert snap["analyze_all"] == {k: "done" for k in (
+        "core", "epochs", "autonomic", "intervals", "events", "breathing")}
 
 
 def test_differences_reports_what_changed():
