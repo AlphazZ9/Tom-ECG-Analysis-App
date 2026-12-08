@@ -63,7 +63,8 @@ STAMP="$TOM_ECG_HOME/requirements.sha256"
 LOG="$TOM_ECG_HOME/dernier_lancement.log"
 # Incrementer LAYOUT force une reinstallation chez tout le monde.
 # v4 : Python 3.12.11 (Tk 8.6) au lieu du dernier 3.12 (Tk 9, tres lent).
-LAYOUT="py31211-tk86-v4"
+# v5 : bibliotheques precompilees (--compile-bytecode), demarrage plus rapide.
+LAYOUT="py31211-tk86-v5"
 # uv prive dans TomECG : version connue, PATH de l'utilisateur non modifie
 # (un vieux uv deja installe ne connait pas toutes les options ci-dessous).
 export UV_INSTALL_DIR="${UV_INSTALL_DIR:-$TOM_ECG_HOME/uv}"
@@ -121,7 +122,10 @@ install_env() {
         || fail "creation de l'environnement impossible dans $VENV.
   Supprimez ce dossier puis relancez."
     # -c : les versions testees (packaging/constraints.txt), pas les plus recentes.
-    "$UV" pip install --python "$PY" -r requirements.txt -c packaging/constraints.txt \
+    # --compile-bytecode : uv ne precompile pas les .py (pip le fait). Sans les
+    # .pyc, chaque demarrage recompile tout (6,6 s au lieu de 2,3 s sur Mac).
+    "$UV" pip install --python "$PY" --compile-bytecode \
+        -r requirements.txt -c packaging/constraints.txt \
         || fail "l'installation des bibliotheques a echoue (voir ci-dessus).
   Le plus souvent : connexion Internet coupee ou bloquee. Relancez ; si
   l'erreur persiste, supprimez le dossier $TOM_ECG_HOME et reessayez."
