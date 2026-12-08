@@ -1343,6 +1343,7 @@ class SignalController:
         self.app.analysis.arr_win              = 3.0
         self.app.analysis.arr_edit_mode        = False
         self.app.detection.sig_quality          = None
+        self.app.detection.sig_quality_parts    = None
         self.app.analysis.artifact_report      = None
         self.app.analysis.artifact_candidates  = []
         self.app.detection.manual_excluded      = set()

@@ -203,6 +203,12 @@ _ZIP_FIGURES = (
 _ZIP_ONCE_DRAWN = ("autonomic", "event_locked")
 
 
+
+def _coverage(app) -> "Optional[float]":
+    """The analysable fraction beside the signal quality score, if scored."""
+    det = getattr(app, "detection", None)
+    return det.quality_coverage() if det is not None and hasattr(det, "quality_coverage") else None
+
 class ExportController:
     def __init__(self, app: "ECGApp") -> None:
         self.app = app
@@ -305,7 +311,8 @@ class ExportController:
         return (id(a.results), tuple(id(v) for v in r.values()), id(a.epoch_df),
                 id(a.rolling_hrv_df), id(a.autonomic_result), id(a.event_locked),
                 id(a.premature_summary), id(getattr(a, "arrhythmia_run", None)),
-                id(a.artifact_report), app.detection.sig_quality, statuses,
+                id(a.artifact_report), app.detection.sig_quality,
+                app.detection.sig_quality_parts, statuses,
                 self._running(), id(app.detection.rpeaks_ok),
                 str(app.ui.report_include), app.signal.filepath, app.ent_subject.get(),
                 self.filter_text(), app._qtc_formula(), self.hrv_window(), self.signal_end_s())
@@ -586,6 +593,7 @@ class ExportController:
         return build_metric_table(
             a.results, states=fresh.states() if fresh is not None else None,
             sig_quality=getattr(getattr(app, "detection", None), "sig_quality", None),
+            quality_coverage=_coverage(app),
             artifact_report=a.artifact_report,
             window=self.hrv_window(), signal_end_s=self.signal_end_s(),
             epoch_df=a.epoch_df, rolling_df=a.rolling_hrv_df, autonomic=res,

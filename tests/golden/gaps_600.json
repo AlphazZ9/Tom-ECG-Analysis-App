@@ -894,6 +894,12 @@
    "state": "up to date",
    "value": 1.3547840812870449
   },
+  "quality.coverage": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 98.91375000000001
+  },
   "quality.mean_corr": {
    "basis_n": 1181,
    "basis_total": "None",

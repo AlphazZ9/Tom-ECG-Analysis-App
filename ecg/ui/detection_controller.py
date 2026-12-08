@@ -12,7 +12,7 @@ import datetime as dt
 import logging
 import threading
 from tkinter import messagebox
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 import numpy as np
 
@@ -26,6 +26,7 @@ from ecg.core.detection import (
     detect_peaks_wavelet, detect_peaks_sg_derivative, detect_peaks_envelope_max,
 )
 from ecg.core.ml_detector import detect_peaks_ml, MLPeakModel, NoModelError
+from ecg.core.quality import sample_beat_corr, signal_quality
 from ecg.ui.ml_examples import NO_MODEL_STATUS
 from ecg.ui.theme import (
     BLUE, BORDER, BORDER2, GREEN, LIGHT, MUTED, ORANGE, ORANGE_DEEP, RED,
@@ -193,44 +194,24 @@ class DetectionController:
         self.update_signal_quality(accepted)
         return n
 
-    def update_signal_quality(self, accepted: np.ndarray) -> None:
-        """Compute a 0–100 quality score and update the KPI label.
-
-        Quality is based on:
-        1. Beat morphology (primary): mean beat-to-template correlation from
-           the last analysis run.  High correlation = clean, consistent QRS.
-           Falls back to RR regularity if no template analysis has been run yet.
-        2. Detection completeness (secondary): ratio of detected to expected
-           beats, clipped to [0.5, 1.5] so it modulates but never dominates.
-
-        The previous formula (1 - rr_cv) was unreliable because a healthy mouse
-        at high HR during stress has a low rr_cv not from noise but from genuine
-        sympathetic activation.
-        """
-        n = len(accepted)
-        if n <= 5 or self.app.signal.time is None:
+    def update_signal_quality(self, accepted: "Optional[np.ndarray]") -> None:
+        """The 0-100 signal quality score of the current peaks
+        (ecg.core.quality: beat shape x completeness x (1 - 2 x extras),
+        whatever the heart rate) and the analysable fraction beside it.
+        Computed on at most 300 beats, so the same before and after Analyze
+        and cheap on every threshold change; None with too few beats."""
+        sig = self.app.signal
+        det = self.app.detection
+        if accepted is None or len(accepted) <= 5 or sig.filtered is None or not sig.fs:
+            det.sig_quality = None
+            det.sig_quality_parts = None
             return
-        dur         = self.app.signal.time[-1]
-        expected_n  = dur / 60 * MouseECG.HR_REST_BPM
-        ratio       = float(np.clip(n / max(expected_n, 1), 0.5, 1.5))
-
-        # Primary quality signal: mean beat-to-template correlation
-        # beat_corr is computed in analyse_core and stored in _results.
-        beat_corr = None
-        if self.app.analysis.results is not None:
-            beat_corr = self.app.analysis.results.get("beat_corr")
-
-        if beat_corr is not None and len(beat_corr) > 0:
-            morpho = float(np.nanmean(beat_corr))            # 0–1 (Pearson r)
-            morpho = float(np.clip(morpho, 0.0, 1.0))
-            quality = int(np.clip(100 * morpho * ratio, 0, 100))
-        else:
-            # Fallback before full analysis: RR regularity heuristic
-            rr_tmp  = np.diff(accepted) / self.app.signal.fs * 1000
-            rr_cv   = rr_tmp.std() / (rr_tmp.mean() + 1e-6)
-            quality = int(np.clip(100 * (1 - rr_cv) * ratio, 0, 100))
-
-        self.app.detection.sig_quality = quality
+        rr_lo, rr_hi = self.app.analysis_ctrl.hrv_rr_bounds(quiet=True)
+        regions = self.app.analysis.noise_regions
+        corr = sample_beat_corr(sig.filtered, accepted, sig.fs, rr_lo, rr_hi, regions)
+        q = signal_quality(accepted, sig.fs, len(sig.filtered), corr, regions)
+        det.sig_quality = q.score if q is not None else None
+        det.sig_quality_parts = q
 
     def on_det_method_change(self, choice: str) -> None:
         """Show/hide SG options frame based on selected detection method."""

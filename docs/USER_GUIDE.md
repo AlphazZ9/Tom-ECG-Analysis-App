@@ -169,8 +169,14 @@ automatic regions can be removed like any other (at your own risk); they are
 renewed at each Detect Peaks, the ones marked by hand stay.
 
 The **Signal quality** panel on the right of the plot gives the
-signal-quality score, built from how closely each beat matches the
-recording's own beat template; heart rate, RR and HRV (SDNN / RMSSD / pNN6)
+signal-quality score (0–100; good ≥ 80, fair ≥ 50), built from how closely
+the beats match the recording's own beat template, how much time has beats
+missing (an RR much longer than its neighbours) and how many peaks are not
+beats (an RR much shorter). It does not depend on the heart rate and is the
+same before and after Analyze. Noisy regions and gaps are left out of it; the
+part of the trace that remains is shown beside it ("· 97 % analysable") when
+below 100 %. A "fair" or "poor" score on a clean-looking trace usually means
+the threshold takes noise or T waves: look at the detail plot. Heart rate, RR and HRV (SDNN / RMSSD / pNN6)
 are on **Rhythm & HRV** and **Report**. Under the quality plots,
 **Review artifacts** and **Check agreement** share one row, then
 **Auto-correct artifacts on Analyze**; at the bottom, the **ML DETECTOR**
