@@ -1,0 +1,94 @@
+"""Golden master and tab smoke test: the real app, run headless in its own
+process on three synthetic recordings (tests/golden/recordings.py), must
+compute what tests/golden/<name>.json records -- every metric of the Excel
+export, the R peaks, the epoch table and the breathing result -- and open
+every tab without an exception.
+
+A difference fails the test. When a change of results is intended, rewrite
+the references with ``python tools/golden_snapshot.py --update`` and commit
+the JSON diff with the change, so every result change is visible in review.
+
+Numbers are compared with a relative tolerance of 1e-6: well below any real
+change of a method, above the last-digit noise of a different BLAS or CPU.
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import sys
+
+import pytest
+
+from tests.golden.recordings import NAMES, write_all
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", ".."))
+from tools.golden_snapshot import run_isolated  # noqa: E402
+
+REL_TOL = 1e-6
+ABS_TOL = 1e-9
+
+pytestmark = pytest.mark.skipif(
+    sys.platform.startswith("linux") and not os.environ.get("DISPLAY"),
+    reason="no display (the app needs Tk)")
+
+
+def differences(ref, got, path="") -> "list[str]":
+    """Every place *got* differs from *ref*, as 'path: ref -> got'."""
+    if isinstance(ref, dict) and isinstance(got, dict):
+        out = []
+        for k in sorted(set(ref) | set(got)):
+            p = f"{path}.{k}" if path else str(k)
+            if k not in got:
+                out.append(f"{p}: missing (was {ref[k]!r})")
+            elif k not in ref:
+                out.append(f"{p}: new ({got[k]!r})")
+            else:
+                out += differences(ref[k], got[k], p)
+        return out
+    if isinstance(ref, list) and isinstance(got, list):
+        if len(ref) != len(got):
+            return [f"{path}: {len(ref)} items -> {len(got)}"]
+        return [d for i, (a, b) in enumerate(zip(ref, got)) for d in differences(a, b, f"{path}[{i}]")]
+    if (isinstance(ref, float) and isinstance(got, (int, float)) and not isinstance(got, bool)):
+        return [] if math.isclose(ref, got, rel_tol=REL_TOL, abs_tol=ABS_TOL) else \
+            [f"{path}: {ref!r} -> {got!r}"]
+    return [] if ref == got else [f"{path}: {ref!r} -> {got!r}"]
+
+
+@pytest.fixture(scope="module")
+def snapshots(tmp_path_factory) -> "dict[str, dict]":
+    folder = tmp_path_factory.mktemp("golden")
+    paths = write_all(str(folder))
+    return {name: run_isolated(path, str(folder / f"{name}.json"), tabs=True)
+            for name, path in sorted(paths.items())}
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_the_app_computes_the_recorded_results(snapshots, name):
+    with open(os.path.join(HERE, f"{name}.json"), encoding="utf-8") as fh:
+        ref = json.load(fh)
+    got = {k: v for k, v in snapshots[name].items() if k not in ("errors", "tabs", "timings")}
+    diff = differences(ref, got)
+    assert not diff, (f"{len(diff)} result(s) changed for {name} -- if intended, run "
+                      "`python tools/golden_snapshot.py --update`:\n" + "\n".join(diff[:60]))
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_every_step_and_every_tab_runs_without_an_error(snapshots, name):
+    snap = snapshots[name]
+    assert snap["errors"] == []
+    assert len(snap["tabs"]) >= 9
+    states = {k.split(".")[0]: v["state"] for k, v in snap["metrics"].items()
+              if k.endswith(".status")}
+    for module in ("core", "frequency", "nonlinear", "intervals", "epochs", "autonomic",
+                   "events"):
+        assert states[module] == "up to date", (module, states[module])
+
+
+def test_differences_reports_what_changed():
+    ref = {"a": 1.0, "b": {"c": "x"}, "d": 3}
+    assert differences(ref, {"a": 1.0 + 1e-9, "b": {"c": "x"}, "d": 3}) == []
+    assert differences(ref, {"a": 1.01, "b": {"c": "y"}, "e": 1}) == [
+        "a: 1.0 -> 1.01", "b.c: 'x' -> 'y'", "d: missing (was 3)", "e: new (1)"]

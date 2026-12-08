@@ -1,0 +1,986 @@
+{
+ "breathing": {
+  "metrics": {
+   "br_amp": 0.013787266711602977,
+   "br_burst_ms": 141.00604363522962,
+   "br_excluded": 0.0,
+   "br_iv_cv": 36.738833156638435,
+   "br_iv_mean": 2632.2222222222226,
+   "br_iv_rmssd": 985.429071291007,
+   "br_iv_sd": 967.047730534183,
+   "br_n": 46.0,
+   "br_rate": 25.86206896551716,
+   "br_rate_mean": 22.794428028704093
+  },
+  "n": 46
+ },
+ "epochs": {
+  "mean": {
+   "Epoch_end_s": 90.1,
+   "Epoch_start_s": 30.1,
+   "HR_mean": 700.75,
+   "MeanNN": 85.6,
+   "N_beats": 700.0,
+   "N_excluded": 0.0,
+   "N_valid": 699.0,
+   "RMSSD": 2.41,
+   "SDNN": 3.09,
+   "pNN6": 0.0
+  },
+  "n": 2
+ },
+ "metrics": {
+  "asymmetry.guzik_pct": {
+   "basis_n": 1398,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 49.931693989071036
+  },
+  "asymmetry.n_acc": {
+   "basis_n": 1398,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 661
+  },
+  "asymmetry.n_dec": {
+   "basis_n": 1398,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 670
+  },
+  "asymmetry.n_tot": {
+   "basis_n": 1398,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 1398
+  },
+  "asymmetry.n_zero": {
+   "basis_n": 1398,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 67
+  },
+  "asymmetry.porta_pct": {
+   "basis_n": 1398,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 49.66190833959429
+  },
+  "autonomic.D0_ms": {
+   "basis_n": 1398,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 121.08351693811855
+  },
+  "autonomic.SD01_ms": {
+   "basis_n": 1398,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 1.7101157154166198
+  },
+  "autonomic.SD02_ms": {
+   "basis_n": 1398,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 4.018872008403885
+  },
+  "autonomic.status": {
+   "basis_n": 1362,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "core.duration_s": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 119.9995
+  },
+  "core.status": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": "nan"
+  },
+  "epochs.status": {
+   "basis_n": 2,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "event_locked.status": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "not computed",
+   "value": "nan"
+  },
+  "events.couplets_per_h": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.0
+  },
+  "events.isolated_per_h": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.0
+  },
+  "events.n_beats_in_runs": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0
+  },
+  "events.n_couplets": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0
+  },
+  "events.n_isolated": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0
+  },
+  "events.n_premature": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0
+  },
+  "events.n_runs": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0
+  },
+  "events.premature_per_h": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.0
+  },
+  "events.runs_per_h": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.0
+  },
+  "events.status": {
+   "basis_n": 0,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "frequency.status": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hr.max": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 750.0
+  },
+  "hr.mean": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 700.7233461751975
+  },
+  "hr.mean_rr": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 700.7233461751975
+  },
+  "hr.min": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 655.7377049180328
+  },
+  "hr.n_beats": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 1400
+  },
+  "hr.n_valid": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 1399
+  },
+  "hr.range_hi": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 750.0
+  },
+  "hr.range_lo": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 655.7377049180328
+  },
+  "hr.std": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 25.346076713068427
+  },
+  "hrv_freq.HRV_HF": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 3.386523523678924
+  },
+  "hrv_freq.HRV_HFn": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 0.9873507643730375
+  },
+  "hrv_freq.HRV_HFpeak": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 2.5
+  },
+  "hrv_freq.HRV_LF": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 0.04338573033309724
+  },
+  "hrv_freq.HRV_LFHF": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 0.012811288635599225
+  },
+  "hrv_freq.HRV_LFn": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 0.012649235626962503
+  },
+  "hrv_freq.HRV_LFpeak": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 0.62
+  },
+  "hrv_freq.HRV_LnHF": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 1.2198038859587281
+  },
+  "hrv_freq.HRV_TP": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 9.454616801288669
+  },
+  "hrv_freq.HRV_VLF": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 6.024707547276647
+  },
+  "hrv_nonlin.HRV_AI": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 49.930389996627014
+  },
+  "hrv_nonlin.HRV_ApEn": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 1.2937056258520263
+  },
+  "hrv_nonlin.HRV_C1a": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.5073637702503683
+  },
+  "hrv_nonlin.HRV_C1d": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.4926362297496319
+  },
+  "hrv_nonlin.HRV_C2a": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.49720919852763906
+  },
+  "hrv_nonlin.HRV_C2d": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.5027908014723609
+  },
+  "hrv_nonlin.HRV_CD": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 1.7138307456419821
+  },
+  "hrv_nonlin.HRV_CMSEn": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 1.0726088515559178
+  },
+  "hrv_nonlin.HRV_CSI": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 2.3539816340917517
+  },
+  "hrv_nonlin.HRV_CSI_Modified": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 37.851067812811124
+  },
+  "hrv_nonlin.HRV_CVI": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 2.040747061311215
+  },
+  "hrv_nonlin.HRV_Ca": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.49876159532909514
+  },
+  "hrv_nonlin.HRV_Cd": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.5012384046709047
+  },
+  "hrv_nonlin.HRV_DFA_alpha1": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_DFA_alpha2": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_FuzzyEn": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 1.256218192980986
+  },
+  "hrv_nonlin.HRV_GI": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 49.931693989071036
+  },
+  "hrv_nonlin.HRV_HFD": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 1.8469276697062809
+  },
+  "hrv_nonlin.HRV_IALS": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.4522915101427498
+  },
+  "hrv_nonlin.HRV_KFD": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 4.632994439292107
+  },
+  "hrv_nonlin.HRV_LZC": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 0.4257757498844825
+  },
+  "hrv_nonlin.HRV_MFDFA_alpha1_Asymmetry": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_MFDFA_alpha1_Delta": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_MFDFA_alpha1_Fluctuation": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_MFDFA_alpha1_Increment": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_MFDFA_alpha1_Max": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_MFDFA_alpha1_Mean": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_MFDFA_alpha1_Peak": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_MFDFA_alpha1_Width": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_MFDFA_alpha2_Asymmetry": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_MFDFA_alpha2_Delta": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_MFDFA_alpha2_Fluctuation": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_MFDFA_alpha2_Increment": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_MFDFA_alpha2_Max": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_MFDFA_alpha2_Mean": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_MFDFA_alpha2_Peak": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_MFDFA_alpha2_Width": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_nonlin.HRV_MSEn": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 0.16635351046775812
+  },
+  "hrv_nonlin.HRV_PAS": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.012195121951219513
+  },
+  "hrv_nonlin.HRV_PI": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 49.66190833959429
+  },
+  "hrv_nonlin.HRV_PIP": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.47748391708363114
+  },
+  "hrv_nonlin.HRV_PSS": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.6506386175807664
+  },
+  "hrv_nonlin.HRV_RCMSEn": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 1.5059134284949773
+  },
+  "hrv_nonlin.HRV_S": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 21.566365009716737
+  },
+  "hrv_nonlin.HRV_SD1": {
+   "basis_n": 1398,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 1.707701674466564
+  },
+  "hrv_nonlin.HRV_SD1SD2": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.4248121504082316
+  },
+  "hrv_nonlin.HRV_SD1a": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 1.2163877428749699
+  },
+  "hrv_nonlin.HRV_SD1d": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 1.1986033389779203
+  },
+  "hrv_nonlin.HRV_SD2": {
+   "basis_n": 1398,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 4.019898378202023
+  },
+  "hrv_nonlin.HRV_SD2a": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 2.834553456470212
+  },
+  "hrv_nonlin.HRV_SD2d": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 2.8504192101310353
+  },
+  "hrv_nonlin.HRV_SDNNa": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 2.1810883107526493
+  },
+  "hrv_nonlin.HRV_SDNNd": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 2.1864971572921212
+  },
+  "hrv_nonlin.HRV_SI": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 49.93305101395526
+  },
+  "hrv_nonlin.HRV_SampEn": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 1.2915360206697488
+  },
+  "hrv_nonlin.HRV_ShanEn": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 4.5757339360338305
+  },
+  "hrv_nonlin.HRV_Symbolic_EqualProb4_0V": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 0.11882605583392986
+  },
+  "hrv_nonlin.HRV_Symbolic_EqualProb4_1V": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 0.6055833929849678
+  },
+  "hrv_nonlin.HRV_Symbolic_EqualProb4_2LV": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 0.14960629921259844
+  },
+  "hrv_nonlin.HRV_Symbolic_EqualProb4_2UV": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 0.12598425196850394
+  },
+  "hrv_time.HRV_CVNN": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 0.03606306754524778
+  },
+  "hrv_time.HRV_CVSD": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 0.028194685937000245
+  },
+  "hrv_time.HRV_HTI": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 1.9566433566433565
+  },
+  "hrv_time.HRV_IQRNN": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 4.5
+  },
+  "hrv_time.HRV_MCVNN": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 0.04335087719298245
+  },
+  "hrv_time.HRV_MadNN": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 3.7064999999999997
+  },
+  "hrv_time.HRV_MaxNN": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 92.0
+  },
+  "hrv_time.HRV_MeanNN": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 85.62580414581844
+  },
+  "hrv_time.HRV_MedianNN": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 85.5
+  },
+  "hrv_time.HRV_MinNN": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 79.0
+  },
+  "hrv_time.HRV_Prc20NN": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 83.0
+  },
+  "hrv_time.HRV_Prc80NN": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 88.5
+  },
+  "hrv_time.HRV_RMSSD": {
+   "basis_n": 1398,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 2.4141926559944444
+  },
+  "hrv_time.HRV_SDANN1": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_time.HRV_SDANN2": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_time.HRV_SDANN5": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_time.HRV_SDNN": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 3.087929158526808
+  },
+  "hrv_time.HRV_SDNNI1": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_time.HRV_SDNNI2": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_time.HRV_SDNNI5": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": "nan"
+  },
+  "hrv_time.HRV_SDRMSSD": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 1.2790732135065837
+  },
+  "hrv_time.HRV_SDSD": {
+   "basis_n": 1398,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 2.415054868517859
+  },
+  "hrv_time.HRV_TINN": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 0.0
+  },
+  "hrv_time.HRV_pNN20": {
+   "basis_n": 1398,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.0
+  },
+  "hrv_time.HRV_pNN50": {
+   "basis_n": 1398,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.0
+  },
+  "hrv_time.HRV_pNN6": {
+   "basis_n": 1398,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.0
+  },
+  "intervals.PR_ms": {
+   "basis_n": 1392,
+   "basis_total": 1400,
+   "state": "up to date",
+   "value": 41.793003418548324
+  },
+  "intervals.PR_ms.q1": {
+   "basis_n": 1392,
+   "basis_total": 1400,
+   "state": "up to date",
+   "value": 41.30414140454066
+  },
+  "intervals.PR_ms.q3": {
+   "basis_n": 1392,
+   "basis_total": 1400,
+   "state": "up to date",
+   "value": 42.34858063102001
+  },
+  "intervals.PR_ms.sd": {
+   "basis_n": 1392,
+   "basis_total": 1400,
+   "state": "up to date",
+   "value": 0.9119909956989034
+  },
+  "intervals.QRS_ms": {
+   "basis_n": 1397,
+   "basis_total": 1400,
+   "state": "up to date",
+   "value": 12.443990003979707
+  },
+  "intervals.QRS_ms.q1": {
+   "basis_n": 1397,
+   "basis_total": 1400,
+   "state": "up to date",
+   "value": 12.380904417268539
+  },
+  "intervals.QRS_ms.q3": {
+   "basis_n": 1397,
+   "basis_total": 1400,
+   "state": "up to date",
+   "value": 12.504797077417606
+  },
+  "intervals.QRS_ms.sd": {
+   "basis_n": 1397,
+   "basis_total": 1400,
+   "state": "up to date",
+   "value": 0.09731787001137845
+  },
+  "intervals.beats_measured": {
+   "basis_n": 1392,
+   "basis_total": 1400,
+   "state": "up to date",
+   "value": 1392
+  },
+  "intervals.status": {
+   "basis_n": 1392,
+   "basis_total": 1400,
+   "state": "up to date",
+   "value": "nan"
+  },
+  "nonlinear.status": {
+   "basis_n": 1399,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": "nan"
+  },
+  "quality.bad_pct": {
+   "basis_n": 1400,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.0
+  },
+  "quality.mean_corr": {
+   "basis_n": 1400,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.9916741195337857
+  },
+  "quality.n_bad": {
+   "basis_n": 1400,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0
+  },
+  "quality.noisy_time_pct": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.0
+  },
+  "quality.score": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 100
+  },
+  "rolling.status": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "not computed",
+   "value": "nan"
+  },
+  "rr.excluded_pct": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.0
+  },
+  "rr.excluded_time_s": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.0
+  },
+  "rr.mean": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 85.62580414581844
+  },
+  "rr.mean_rr": {
+   "basis_n": 1399,
+   "basis_total": 1399,
+   "state": "up to date",
+   "value": 85.62580414581844
+  },
+  "rr.n_excluded": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0
+  },
+  "rr.n_intervals": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 1399
+  },
+  "rr.n_spanning_removed": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0
+  },
+  "rr.n_too_long": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0
+  },
+  "rr.n_too_short": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0
+  },
+  "rr.rr_max_ms": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 333.3
+  },
+  "rr.rr_min_ms": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 66.7
+  }
+ },
+ "peaks": {
+  "n": 1400,
+  "sha1": "e6aa549cf9f1d70c827134503898f5c59a7f3ead"
+ }
+}

@@ -126,15 +126,17 @@ METHODS + CHANGELOG.
 
 ## P1-6 — « Analyze all » calcule vraiment tout (décision 2a)
 
-Chaîne en arrière-plan, après le *core* actuel :
+Chaîne en arrière-plan, après le *core* actuel (ordre vérifié par le golden
+master : Events calculé avant Intervals est marqué « out of date » dès que les
+intervalles sont mesurés) :
 
 | Étape | Fonction existante | Temps (30 min, bench.mat) |
 |---|---|---|
 | Core (détection + HRV) | `_run_analysis` | 3,1 s |
 | Time course | `_recompute_time_mode` | 4,2 s |
 | Autonomic | `_compute_autonomic` | ~0,3 s (à remesurer) |
-| Events | `run_arrhythmia_analysis` | à mesurer |
 | Morphology & intervals | `_run_intervals` | 18,8 s |
+| Events (après Intervals : la classification utilise les PR) | `run_arrhythmia_analysis` | 1,7 s |
 | Breathing (expérimental) | `_run_breathing` | à mesurer |
 
 Conception :
