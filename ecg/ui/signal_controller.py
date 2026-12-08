@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Callable, Optional
 from tkinter import messagebox
 
 import numpy as np
+import tkinter as tk
 
 from ecg.core.analysis import signal_crop_info
 from ecg.core.gaps import drop_in_gaps, gap_noise_regions, gaps_text, merge_gap_regions, repair_gaps
@@ -1317,8 +1318,8 @@ class SignalController:
         if self.app.ui.hover_after_id is not None:
             try:
                 self.app.after_cancel(self.app.ui.hover_after_id)
-            except Exception:
-                pass
+            except (tk.TclError, ValueError):
+                log.debug("hover job already gone", exc_info=True)
         self.app.detection.hover_samp       = None
         self.app.detection.hover_samp_near  = False
         self.app.ui.hover_after_id   = None
@@ -1457,8 +1458,8 @@ class SignalController:
             for w in self.app._arr_card_widgets:
                 try:
                     w.destroy()
-                except Exception:
-                    pass
+                except tk.TclError:
+                    log.debug("event card already destroyed", exc_info=True)
             self.app._arr_card_widgets.clear()
         self.app.analysis_ctrl.refresh_premature_label()
         self.app.analysis_ctrl.refresh_events_head()

@@ -1,5 +1,6 @@
 """Entry point — run with:  python -m ecg"""
 from __future__ import annotations
+import logging
 import multiprocessing
 import os
 import sys
@@ -27,7 +28,7 @@ def _set_windows_app_id() -> None:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
             "TomECG.Analysis")
     except Exception:
-        pass
+        logging.getLogger("ecg").debug("Windows app id not set", exc_info=True)
 
 
 def _point_tcl_at_its_library() -> None:

@@ -424,8 +424,8 @@ class PlotController:
             for artist in cache["cursor_artists"]:
                 try:
                     artist.remove()
-                except Exception:
-                    pass
+                except (ValueError, NotImplementedError, AttributeError):
+                    log.debug("overview cursor artist already removed", exc_info=True)
             cache["cursor_artists"] = self._draw_overview_cursor(ax, t_start, t_end)
             slot.canvas.draw_idle()
             return
@@ -2069,8 +2069,8 @@ class PlotController:
                         body.set_alpha(0.25)
                         body.set_edgecolor(color)
                         body.set_linewidth(0.8)
-                except Exception:
-                    pass
+                except (ValueError, np.linalg.LinAlgError) as exc:
+                    log.warning("Violin of %s not drawn (%s): box plot only", col, exc)
                 # Box on top of violin
                 ax.boxplot(finite, positions=[0], widths=0.18, patch_artist=True,
                            boxprops=dict(facecolor=color, alpha=0.35, linewidth=0.8),

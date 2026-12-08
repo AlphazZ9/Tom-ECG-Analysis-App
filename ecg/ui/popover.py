@@ -12,14 +12,18 @@ Escape closes it; a second click on its anchor closes it too.
 """
 from __future__ import annotations
 
+import logging
 from typing import Callable, Optional
 
 import customtkinter as ctk  # type: ignore[import-untyped]
+import tkinter as tk
 
 from ecg.ui.theme import (
     CARD, BORDER, BORDER2, TEXT, MUTED, SPACE_XS, SPACE_S, SPACE_M, FONT_SIDEBAR_HDR,
     FONT_BTN_SEC,
 )
+
+log = logging.getLogger("ecg")
 
 _GAP = 4         # px between the anchor and the panel
 _MARGIN = 8      # px kept free at the window's edges
@@ -101,8 +105,8 @@ class Popover(ctk.CTkFrame):
             try:
                 x = self._anchor.winfo_rootx() - root.winfo_rootx()
                 y = self._anchor.winfo_rooty() - root.winfo_rooty() + self._anchor.winfo_height() + _GAP
-            except Exception:
-                pass
+            except tk.TclError:
+                log.debug("popover anchor gone; placed at the margin", exc_info=True)
         scale = self._get_widget_scaling()
         self.place(x=x / scale, y=y / scale)
         self.update_idletasks()

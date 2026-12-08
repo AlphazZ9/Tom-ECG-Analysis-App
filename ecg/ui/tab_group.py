@@ -710,8 +710,8 @@ class TabGroupMixin:
                 tabs.set_state(TAB_GROUP, UP_TO_DATE if loaded else NOT_COMPUTED,
                                (f"group table {_table_name()}",) if loaded
                                else ("no group table open",))
-            except Exception:
-                pass
+            except (tk.TclError, KeyError, AttributeError):
+                log.debug("Group tab state not set", exc_info=True)
 
         def _fill_choices() -> None:
             sheets = data["sheets"] or {}

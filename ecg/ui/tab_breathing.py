@@ -937,8 +937,8 @@ class BreathingTabMixin:
             if getattr(self, "_br_cp_after", None) is not None:
                 try:
                     self.after_cancel(self._br_cp_after)
-                except Exception:
-                    pass
+                except (tk.TclError, ValueError):
+                    log.debug("coupling job already gone", exc_info=True)
             self._br_cp_after = self.after(250, self._breathing_coupling_now)
             return None, False
         try:
@@ -1347,8 +1347,8 @@ class BreathingTabMixin:
         if pend is not None:
             try:
                 self.after_cancel(pend)
-            except Exception:
-                pass
+            except (tk.TclError, ValueError):
+                log.debug("re-find job already gone", exc_info=True)
 
         def go() -> None:
             self._br_refind_job = None
@@ -1378,8 +1378,8 @@ class BreathingTabMixin:
         if getattr(self, "_br_cmp_after", None) is not None:
             try:
                 self.after_cancel(self._br_cmp_after)
-            except Exception:
-                pass
+            except (tk.TclError, ValueError):
+                log.debug("Compare refresh job already gone", exc_info=True)
 
         def run() -> None:
             self._br_cmp_after = None

@@ -433,8 +433,8 @@ class CanvasSlot:
             lo, hi = axs[0].get_ylim()
             self._var_ylo.set(f"{lo:.3g}")
             self._var_yhi.set(f"{hi:.3g}")
-        except Exception:
-            pass
+        except (tk.TclError, ValueError, AttributeError):
+            log.debug("y-limit entries not updated", exc_info=True)
 
     def _on_mpl_draw(self, _event: Any = None) -> None:
         """Called after any matplotlib draw (including toolbar zoom/pan)."""
@@ -461,8 +461,8 @@ class CanvasSlot:
         if self._resize_id is not None:
             try:
                 self.frame.after_cancel(self._resize_id)
-            except Exception:
-                pass
+            except (tk.TclError, ValueError):
+                log.debug("resize job already gone", exc_info=True)
         self._resize_id = self.frame.after(80, self._fit)
 
     def _fit(self) -> None:

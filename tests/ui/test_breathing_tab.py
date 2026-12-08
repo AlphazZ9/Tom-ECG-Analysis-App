@@ -54,6 +54,7 @@ def _app(root, x, pk, t0=100.0):
     app.tabs = _Tabs(page)
     app._slots = {}
     app.after = root.after
+    app.after_cancel = root.after_cancel
     app.signal = SimpleNamespace(raw=x, fs=FS, filepath="f.smr",
                                  time=None if x is None else t0 + np.arange(len(x)) / FS)
     app.detection = SimpleNamespace(rpeaks_ok=pk)

@@ -33,6 +33,7 @@ Nothing here may import from ecg.ui; only the standard library parses XML.
 """
 from __future__ import annotations
 
+import logging
 import codecs
 import json
 import math
@@ -53,6 +54,8 @@ from ecg.io.group_stats import (
     ID_COLUMNS, META_PREFIXES, _tag_columns, all_pairs_stats, metric_names, pair_title,
     segment_labels, segment_tags, sex_text, subject_text,
 )
+
+log = logging.getLogger("ecg")
 
 # The last template filled, remembered per user (read at call time, so a
 # test can point it elsewhere).
@@ -1057,5 +1060,5 @@ def save_last_template(template: str, prefs: "Optional[Path]" = None) -> None:
     try:
         with open(p, "w", encoding="utf-8") as fh:
             json.dump({"template": str(template)}, fh)
-    except OSError:
-        pass
+    except OSError as exc:
+        log.warning("Last Prism template not remembered (%s): %s", p, exc)

@@ -240,8 +240,8 @@ class HelpersMixin:
             return
         try:
             widget._ecg_copy_menu_bound = True
-        except Exception:
-            pass
+        except (AttributeError, TypeError):
+            log.debug("copy-menu flag not settable on this widget", exc_info=True)
 
         def _show_menu(event):
             menu = tk.Menu(self, tearoff=0)

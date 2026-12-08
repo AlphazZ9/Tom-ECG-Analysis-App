@@ -7,8 +7,10 @@ Mixin of ECGApp (see ecg/ui/app.py).
 """
 from __future__ import annotations
 
+import logging
 from typing import Optional, TYPE_CHECKING
 import customtkinter as ctk  # type: ignore[import-untyped]
+import tkinter as tk
 from ecg.ui.theme import (
     BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, LIGHT, RED, BLUE, GREEN,
     ORANGE, BLUE_DARK, PURPLE, GREEN_DARK, ORANGE_DARK, SPACE_XS, SPACE_S,
@@ -17,6 +19,8 @@ from ecg.ui.theme import (
 )
 from ecg.ui.theme import combo_style, input_style
 from ecg.ui.theme import button_style
+
+log = logging.getLogger("ecg")
 
 # Mixin of ECGApp: `self: ECGApp` shows pyright the whole app surface, so a
 # typo in self.xxx is reported. It is deliberately not a supertype of this
@@ -182,8 +186,8 @@ class ParamsDialogMixin:
                 if w is not None:
                     try:
                         w.configure(state="normal")
-                    except Exception:
-                        pass
+                    except (tk.TclError, ValueError, AttributeError):
+                        log.debug("%s not re-enabled", attr, exc_info=True)
 
             _write("ent_channel",  dlg_channel.get())
             _write("ent_subject",  dlg_subject.get())

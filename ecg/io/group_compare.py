@@ -23,6 +23,7 @@ Nothing here may import from ecg.ui.
 """
 from __future__ import annotations
 
+import logging
 import math
 import warnings
 from dataclasses import dataclass, field
@@ -44,6 +45,8 @@ from ecg.io.group_stats import (
     metric_names,
     segment_tags, smallest_mann_whitney_p, smallest_wilcoxon_p,
 )
+
+log = logging.getLogger("ecg")
 
 BY_NONE = "No groups"
 BY_GROUP = "Group"
@@ -164,8 +167,8 @@ def between_test(samples: "Sequence[Sequence[float]]") -> "dict[str, Any]":
             out["rank test"] = "Mann-Whitney"
             try:
                 out["p"] = mann_whitney_p(xs[0], xs[1])
-            except ValueError:
-                pass
+            except ValueError as exc:
+                log.info("Mann-Whitney not computable (%s): p left empty", exc)
             out["param test"] = "Welch t"
             if all(len(x) >= 2 for x in xs):
                 out["p param"] = float(stats.ttest_ind(xs[0], xs[1], equal_var=False).pvalue)
@@ -173,8 +176,8 @@ def between_test(samples: "Sequence[Sequence[float]]") -> "dict[str, Any]":
             out["rank test"] = "Kruskal-Wallis"
             try:
                 out["p"] = float(stats.kruskal(*xs).pvalue)
-            except ValueError:
-                pass
+            except ValueError as exc:
+                log.info("Kruskal-Wallis not computable (%s): p left empty", exc)
             out["param test"] = "one-way ANOVA"
             if all(len(x) >= 2 for x in xs):
                 out["p param"] = float(stats.f_oneway(*xs).pvalue)
@@ -241,8 +244,8 @@ def posthoc(samples: "Mapping[str, Sequence[float]]") -> "list[dict]":
                     warnings.simplefilter("ignore")
                     try:
                         p = mann_whitney_p(a, b)
-                    except ValueError:
-                        pass
+                    except ValueError as exc:
+                        log.info("Mann-Whitney not computable (%s): p left empty", exc)
             rows.append({"pair": f"{names[j]} vs {names[i]}", "p": p,
                          "g": hedges_g(a, b)})
     adj = holm([r["p"] for r in rows])
