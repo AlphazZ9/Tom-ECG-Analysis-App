@@ -28,6 +28,7 @@ import os
 import sys
 import time
 import traceback
+from typing import Any, Callable, Optional
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, ROOT)
@@ -119,18 +120,14 @@ def run(path: str, tabs: bool) -> dict:
         return bool(getattr(app, "_async_busy", False) or getattr(app, "_br_busy", False)
                     or getattr(app.ui, "running_modules", None))
 
-    steps = [
+    steps: "list[tuple[str, Callable[[], Any], Optional[Callable[[], bool]]]]" = [
         ("load", lambda: app._load_path(path),
          lambda: getattr(app.signal, "raw", None) is not None),
-        ("analyze", app._run_analysis, lambda: bool(app.analysis.results)),
-        ("epochs", app._recompute_time_mode, None),
-        ("autonomic", app._compute_autonomic, None),
-        # Events after Intervals: the classification uses the PR intervals
-        # (AV block), and measuring them afterwards marks it out of date.
-        ("intervals", app._run_intervals, None),
-        ("events", app._run_arrhythmia_analysis, None),
-        ("breathing", lambda: app.tabs.set("Breathing"),
-         lambda: getattr(app.analysis, "breathing", None) is not None),
+        # The Analyze all button: core, epochs, autonomic, intervals, events
+        # and breathing, one after the other (ecg.ui.pipeline). Done when
+        # the chain has ended (its summary is in the snapshot).
+        ("analyze all", app._analyze_all,
+         lambda: getattr(app, "_analyze_all_pipeline", None) is None),
     ]
 
     def finish() -> None:
@@ -187,6 +184,10 @@ def run(path: str, tabs: bool) -> dict:
     app.mainloop()
     out.pop("_tabs_added", None)
     out["errors"] = errors
+    last = getattr(app, "_analyze_all_last", None)
+    if last is not None:                    # each step of Analyze all
+        timings.update({f"  {k}": v for k, v in last.timings.items()})
+        out["analyze_all"] = dict(last.outcome)
     out["timings"] = timings
     try:
         app.destroy()
@@ -230,6 +231,7 @@ def update_all() -> None:
             if snap["errors"]:
                 raise SystemExit(f"{name}: errors, golden not written:\n" + "\n".join(snap["errors"]))
             snap.pop("errors")
+            snap.pop("analyze_all", None)       # how the run went, not a result
             dest = os.path.join(GOLDEN_DIR, name + ".json")
             with open(dest, "w", encoding="utf-8") as fh:
                 json.dump(snap, fh, indent=1, sort_keys=True)

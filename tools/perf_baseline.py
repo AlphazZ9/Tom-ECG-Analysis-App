@@ -1,4 +1,4 @@
-"""Time each step of the app (load, Analyze, epochs, autonomic, intervals,
+"""Time each step of the app (load, then Analyze all: core, epochs, autonomic, intervals,
 events, breathing) on a synthetic recording of the length asked, headless,
 in a fresh process. Informative only: no test depends on these numbers.
 
@@ -41,10 +41,14 @@ def main() -> None:
         wall = time.time() - t0
     tm = snap["timings"]
     print(f"{a.minutes:g} min at {a.hr:g} bpm, {snap['peaks']['n']} peaks")
-    order = ["load", "analyze", "epochs", "autonomic", "intervals", "events", "breathing"]
+    # "analyze all" is the whole chain; the indented rows are its steps.
+    order = ["load", "analyze all"] + [f"  {k}" for k in
+                                       ("core", "epochs", "autonomic", "intervals", "events",
+                                        "breathing")]
     for name, sec in sorted(tm.items(), key=lambda kv: (order + [kv[0]]).index(kv[0])):
-        print(f"  {name:12} {sec:7.2f} s")
-    print(f"  {'all steps':12} {sum(tm.values()):7.2f} s   (process, start-up included: {wall:.1f} s)")
+        print(f"  {name:14} {sec:7.2f} s")
+    total = sum(v for k, v in tm.items() if not k.startswith(" "))
+    print(f"  {'all steps':14} {total:7.2f} s   (process, start-up included: {wall:.1f} s)")
     if snap["errors"]:
         print("errors:\n" + "\n".join(snap["errors"]))
     if a.json:

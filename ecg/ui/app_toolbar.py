@@ -164,7 +164,7 @@ class ToolbarMixin:
         # Open is a one-time setup step and Detect Peaks a step towards the
         # analysis: both white; Analyze all is the one blue command.
         self.btn_preview = cmd(right, "Detect Peaks", self._preview)
-        self.btn_run = cmd(right, "Analyze all", self._run_analysis,
+        self.btn_run = cmd(right, "Analyze all", self._analyze_all,
                            "primary" if NK_AVAILABLE else "secondary",
                            state="normal" if NK_AVAILABLE else "disabled")
         if not NK_AVAILABLE:
@@ -173,8 +173,10 @@ class ToolbarMixin:
         else:
             self._bind_hover_tip(
                 self.btn_run,
-                "Core analysis, then Frequency and Non-linear HRV, then epochs when their "
-                "auto-run is on. Intervals and Events have their own buttons.")
+                "Every module, one after the other: core analysis (Frequency and "
+                "Non-linear HRV), epochs, autonomic, intervals, events, breathing. "
+                "Reads Stop while it runs. Intervals and Breathing can be left out "
+                "(⋯ › Parameters). Each tab keeps its own button.")
 
         # Starts disabled, until a session exists to save --
         # _set_save_session_enabled() restores the enabled look.
@@ -186,7 +188,7 @@ class ToolbarMixin:
         # runs then moves nothing (app_async.freeze_button_width keeps the
         # width; a longer label is cut to it).
         for btn, labels in ((self.btn_preview, ("Loading…", "Restoring…")),
-                            (self.btn_run, ("Analysing…",)),
+                            (self.btn_run, ("Analysing…", "Stop")),
                             (self.btn_save_session, ("Saving…",))):
             _fit_labels(btn, labels)
 

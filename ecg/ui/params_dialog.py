@@ -19,6 +19,7 @@ from ecg.ui.theme import (
 )
 from ecg.ui.theme import combo_style, input_style
 from ecg.ui.theme import button_style
+from ecg.io import analyze_all_prefs
 
 log = logging.getLogger("ecg")
 
@@ -163,6 +164,28 @@ class ParamsDialogMixin:
             anchor="w", wraplength=480, justify="left",
         ).pack(**px, pady=(0, SPACE_M), fill="x")
 
+        # ── ANALYZE ALL ───────────────────────────────────────────────────
+        # What the Analyze all chain includes beyond core, epochs, autonomic
+        # and events (ecg.ui.pipeline); kept between sessions.
+        f5 = _sec("Analyze all includes", BLUE)
+        aa_prefs = analyze_all_prefs.load()
+        dlg_aa: "dict[str, ctk.CTkSwitch]" = {}
+        for key, label in (("intervals", "Morphology & intervals (the longest step)"),
+                           ("breathing", "Breathing (experimental)")):
+            sw = ctk.CTkSwitch(f5, text=label, font=FONT_LABEL, text_color=MUTED,
+                               progress_color=BLUE, button_color=BORDER2)
+            if aa_prefs[key]:
+                sw.select()
+            sw.pack(**px, anchor="w", pady=(SPACE_S, SPACE_XS))
+            dlg_aa[key] = sw
+        ctk.CTkLabel(
+            f5,
+            text="Core analysis, epochs, autonomic and events are always included. "
+                 "Each tab keeps its own button to compute it alone.",
+            font=FONT_KPI_LABEL, text_color=LIGHT,
+            anchor="w", wraplength=480, justify="left",
+        ).pack(**px, pady=(0, SPACE_M), fill="x")
+
         # ── Buttons ───────────────────────────────────────────────────────
         ctk.CTkFrame(s, height=1, fg_color=BORDER).pack(fill="x", padx=SPACE_M, pady=(SPACE_M, SPACE_S))
         btn_row = ctk.CTkFrame(s, fg_color="transparent")
@@ -223,6 +246,11 @@ class ParamsDialogMixin:
 
             self._on_filtering_toggle()
             self._on_show_raw_toggle()
+            if not analyze_all_prefs.save({k: bool(sw.get()) for k, sw in dlg_aa.items()}):
+                self._set_status("Parameters applied — what Analyze all includes could "
+                                 "not be saved (see the log)", ORANGE)
+                win.destroy()
+                return
             self._set_status("Parameters applied ✓", GREEN)
             win.destroy()
 

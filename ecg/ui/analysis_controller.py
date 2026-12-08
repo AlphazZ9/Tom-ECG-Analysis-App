@@ -386,6 +386,14 @@ class AnalysisController:
 
         _try()
 
+    def _show_tab(self, tab: str) -> None:
+        """Show the tab of a result that has just landed -- not while Analyze
+        all runs: its steps would move the user from tab to tab (ecg.ui.pipeline)."""
+        pipe = getattr(self.app, "_analyze_all_pipeline", None)
+        if pipe is not None and getattr(pipe, "running", False):
+            return
+        self.app.tabs.set(tab)
+
     def _mark_running(self, *modules: str) -> None:
         """For the tab's computing state. No-op when the busy guard is about to
         refuse the job."""
@@ -643,7 +651,7 @@ class AnalysisController:
             self.app._set_status(
                 f"Abnormal-event classification — {n} event(s)  ·  {av_note}{rm_note}{bl_note}",
                 GREEN if bl_reliable else ORANGE)
-            self.app.tabs.set(TAB_EVENTS)
+            self._show_tab(TAB_EVENTS)
 
         if self.app.btn_run_arrhythmia is None:
             return
@@ -2848,7 +2856,7 @@ class AnalysisController:
                 "rr": [rr_lo, rr_hi], "n_skipped": n_skipped}
             n_excl_ep = self.show_epochs()
             n_ep = len(df)
-            self.app.tabs.set(TAB_TIME_COURSE)
+            self._show_tab(TAB_TIME_COURSE)
             self.app.after(50, lambda: self.app._show_time_mode(MODE_EPOCHS))
             # Can be the last step of an Analyze (auto epochs): keep the core
             # results' exclusion disclosure rather than ending on a plain

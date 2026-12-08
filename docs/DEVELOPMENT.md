@@ -132,9 +132,10 @@ launching the GUI.
   process, on three synthetic recordings rebuilt from a fixed seed
   (`tests/golden/recordings.py`: 600 bpm with breathing and artefacts, 450 bpm
   with premature beats and a dropped beat, 700 bpm noisy with baseline wander).
-  It loads, runs Analyze, Time course, Autonomic, Intervals, Events (after
-  Intervals: the classification uses the PR intervals) and Breathing, then
-  opens every tab. Every metric of the Excel export, the R peaks, the epoch
+  It loads and clicks **Analyze all**, whose chain (`ecg/ui/pipeline.py`)
+  computes core, epochs, autonomic, intervals, events (after intervals: the
+  classification uses the PR intervals) and breathing; every step must end up
+  to date. Then it opens every tab. Every metric of the Excel export, the R peaks, the epoch
   table and the breathing result must match `tests/golden/<name>.json`
   (relative tolerance 1e-6), and no step or tab may raise. A change of results
   fails the test; when it is intended, run

@@ -31,6 +31,7 @@ from ecg.ui.plots import CanvasSlot
 # class, which is the one check switched off here.
 # pyright: reportGeneralTypeIssues=false
 if TYPE_CHECKING:
+    from ecg.ui.pipeline import AnalyzeAllPipeline
     from ecg.ui.widgets import PillGroup
     from ecg.ui.app import ECGApp
 
@@ -85,6 +86,10 @@ class StateProps:
         self.lbl_topbar_project:"Optional[ctk.CTkLabel]"   = None
         self.lbl_topbar_file:   "Optional[ctk.CTkLabel]"   = None
         self.quality_gauge:     "Optional[ctk.CTkFrame]"   = None
+        # Analyze all (ecg.ui.pipeline): the chain running, and the last one
+        # that ended (its outcome and timings).
+        self._analyze_all_pipeline: "Optional[AnalyzeAllPipeline]" = None
+        self._analyze_all_last:     "Optional[AnalyzeAllPipeline]" = None
         # Sidebar / session controls
         self.btn_save_session:  "Optional[ctk.CTkButton]"  = None
         self.lbl_session_info:  "Optional[ctk.CTkLabel]"   = None
