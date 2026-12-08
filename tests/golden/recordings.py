@@ -8,6 +8,8 @@ from a fixed seed, so no binary file is kept in the repository.
   dropped beat: exercises Events, the RR exclusions and the intervals.
 * ``fast_700``       700 bpm, a lower signal-to-noise ratio, slow baseline
   wander.
+* ``gaps_600``       ``breathing_600``'s generator (another seed) with missing
+  samples: 1 s of NaN at 30 s, 3 ms at 70 s, one infinite sample at 95 s.
 
 ``write_all(folder)`` writes them as MATLAB v5 files (variables ``ECG`` and
 ``fs``), the format a user loads.
@@ -21,7 +23,7 @@ import scipy.io
 
 from ecg.experimental.breath_eval import synthetic
 
-NAMES = ("breathing_600", "ectopic_450", "fast_700")
+NAMES = ("breathing_600", "ectopic_450", "fast_700", "gaps_600")
 FS = 2000.0
 DURATION_S = 120.0
 
@@ -73,7 +75,16 @@ def recordings() -> "dict[str, np.ndarray]":
         "breathing_600": synthetic(dur=DURATION_S, fs=FS, hr_bpm=600.0, seed=11).x,
         "ectopic_450": _train(450.0, seed=21, noise=0.03, wander=0.0, premature=6, dropped=1),
         "fast_700": _train(700.0, seed=31, noise=0.12, wander=0.4),
+        "gaps_600": _with_gaps(synthetic(dur=DURATION_S, fs=FS, hr_bpm=600.0, seed=41).x),
     }
+
+
+def _with_gaps(x: np.ndarray) -> np.ndarray:
+    x = x.copy()
+    x[int(30.0 * FS): int(31.0 * FS)] = np.nan
+    x[int(70.0 * FS): int(70.003 * FS)] = np.nan
+    x[int(95.0 * FS)] = np.inf
+    return x
 
 
 def write_all(folder: str) -> "dict[str, str]":

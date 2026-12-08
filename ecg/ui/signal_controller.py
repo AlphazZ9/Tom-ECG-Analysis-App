@@ -18,6 +18,7 @@ from tkinter import messagebox
 import numpy as np
 
 from ecg.core.analysis import signal_crop_info
+from ecg.core.gaps import drop_in_gaps, gap_noise_regions, gaps_text, merge_gap_regions, repair_gaps
 from ecg.core.models import FilterParams, MouseECG
 from ecg.core.filtering import bandpass, filter_description, notch, normalize
 from ecg.core.detection import (
@@ -52,6 +53,7 @@ class SignalController:
         fs:          int,
         params:      dict,
         progress_cb: "Optional[Callable[[int, str], None]]" = None,
+        gaps:        "Optional[np.ndarray]" = None,
     ) -> dict:
         """``_preview_bundle`` plus ``filter_text``: the filters applied
         (filter_description at *fs*, i.e. the cut-offs bandpass really
@@ -61,6 +63,13 @@ class SignalController:
         prepare_params): a session restore re-prepares the signal from it
         rather than from widget values edited after detection."""
         bundle = SignalController._preview_bundle(sig_raw, fs, params, progress_cb)
+        if gaps is not None and len(gaps):
+            # *sig_raw* is bridged across its gaps (ecg.core.gaps): no R peak
+            # is taken from a bridge or the filter edges next to it.
+            keep = drop_in_gaps(bundle["all_cands"], gaps, fs)
+            bundle["all_cands"] = np.asarray(bundle["all_cands"])[keep]
+            bundle["all_proms"] = np.asarray(bundle["all_proms"])[keep]
+        bundle["gaps"] = gaps if gaps is not None else np.zeros((0, 2), dtype=np.int64)
         bundle["filter_text"] = filter_description(params, fs)
         try:
             bundle["prepare_params"] = FilterParams.from_dict(params).to_dict()
@@ -372,7 +381,8 @@ class SignalController:
         if self.app.signal.raw is None:
             return
         bundle = self.compute_preview_bundle(
-            self.app.signal.raw, self.app.signal.fs, params, progress_cb)
+            self.app.signal.raw, self.app.signal.fs, params, progress_cb,
+            gaps=self.app.signal.gaps)
         self.app.signal.raw_norm  = bundle["signal_raw_norm"]
         self.app.signal.filtered       = bundle["signal_flt"]
         self.app.signal.no_filter_mode   = bundle["no_filter_mode"]
@@ -433,6 +443,8 @@ class SignalController:
         # relative to its start (disclosed as the "Signal crop" row).
         signal_crop = signal_crop_info(t0, t1, len(sig) / fs if fs else None)
         sig = sig[i0:i1]
+        # Missing samples bridged for the filters; they become noisy regions.
+        sig, gaps = repair_gaps(sig)
         # Spike2 marker channels in this signal's time base ({} otherwise).
         markers = read_spike2_markers(self.app.signal.filepath, t0, t1)
         marker_codes = read_spike2_marker_codes(self.app.signal.filepath, t0, t1)
@@ -455,6 +467,7 @@ class SignalController:
             "fs":           fs,
             "signal_raw":   sig,
             "signal_raw_norm": signal_raw_norm,
+            "gaps":         gaps,
             "dur_s":        dur_s,
             "signal_crop":  signal_crop,
             "markers":      markers,
@@ -487,6 +500,7 @@ class SignalController:
         self.app.signal.fs               = fs
         self.app.signal.raw       = sig_raw
         self.app.signal.raw_norm  = bundle["signal_raw_norm"]
+        self.app.signal.gaps      = bundle.get("gaps")
         self.app.signal.filtered       = None
         self.app.signal.time             = np.arange(n_samples) / fs
         self.app.detection.all_candidates        = None
@@ -515,7 +529,7 @@ class SignalController:
         self.app.analysis.results       = None
         self.app.analysis.epoch_df      = None
         self.app.analysis.annotations   = []
-        self.app.analysis.noise_regions = []
+        self.app.analysis.noise_regions = gap_noise_regions(bundle.get("gaps"), fs, n_samples)
         self.app.analysis.wave_template = None
         self.app.signal.channel = bundle.get("detected_ch")
         self.app.session.dirty = False
@@ -567,10 +581,15 @@ class SignalController:
         # The "Kept as typed" note first: the status line is narrow.
         kept = self._take_subject_kept_note()
         kept = f"{kept[5:]}  ·  " if kept else ""
+        gap_note = gaps_text(bundle.get("gaps"), fs)
+        if gap_note:
+            gap_note = (f"{gap_note}, marked as noise: no peak or result is taken "
+                        "from them  ·  ")
+            log.warning("%s: %s", self.app.signal.filepath, gap_note)
         self.app._set_status(
-            f"{kept}Raw signal loaded — {dur:.0f} s  |  {fs} Hz  "
+            f"{gap_note}{kept}Raw signal loaded — {dur:.0f} s  |  {fs} Hz  "
             "→ click Detect Peaks to filter and find R-peaks.",
-            ORANGE if kept else BLUE)
+            ORANGE if (kept or gap_note) else BLUE)
         self.app.tabs.set(TAB_DETECTION)
         self.app._update_ann_count()
         self.app._update_noise_count()
@@ -653,6 +672,8 @@ class SignalController:
         # relative to its start (disclosed as the "Signal crop" row).
         signal_crop = signal_crop_info(t0, t1, len(sig) / fs if fs else None)
         sig = sig[i0:i1]
+        # Missing samples bridged for the filters; they become noisy regions.
+        sig, gaps = repair_gaps(sig)
         # Spike2 marker channels in this signal's time base ({} otherwise).
         markers = read_spike2_markers(self.app.signal.filepath, t0, t1)
         marker_codes = read_spike2_marker_codes(self.app.signal.filepath, t0, t1)
@@ -668,7 +689,7 @@ class SignalController:
         def _prep_prog(pct: int, msg: str) -> None:
             _prog(5 + int(pct * 0.85), msg)
 
-        signal_bundle = self.compute_preview_bundle(sig, fs, params, _prep_prog)
+        signal_bundle = self.compute_preview_bundle(sig, fs, params, _prep_prog, gaps=gaps)
 
         # Run threshold detection on the computed candidates (pure computation)
         thresh = params["thresh"]
@@ -749,6 +770,11 @@ class SignalController:
         self.app.signal.fs              = fs
         self.app.signal.raw      = sig_raw
         self.app.signal.raw_norm = bundle["signal_raw_norm"]
+        self.app.signal.gaps     = bundle.get("gaps")
+        # The crop may have changed: the automatic regions follow the gaps,
+        # the ones marked by hand stay.
+        self.app.analysis.noise_regions = merge_gap_regions(
+            self.app.analysis.noise_regions, gap_noise_regions(bundle.get("gaps"), fs, n_samples))
         self.app.signal.filtered      = bundle["signal_flt"]
         self.app.signal.time            = np.arange(n_samples) / fs
         self.app.detection.all_candidates       = bundle["all_cands"]
@@ -895,6 +921,10 @@ class SignalController:
                     text=pending_template_info_text(), text_color=MUTED)
         kept = self._take_subject_kept_note()
         edits_note += kept
+        gap_note = gaps_text(bundle.get("gaps"), fs)
+        if gap_note:
+            edits_note += f"  ·  {gap_note} marked as noise"
+            kept = kept or gap_note
         if detector_warning:
             self.app._set_status(detector_warning + edits_note, ORANGE)
             if bundle.get("ml_no_model"):
@@ -1332,6 +1362,7 @@ class SignalController:
         self.app.ui.thr_debounce_id      = None
         self.app.analysis.annotations          = []
         self.app.analysis.noise_regions       = []
+        self.app.signal.gaps                  = None
         self.app.ui.tsv_store            = {}
         self.app.analysis.wave_template        = None
         # The Compare segments setup belongs to the previous recording: a

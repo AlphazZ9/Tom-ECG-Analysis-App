@@ -416,7 +416,7 @@ def test_session_round_trip_restores_the_parameters(monkeypatch):
 
     monkeypatch.setattr(sc_module, "load_mat_signal",
                         lambda path, ch=None: (np.zeros(1000), "ECG", None, FS))
-    app._compute_preview_bundle = lambda sig, fs, params: {}
+    app._compute_preview_bundle = lambda sig, fs, params, **kw: {}
     bundle = SessionController(app).restore_session_worker(state)
 
     fresh, _ = _stub_app(None)
@@ -431,7 +431,7 @@ def test_a_session_without_autonomic_params_restores_nothing(monkeypatch):
     del state["autonomic_params"]
     monkeypatch.setattr(sc_module, "load_mat_signal",
                         lambda path, ch=None: (np.zeros(1000), "ECG", None, FS))
-    app._compute_preview_bundle = lambda sig, fs, params: {}
+    app._compute_preview_bundle = lambda sig, fs, params, **kw: {}
     bundle = SessionController(app).restore_session_worker(state)
     assert bundle["autonomic_params"] is None
     current = {"window_s": 9.0, "method": "exact", "ks": 1.0, "kp": 2.0, "lf_hf": False,

@@ -128,7 +128,7 @@ def test_a_saved_default_is_used_read_only(_profile):
 def _restore(app, state, monkeypatch):
     monkeypatch.setattr(sc_module, "load_mat_signal",
                         lambda path, ch=None: (np.zeros(1000), "ECG", None, FS))
-    app._compute_preview_bundle = lambda sig, fs, params: {}
+    app._compute_preview_bundle = lambda sig, fs, params, **kw: {}
     return SessionController(app).restore_session_worker(state)
 
 

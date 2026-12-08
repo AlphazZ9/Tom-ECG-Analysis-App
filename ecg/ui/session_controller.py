@@ -19,6 +19,7 @@ from tkinter import messagebox
 import numpy as np
 import pandas as pd
 
+from ecg.core.gaps import repair_gaps
 from ecg.core.analysis import ENSEMBLE_BEATS_DEFAULT, normalize_ensemble_beats
 from ecg.core.models import FilterParams, QTC_FORMULA_LABELS, normalize_qtc_formula
 from ecg.core.analysis import (
@@ -345,6 +346,9 @@ class SessionController:
         markers = read_spike2_markers(path, prep.t_start, prep.t_end)
         marker_codes = read_spike2_marker_codes(path, prep.t_start, prep.t_end)
         sig_raw = sig_raw[i0:i1]
+        # Missing samples bridged as at load (ecg.core.gaps); the session's
+        # noisy regions (automatic ones included) are restored as saved.
+        sig_raw, gaps = repair_gaps(sig_raw)
         n_samples = len(sig_raw)
 
         # ── Re-run signal processing with saved filter params (pure/static) ──
@@ -355,7 +359,7 @@ class SessionController:
         # so the SG + Derivative candidates use the saved window.
         if isinstance(prep_raw, dict) and prep_raw.get("sg_window_ms") is not None:
             prepare_params["sg_window_ms"] = prep_raw["sg_window_ms"]
-        signal_bundle = self.app._compute_preview_bundle(sig_raw, fs, prepare_params)
+        signal_bundle = self.app._compute_preview_bundle(sig_raw, fs, prepare_params, gaps=gaps)
         # The analysis window the saved results were computed on -- not the
         # window entries, which may have been applied since without
         # re-running Analyze. Older sessions did not save it: the entries
@@ -511,6 +515,7 @@ class SessionController:
         sb = bundle["signal_bundle"]
         self.app.signal.raw_norm = sb["signal_raw_norm"]
         self.app.signal.filtered      = sb["signal_flt"]
+        self.app.signal.gaps          = sb.get("gaps")
         self.app.detection.all_candidates       = sb["all_cands"]
         self.app.detection.all_prominences       = sb["all_proms"]
         self.app.signal.no_filter_mode  = sb["no_filter_mode"]

@@ -1329,8 +1329,15 @@ class BreathingTabMixin:
         self.analysis.breathing = resp.apply_edits(det, self._breathing_edits())
 
     def _breathing_noise(self: ECGApp) -> "list[tuple[float, float]]":
-        """The noise stretches marked (s from the trace start)."""
-        return resp.noise_spans(self._breathing_edits())
+        """The noise stretches marked (s from the trace start), and the gaps
+        of missing samples (their automatic noisy regions, ecg.core.gaps):
+        no breath is looked for on the bridge across a gap."""
+        spans = list(resp.noise_spans(self._breathing_edits()))
+        analysis = getattr(self, "analysis", None)
+        for r in getattr(analysis, "noise_regions", None) or []:
+            if r.get("auto"):
+                spans.append((float(r["t_start"]), float(r["t_end"])))
+        return sorted(spans)
 
     def _breathing_refind_later(self: ECGApp) -> None:
         """The noise stretches changed since the breaths were found: find them

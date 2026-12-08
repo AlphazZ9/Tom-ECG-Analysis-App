@@ -108,6 +108,13 @@ est devenu Sliding, *Beat Template* et *Intervals* sont Morphology & Intervals,
   **LFn / HFn** sont les unités normalisées de la Task Force, LF ou HF /
   (LF + HF) ; LF/HF = LF / HF. Le même estimateur sert à la VRC glissante et
   à la comparaison de segments.
+- **Échantillons manquants** (valeurs NaN / infinies dans le fichier,
+  `ecg.core.gaps`) : chaque trou est comblé linéairement entre ses voisins
+  valides pour que filtres et détecteurs puissent tourner, et couvert par une
+  zone bruitée automatique (le trou ± 50 ms). Les candidats qui y tombent sont
+  retirés avant le seuil et ses intervalles RR exclus comme pour toute zone
+  bruitée : aucune valeur rapportée ne repose sur un échantillon comblé. Un
+  tracé sans aucun échantillon valide est refusé.
 - **Longues suites d'intervalles exclus** (zone bruitée marquée à la main,
   long artefact) : la spline ne comble jamais une suite de plus de 2 s.
   Depuis la 6.2.3, la série est coupée à cet endroit ; chaque portion entre

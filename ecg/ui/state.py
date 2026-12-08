@@ -39,6 +39,9 @@ class SignalState:
     raw: Optional[np.ndarray] = None            # raw float64 (after time-crop)
     raw_norm: Optional[np.ndarray] = None       # zero-mean/unit-var raw (display)
     filtered: Optional[np.ndarray] = None       # filtered + normalised
+    # Runs of missing samples [i0, i1) bridged at load (ecg.core.gaps):
+    # covered by automatic noisy regions, no peak taken from them.
+    gaps: Optional[np.ndarray] = None
     time: Optional[np.ndarray] = None
     fs: int = MouseECG.FS_DEFAULT
     peak_distance_ms: float = MouseECG.PEAK_DISTANCE_MS

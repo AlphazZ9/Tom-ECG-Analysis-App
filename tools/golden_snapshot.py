@@ -78,6 +78,8 @@ def snapshot(app) -> dict:
     rp = np.asarray(rp if rp is not None else [], dtype=np.int64)
     out["peaks"] = {"n": int(len(rp)),
                     "sha1": hashlib.sha1(rp.tobytes()).hexdigest()}
+    out["noise_regions"] = [{k: _num(v) for k, v in sorted(r.items())}
+                             for r in (getattr(a, "noise_regions", None) or [])]
     table = app.export_ctrl.metric_table()
     out["metrics"] = {
         r.key: {"value": _num(r.value), "basis_n": _num(r.basis_n),

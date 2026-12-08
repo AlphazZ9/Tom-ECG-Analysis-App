@@ -95,6 +95,12 @@ and *Intervals* are Morphology & Intervals, *Abnormal Events* is Events.
   powers in ms²**. **LFn / HFn** are the Task Force normalised units,
   LF or HF / (LF + HF); LF/HF = LF / HF. The same estimator is used by
   Rolling HRV and Compare Segments.
+- **Missing samples** (NaN / infinite values in the file, `ecg.core.gaps`):
+  each run is bridged linearly between its finite neighbours so the filters
+  and detectors can run, and covered by an automatic noisy region (the gap
+  ± 50 ms). Candidates inside it are dropped before thresholding, and its RR
+  intervals are excluded as for any noisy region: no reported value rests on
+  a bridged sample. A trace without a finite sample is refused.
 - **Long runs of excluded intervals** (a noisy region marked by hand, a long
   artifact): the spline never bridges a run longer than 2 s. Since 6.2.3 the
   series is cut there, each stretch in between is resampled and its Welch PSD
