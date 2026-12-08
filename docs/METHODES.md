@@ -52,6 +52,19 @@ expérimentales de votre étude.
   enveloppe maximale, et un détecteur par ML classique entraînable sur vos
   propres enregistrements validés), avec édition manuelle, undo/redo et
   curseur de seuil interactif.
+- **Seuil de détection** — un pic candidat est gardé si sa proéminence vaut
+  au moins *seuil* × une proéminence de référence, calculée sur des fenêtres
+  glissantes de 30 s (tout l'enregistrement s'il est plus court). La
+  référence est la médiane des proéminences de la population des battements :
+  les candidats les plus grands à ± 200 ms donnent la taille d'un battement,
+  et la référence est la médiane des candidats d'au moins la moitié de cette
+  taille. Avant la 6.2.6 c'était la médiane de tous les candidats ; sous
+  ~450 bpm la recherche trouve aussi une bosse de bruit dans la plupart des
+  intervalles RR, les candidats de bruit étaient majoritaires et la médiane
+  tombait au niveau du bruit (synthétiques 250–400 bpm : 1,2 à 2,7× trop de
+  pics ; un enregistrement réel à 300 bpm : 14 % des RR sous la moitié de la
+  médiane locale, 0,1 % maintenant). Au-dessus de ~450 bpm les pics sont
+  inchangés.
 - **Détecteur de pics R par ML** — entraîne une forêt aléatoire à partir des
   *exemples d'entraînement* : des enregistrements dont les pics ont été
   détectés avec une autre méthode, corrigés, puis ajoutés avec **Add recording

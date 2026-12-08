@@ -178,6 +178,31 @@ ne font pas partie de la chaîne (paramètres propres à chaque étude). Mesure
 
 ---
 
+## P1-7 — Détection sous ~450 bpm (trouvé pendant la calibration P1-2)
+
+Cause : le seuil = fraction × médiane des proéminences de **tous** les
+candidats. Sous ~450 bpm la recherche trouve une bosse de bruit dans la
+plupart des RR ; ces candidats sont majoritaires, la médiane tombe au niveau
+du bruit (300 bpm : 0,28 contre ~11,6 pour les R) et le bruit passe le seuil.
+
+Correctif (`detection.py`, `_dominant_candidates` / `_beat_reference`) : la
+référence est la médiane de la population des battements — candidats les plus
+grands à ± 200 ms, puis tous ceux d'au moins la moitié de leur médiane. Seuil
+et fenêtres de 30 s inchangés. Au-dessus de ~450 bpm c'est la même médiane
+qu'avant.
+
+Mesures (seuil 0,5) : synthétiques 250–400 bpm × 3 bruits → nombre exact
+(avant 1,2–2,7× trop) ; 450–800 bpm identiques ; 1932M.mat (300 bpm)
+32 994 → 27 844 pics, RR courts 13,7 → 0,1 %, RR longs 0,7 → 0 % ; 247
+Baseline .smr (327 bpm) 1 785 → 1 641, RR courts 4,8 → 0,1 %, longs 4,0 → 0 % ;
+Stim BNST 1146 F et les 4 golden : pics identiques. Score qualité : 1932M
+56 → 95, 247 Baseline 64 → 98. Coût : `_local_reference_proms` 0,61 → 0,80 s
+sur 40 000 candidats (une fois par jeu de candidats, mis en cache).
+
+**Change des résultats scientifiques (pics) sous ~450 bpm : à valider.**
+
+---
+
 ## P3-2 — Respiration dans les exports (décision 3)
 
 - Excel : feuille « Breathing (experimental) » — en-tête d'avertissement, réglages
@@ -215,6 +240,7 @@ ne font pas partie de la chaîne (paramètres propres à chaque étude). Mesure
 | 3 | P1-1/P1-3 | journal, except | liste des except modifiés |
 | 4 | P1-2 | score qualité | **seuils finaux** |
 | 5 | P1-6 | Analyze all | — |
+| 5b | P1-7 | détection sous ~450 bpm | **pics changés sous 450 bpm** |
 | 6 | P1-4/P1-5 | CI macOS + `--self-test` | — |
 | 7 | P3-2 | respiration exports | format de la feuille |
 | 8 | P2-x | états vides, textes tronqués, theme, hygiène, archive, docs | — |
