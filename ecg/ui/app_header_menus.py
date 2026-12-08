@@ -4,7 +4,7 @@ ecg.ui.app_header_menus
 -----------------------
 What the header opens: the Recording sheet (file chip), the recent files
 (▾ beside Open) and the ⋯ menu (Parameters, Theme, light / dark, shortcuts,
-reset to mouse defaults, clear session cache).
+reset to mouse defaults, clear session cache, open the log folder).
 
 The sheet's entries are the ones the left sidebar used to hold, under the same
 attribute names (ent_channel, ent_fs, ent_subject, ent_project_name,
@@ -24,7 +24,7 @@ from ecg.core.models import MouseECG
 from ecg.io.subject_name import normalise_sex
 from ecg.ui.popover import Popover, menu_button
 from ecg.ui.theme import (
-    BG, BORDER, BORDER2, TEXT, MUTED, LIGHT, BLUE, SPACE_XS, SPACE_S, SPACE_M,
+    BG, BORDER, BORDER2, TEXT, MUTED, LIGHT, BLUE, RED, SPACE_XS, SPACE_S, SPACE_M,
     FONT_LABEL, FONT_SMALL, FONT_KPI_LABEL, FONT_HINT, FONT_BTN_SEC, FONT_CARD_TITLE,
 )
 from ecg.ui.theme import input_style
@@ -59,8 +59,23 @@ class HeaderMenusMixin:
                 ("↺  Reset to mouse ECG defaults", self._reset_params),
                 ("Clear session cache", self._delete_session)):
             menu_button(b, text, self._menu_command(self.more_menu, command))
+        ctk.CTkFrame(b, height=1, fg_color=BORDER).pack(fill="x", pady=SPACE_XS)
+        menu_button(b, "Open log folder", self._menu_command(self.more_menu, self._open_log_folder))
 
         self.recent_menu = Popover(self, on_open=self._fill_recent_menu)
+
+    def _open_log_folder(self: ECGApp) -> None:
+        """The folder of the log file (ecg.logging_setup): what to send with a
+        bug report."""
+        from ecg.logging_setup import log_path, open_log_folder
+        try:
+            folder = open_log_folder()
+        except OSError as exc:
+            self._set_status(f"Could not open the log folder: {exc}", RED)
+            return
+        where = log_path()
+        self._set_status(f"Log folder opened: {folder}" if where else
+                         f"Log folder opened: {folder} (no log file this session)", MUTED)
 
     @staticmethod
     def _menu_command(popover: Popover, command):

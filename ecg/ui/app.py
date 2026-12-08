@@ -13,7 +13,6 @@ import sys
 
 import customtkinter as ctk  # type: ignore[import-untyped]
 import tkinter as tk
-from tkinter import messagebox
 
 import matplotlib
 import matplotlib.figure
@@ -408,14 +407,7 @@ if __name__ == "__main__":
     import multiprocessing
     multiprocessing.freeze_support()
 
-    if not NK_AVAILABLE:
-        root = tk.Tk()
-        root.withdraw()
-        messagebox.showerror(
-            "Missing dependency",
-            "Install NeuroKit2:\n  pip install neurokit2",
-        )
-        root.destroy()
-    else:
-        app = ECGApp()
-        app.mainloop()
+    # The one start-up path (log file, error handlers, Tcl paths, the
+    # NeuroKit2 check): ecg.__main__.main().
+    from ecg.__main__ import main
+    main()

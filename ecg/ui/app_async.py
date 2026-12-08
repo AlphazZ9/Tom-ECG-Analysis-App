@@ -282,6 +282,8 @@ class AsyncMixin:
                 on_done()  # noqa: pass_result=False branch — on_done takes no args
 
         def _finish_error(exc: Exception, tb: str) -> None:
+            log.error("%s failed: %s\n%s", original_text.strip() or "Background job", exc,
+                      tb.rstrip())
             self._async_busy = False
             self.ui.running_modules.clear()   # a failed job ends its chain
             self._stop_progress(button, original_text)

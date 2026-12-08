@@ -1638,6 +1638,15 @@ recording* analysis compares them between the groups.
 
 ## Tips & troubleshooting
 
+- **Something went wrong, or you want to report a bug** — the app keeps a
+  log: **⋯ → Open log folder** opens it. Send `ecg.log` (and `ecg.log.1`…
+  if the problem is older) with your report. Each start writes the app,
+  Python and library versions; every unexpected error is written there
+  with its full traceback, even when no dialog was shown (an error repeated
+  within a minute is only logged, the status line says so). Location:
+  macOS `~/Library/Logs/TomECG`, Windows `%LOCALAPPDATA%\TomECG\Logs`,
+  Linux `~/.local/state/tomecg/logs`; five files of 1 MB at most are kept.
+  The log holds file paths and messages, no signal data.
 - **The trace looks flipped/upside-down where you didn't expect it** —
   the detection pipeline includes an automatic polarity-correction vote
   when filtering is enabled, so it can re-orient the signal for

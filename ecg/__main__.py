@@ -55,6 +55,8 @@ def main() -> None:
     # run into the worker rather than a second app. No-op under plain Python.
     multiprocessing.freeze_support()
     _ensure_std_streams()
+    from ecg.logging_setup import install_tk_handler, setup_logging
+    setup_logging()
     _set_windows_app_id()
     _point_tcl_at_its_library()
     from ecg.ui.theme import NK_AVAILABLE
@@ -68,7 +70,9 @@ def main() -> None:
         root.destroy()
         return
     from ecg.ui.app import ECGApp
-    ECGApp().mainloop()
+    app = ECGApp()
+    install_tk_handler(app)
+    app.mainloop()
 
 
 if __name__ == "__main__":
