@@ -156,6 +156,18 @@ date: run **Analyze** again. Noisy regions are saved with the session. The
 frequency HRV (LF / HF) is computed on the stretches between noisy regions
 and averaged, never interpolated across them ([Methods](METHODS.md#hrv-analysis)).
 
+**Missing samples.** A file may hold missing samples (NaN or infinite values:
+a logger pause, a lost packet, an export with gaps). They are found at load
+and each gap becomes a noisy region of its own, note *Missing samples*, 50 ms
+wider than the gap on each side; the status line says how many gaps and how
+much time ("1 gap of missing samples (1 s), marked as noise"), in orange. The
+filters need a continuous trace, so the gap is bridged by a straight line, but
+only for them: no R peak is taken from the bridge or its margins, every RR
+interval across it is left out of heart rate and HRV, and the Breathing tab
+looks for no breath there. Before 6.2.6 such a file gave no peak at all. The
+automatic regions can be removed like any other (at your own risk); they are
+renewed at each Detect Peaks, the ones marked by hand stay.
+
 The **Signal quality** panel on the right of the plot gives the
 signal-quality score, built from how closely each beat matches the
 recording's own beat template; heart rate, RR and HRV (SDNN / RMSSD / pNN6)

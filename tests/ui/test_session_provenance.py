@@ -53,7 +53,7 @@ def _restore(monkeypatch, app, state):
     monkeypatch.setattr(sc_module, "load_mat_signal",
                         lambda path, ch=None: (np.zeros(int(FILE_S * FS)), "ECG", None, FS))
     seen: list = []
-    app._compute_preview_bundle = lambda sig, fs, params: seen.append((len(sig), params)) or {}
+    app._compute_preview_bundle = lambda sig, fs, params, **kw: seen.append((len(sig), params)) or {}
     return SessionController(app).restore_session_worker(state), seen
 
 

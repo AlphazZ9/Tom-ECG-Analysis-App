@@ -46,7 +46,7 @@ def test_restoring_an_old_session_recomputes_mean_hr_and_flags_the_spectrum(monk
 
     monkeypatch.setattr(sc_module, "load_mat_signal",
                         lambda path, ch=None: (np.zeros(1000), "ECG", None, FS))
-    app._compute_preview_bundle = lambda sig, fs, params: {}
+    app._compute_preview_bundle = lambda sig, fs, params, **kw: {}
     bundle = SessionController(app).restore_session_worker(state)
 
     assert bundle["results"]["hr"]["mean"] == pytest.approx(analysis.mean_hr_bpm(rr))

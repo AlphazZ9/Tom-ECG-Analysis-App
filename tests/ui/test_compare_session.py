@@ -256,7 +256,7 @@ def test_session_state_holds_the_setup_and_the_worker_passes_it(monkeypatch):
     state = json.loads(json.dumps(state, cls=_SessionEncoder), object_hook=_session_decode_hook)
     monkeypatch.setattr(sc_module, "load_mat_signal",
                         lambda path, ch=None: (np.zeros(1000), "ECG", None, FS))
-    app._compute_preview_bundle = lambda sig, fs, params: {}
+    app._compute_preview_bundle = lambda sig, fs, params, **kw: {}
     bundle = SessionController(app).restore_session_worker(state)
     assert normalize_compare_setup(bundle["compare_segments"]) == setup
     del state["compare_segments"]

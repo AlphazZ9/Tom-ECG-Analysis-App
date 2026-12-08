@@ -979,6 +979,7 @@
    "value": 66.7
   }
  },
+ "noise_regions": [],
  "peaks": {
   "n": 1400,
   "sha1": "e6aa549cf9f1d70c827134503898f5c59a7f3ead"
