@@ -290,7 +290,9 @@ class TabGroupMixin:
         rows = []
         if results:
             try:
-                rows = list(self.export_ctrl.metric_table().rows)
+                # The Breathing rows come from breathing_rows below.
+                rows = [r for r in self.export_ctrl.metric_table().rows
+                        if getattr(r, "module", None) != "breathing"]
             except Exception as exc:          # a stale module must not block the rest
                 log.warning("group table: metric table: %s", exc)
         rows += breathing_rows(self)

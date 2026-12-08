@@ -1325,9 +1325,10 @@ the series those values come from, without basis n or state.
 - **What is in this report**: one line per module (Signal quality, Rhythm & HRV,
   Time course, Autonomic CSI/CPI, Intervals, Events) with its state, its key
   result and an **Include** tick (greyed for a line not computed: nothing to
-  include). A line out of date says why next to its value. A last line shows the
-  Breathing tab's state and result; still experimental, it is not in the
-  exports yet.
+  include). A line out of date says why next to its value. A last line,
+  **Breathing (experimental)**, shows the Breathing tab's state and result with
+  its own Include tick: on by default when the breaths were found on the current
+  peaks, off when on earlier ones.
 - **Export Excel**, **GraphPad Prism**, **PDF report**, **Copy text** and
   **Save .txt**. **More ▾** holds the other exports: RR intervals CSV, Figures
   (each in PNG 300 dpi, PDF and SVG, on white whatever the theme, 17.5 cm wide
@@ -1355,6 +1356,18 @@ What a line left out takes with it:
 | Autonomic CSI/CPI | `Autonomic*`, `EventLocked`, Cover rows | `08_autonomic_csi_cpi`, `09_event_locked` | Autonomic and event tables, notes | Header line | — |
 | Intervals | `ECG_Intervals`, Cover rows | `06_intervals`, `07_beat` | Interval tables, notes | Metric rows, footer | Intervals block, definitions |
 | Events | `Premature_Beats`, `Abnormal_Events`, Cover rows | — | Notes | Events panel | — |
+| Breathing (experimental) | `Breathing (experimental)`, Cover row, `breathing.*` Metrics rows | `10_breathing_experimental` | Metrics table rows | — | Breathing block |
+
+**Breathing in the exports (experimental).** The `Breathing (experimental)`
+sheet opens with a warning (the breaths are found from the trace, not
+measured: check them in the Breathing tab), then the settings they were
+found with (band, QRS blanking, k, average beat subtracted, auto-tuned or
+typed, R peaks, noise stretches, your edits), the summary (rate, intervals,
+bursts, breaths in noise, the heart rate with the breathing) with units, and
+one row per breath — the Breathing tab's CSV columns (times from the
+recording start, each doubt, in the analysis or not). Each Metrics row says
+*experimental* in its Note. The ZIP figure is the Breathing tab's view as it
+is on screen.
 
 The Excel **Metrics** sheet lists one row per value: value, unit, basis n, state.
 

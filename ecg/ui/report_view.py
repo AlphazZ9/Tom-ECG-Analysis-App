@@ -427,5 +427,19 @@ def report_text(
             elif rec.key != "events.status" and full.finite(rec.key) is not None:
                 value = full.text(rec.key, rec.decimals)
                 out.append(row(rec.label[:22], f"{value} {rec.unit}".rstrip()))
+    breathing = full.module_rows("breathing")
+    if breathing:
+        state = breathing[0].state
+        out += ["", f"  BREATHING — EXPERIMENTAL  [{state}]" if state
+                else "  BREATHING — EXPERIMENTAL"]
+        out += [f"    {ln}" for ln in textwrap.wrap(
+            "Breaths found from the respiratory muscles' activity between the beats, "
+            "not measured: check them in the Breathing tab.", 58)]
+        for rec in breathing:
+            if full.finite(rec.key) is None:
+                continue
+            value = full.text(rec.key, rec.decimals)
+            out.append(row(rec.label, f"{value} {rec.unit}".rstrip()))
+        out.append(row("Values", "per breath: Excel sheet \"Breathing (experimental)\""))
     out += ["", "═" * W]
     return "\n".join(out)

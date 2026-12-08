@@ -391,3 +391,26 @@ Utilisez les **mêmes fenêtres et étiquettes** pour tous les animaux afin que 
 deux segments, faites un test apparié (Wilcoxon ou t apparié) ; pour plus de deux, un
 test à mesures répétées (Friedman ou ANOVA à mesures répétées). Dans tous les cas, l'unité
 statistique est l'animal.
+
+---
+
+## 12. Respiration (onglet Breathing, **expérimental**)
+
+Les respirations sont trouvées dans le tracé ECG (bouffées d'activité des muscles
+respiratoires entre les battements), pas mesurées : à vérifier dans l'onglet Breathing.
+Exportées (feuille Excel *Breathing (experimental)*, lignes `breathing.*` de la feuille
+*Metrics*, Prism, rapport texte) quand la case **Include** de la ligne *Breathing
+(experimental)* de l'onglet Report est cochée — par défaut si elles ont été trouvées sur
+les pics actuels. Une respiration dans une zone de bruit sort de toutes les statistiques ;
+un intervalle qui touche une zone de bruit sort des statistiques d'intervalles.
+
+| Variable | `Key` | Définition | Unité |
+|---|---|---|---|
+| **Breathing rate (median)** | `breathing.br_rate` | 60 / médiane des intervalles entre respirations. | /min |
+| Breathing rate (mean) | `breathing.br_rate_mean` | 60 / moyenne des intervalles. | /min |
+| Breath interval, mean / SD / CV / RMSSD | `breathing.br_iv_mean`, `breathing.br_iv_sd`, `breathing.br_iv_cv`, `breathing.br_iv_rmssd` | Moyenne, écart type (ddof = 1), CV et RMSSD (paires d'intervalles successifs tous deux gardés) des intervalles entre respirations. | ms, % |
+| Breath burst duration | `breathing.br_burst_ms` | Médiane de la durée des bouffées (au-dessus de la moitié de leur proéminence). | ms |
+| Breath burst amplitude | `breathing.br_amp` | Médiane de la RMS des bouffées au-dessus du niveau médian. | unités du tracé |
+| Breaths (n) / Breaths in noise (n) | `breathing.br_n`, `breathing.br_excluded` | Respirations dans l'analyse / dans une zone de bruit. | — |
+| HR swing per breath (RSA) | `breathing.rsa_bpm`, `breathing.rsa_pct` | Médiane, sur les cycles respiratoires gardés (d'une respiration à la suivante, ≥ 3 battements), de l'écart max − min de la FC battement à battement dans le cycle (en bpm, et en % de la FC moyenne du cycle). | bpm, % |
+| HR lag to breathing rate / correlation | `breathing.hr_lag_s`, `breathing.hr_lag_r` | Décalage (± 30 s) du maximum de la corrélation croisée entre fréquence respiratoire et FC (chacune moyennée sur 10 s et sans tendance) ; positif quand la FC suit. Et la corrélation à ce décalage. | s, — |
