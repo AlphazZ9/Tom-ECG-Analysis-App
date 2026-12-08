@@ -34,7 +34,8 @@ set "LOG=%TOM_ECG_HOME%\dernier_lancement.log"
 rem Python 3.12 prive, range lui aussi dans le dossier TomECG.
 if not defined UV_PYTHON_INSTALL_DIR set "UV_PYTHON_INSTALL_DIR=%TOM_ECG_HOME%\python"
 rem Incrementer LAYOUT force une reinstallation chez tout le monde.
-set "LAYOUT=py312-v3"
+rem v4 : bibliotheques precompilees (--compile-bytecode), demarrage plus rapide.
+set "LAYOUT=py312-v4"
 rem uv prive dans TomECG : version connue, PATH de l'utilisateur non modifie
 rem (un vieux uv deja installe ne connait pas toutes les options ci-dessous).
 if not defined UV_INSTALL_DIR set "UV_INSTALL_DIR=%TOM_ECG_HOME%\uv"
@@ -102,7 +103,9 @@ rem --managed-python : jamais un Python du systeme, toujours celui de uv.
 "%UV%" venv --clear --managed-python --python 3.12 "%VENV%"
 if errorlevel 1 goto :err_venv
 rem -c : les versions testees (packaging\constraints.txt), pas les plus recentes.
-"%UV%" pip install --python "%PY%" -r requirements.txt -c packaging\constraints.txt
+rem --compile-bytecode : uv ne precompile pas les .py (pip le fait). Sans les
+rem .pyc, chaque demarrage recompile tout (6,6 s au lieu de 2,3 s sur Mac).
+"%UV%" pip install --python "%PY%" --compile-bytecode -r requirements.txt -c packaging\constraints.txt
 if errorlevel 1 goto :err_deps
 echo.
 

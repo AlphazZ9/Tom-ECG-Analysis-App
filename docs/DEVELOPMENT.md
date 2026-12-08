@@ -169,8 +169,13 @@ then extract the whole ZIP), and double-click the launcher in that folder:
 **Internals.** The launchers install the libraries of `requirements.txt`
 pinned to the tested versions of
 [`packaging/constraints.txt`](../packaging/constraints.txt)
-(`uv pip install -r requirements.txt -c packaging/constraints.txt`), not the
-latest releases. They store a SHA-256 fingerprint of both files in the folder
+(`uv pip install --compile-bytecode -r requirements.txt -c packaging/constraints.txt`),
+not the latest releases. `--compile-bytecode` matters: unlike pip, uv does not
+write `.pyc` files at install time, so without it every start recompiles all
+the libraries, and keeps doing so whenever `PYTHONDONTWRITEBYTECODE` is set
+(on a MacBook Air, `import ecg.ui.app` took 6.6 s instead of 2.3 s). An
+existing environment can be fixed in place with
+`python -m compileall -q -j0 <venv>/lib/python3.12/site-packages`. They store a SHA-256 fingerprint of both files in the folder
 above and reinstall only when one of them changes. They stop with an error
 if `ecg_app.py`, `requirements.txt` or `packaging/constraints.txt` cannot be
 found next to them, i.e. if the launcher was moved out of the extracted
