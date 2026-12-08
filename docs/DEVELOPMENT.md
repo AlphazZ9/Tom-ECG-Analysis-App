@@ -121,6 +121,13 @@ launching the GUI.
   HRV interval validation, segment statistics, and ML persistence/splitting;
   GUI workflows, file-format variations, and wave delineation still need
   broader integration coverage.
+- **Logging** (`ecg/logging_setup.py`): `python -m ecg` writes the "ecg"
+  logger (INFO and up) and every other one (WARNING and up, Python warnings
+  included) to a rotating `ecg.log` (⋯ → Open log folder). Uncaught
+  exceptions in the main thread, in worker threads and in Tk callbacks are
+  logged with their traceback; Tk callback errors also open the error
+  dialog (once a minute at most). Use `log = logging.getLogger("ecg")` and
+  log what you would otherwise swallow.
 - **Golden master** (`tests/golden/`): the real app runs headless, in its own
   process, on three synthetic recordings rebuilt from a fixed seed
   (`tests/golden/recordings.py`: 600 bpm with breathing and artefacts, 450 bpm
