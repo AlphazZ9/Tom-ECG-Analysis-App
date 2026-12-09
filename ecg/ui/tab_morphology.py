@@ -368,6 +368,7 @@ class TabMorphologyMixin:
             **{**button_style("secondary"), **disabled_style()},
         )
         self.btn_run_ivl.pack(side="left")
+        self._add_compute_state(self.btn_run_ivl, ("intervals",))
         self.sw_permissive = self._switch(bar2, "Permissive bounds", dict(padx=0))
         self.sw_permissive.pack(side="left", padx=(SPACE_L, 0))
         self._bind_hover_tip(

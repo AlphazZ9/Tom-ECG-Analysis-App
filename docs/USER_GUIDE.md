@@ -378,6 +378,22 @@ span are shown in the status line ("entropy from 2,000 of 9,000 RR
 sheet. Earlier versions silently computed every non-linear metric on the
 first 1000 beats.
 
+### When a view computes itself (Time course and the Compute buttons)
+
+One rule across the tabs. What takes under a second is computed without a
+click: with **Compute automatically** on (beside the Time course mode
+buttons, on by default), showing **Epochs**, **Sliding** or **Autonomic**
+computes it when it is missing or out of date, once the core analysis is
+done (about 0.5 s and 0.2 s on 30 min of recording). Sliding waits for its
+button when LF / HF (n.u.) is ticked: a power spectrum per window is slow.
+A core analysis run alone is followed by the epochs; inside **Analyze all**
+its own Epochs step does it. Everything slower keeps its button —
+**Measure intervals**, **Classify events**, **Find breaths**, **Recompute
+Frequency / Non-linear**, **Compute event-locked** — and each Compute button
+is followed by the state of what it computes, with the tab bar's signs:
+● up to date, ◆ out of date, ○ not computed, ◐ computing. Switch Compute
+automatically off to compute only on a click; a session keeps the choice.
+
 ### Epochs (Time course)
 
 <img src="screenshots/08_time_epochs.png" width="800" alt="Time course tab, Epochs">

@@ -65,6 +65,7 @@ class TabEventsMixin:
             **button_style("primary"),
         )
         self.btn_run_arrhythmia.pack(side="left")  # type: ignore[union-attr]
+        self._add_compute_state(self.btn_run_arrhythmia, ("events",))
 
         # ── Baseline window ──
         # The first seconds of the window is the one baseline classify_arrhythmias

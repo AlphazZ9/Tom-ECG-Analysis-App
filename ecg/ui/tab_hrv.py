@@ -224,6 +224,7 @@ class TabHrvMixin:
             **button_style("primary"),
         )
         self.btn_run_freq.pack(side="left")  # type: ignore[union-attr]
+        self._add_compute_state(self.btn_run_freq, ("frequency",))
         self.lbl_freq_status = ctk.CTkLabel(
             right, text="  Click Analyze all first", font=FONT_SMALL, text_color=MUTED,
             anchor="w", justify="left", wraplength=int(520 * scale))
@@ -239,6 +240,7 @@ class TabHrvMixin:
             **button_style("primary"),
         )
         self.btn_run_nonlin.pack(side="left", padx=(SPACE_M, 0))  # type: ignore[union-attr]
+        self._add_compute_state(self.btn_run_nonlin, ("nonlinear",))
         # Runtime cap of the O(N^2) entropy block only (SampEn, ApEn, MSE ...):
         # Poincare and DFA always use every beat of the analysis window.
         ctk.CTkLabel(hdr, text="Entropy cap (RR):", font=FONT_SMALL,

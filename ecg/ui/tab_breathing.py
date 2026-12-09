@@ -28,7 +28,7 @@ from ecg.experimental import breath_eval
 from ecg.experimental import breath_hr as bh
 from ecg.experimental import respiration as resp
 from ecg.ui import theme as th
-from ecg.ui.freshness import NOT_COMPUTED, OUT_OF_DATE, UP_TO_DATE
+from ecg.ui.freshness import COMPUTING, NOT_COMPUTED, OUT_OF_DATE, UP_TO_DATE
 from ecg.ui.hover_layer import layer_for
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.tab_keys import TAB_BREATHING
@@ -692,6 +692,9 @@ class BreathingTabMixin:
                                         command=self._run_breathing,
                                         **button_style("secondary", **small))
         self.btn_br_run.pack(side="left", padx=(0, 4))
+        self._add_compute_state(
+            self.btn_br_run,
+            lambda: COMPUTING if getattr(self, "_br_busy", False) else self._breathing_state())
         self.btn_br_csv = ctk.CTkButton(bar, text="Export CSV…", width=0, state="disabled",
                                         command=self._export_breathing_csv,
                                         **button_style("secondary", **small))

@@ -44,6 +44,12 @@ recordings concerned before comparing them with older exports.
   [Dépannage](docs/DEPANNAGE.md) (French), and how to uninstall in the
   READMEs.
 
+- **One compute rule** (P2-3): Time course views that take under a second
+  (Epochs, Sliding without LF / HF, Autonomic) are computed when shown, with
+  *Compute automatically* (on by default, replaces *Auto-run after
+  analysis*); every Compute button shows the state of what it computes
+  (● ◆ ○ ◐). Results unchanged.
+
 ### Fixed
 - Empty figures say the first step still to do (open a recording, find the R
   peaks), then the button that fills them; messages that named a former

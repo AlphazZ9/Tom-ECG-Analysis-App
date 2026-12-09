@@ -2216,7 +2216,9 @@ class AnalysisController:
         # finished: scheduled independently (after(200) at the end of the
         # plot chain) they always hit the busy guard while run_freq was
         # still running, and never ran.
-        auto_epochs = bool(bundle.get("auto_epochs", False))
+        # Never inside Analyze all: its own epochs step follows the core one.
+        auto_epochs = (bool(bundle.get("auto_epochs", False))
+                       and getattr(self.app, "_analyze_all_pipeline", None) is None)
 
         def _core_results_done():
             # Frequency-domain HRV runs automatically as part of Analyze
