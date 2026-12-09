@@ -6,6 +6,7 @@ numpy>=1.26
 pandas>=2.1
 scipy>=1.11
 neurokit2>=0.2
+PyWavelets>=1.4   # wavelet R-peak detector (also a neurokit2 dependency)
 openpyxl>=3.1
 Pillow>=10.0
 scikit-learn>=1.4  # ML R-peak detector (was already a transitive neurokit2 dep)

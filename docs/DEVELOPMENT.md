@@ -18,7 +18,9 @@ standalone apps are made.
 ## Requirements
 
 - Python ≥ 3.10
-- See [`requirements.txt`](../requirements.txt) for the full dependency list.
+- See [`requirements.txt`](../requirements.txt) for the full dependency list, and
+  [Dependencies](DEPENDENCIES.md) for what each one is for, its tested version
+  and its licence.
   `h5py` is required only for MATLAB v7.3/HDF5 files; `pzfx` only for
   GraphPad Prism export.
 
