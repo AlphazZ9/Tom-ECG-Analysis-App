@@ -100,10 +100,9 @@ ecg-analysis            # after `pip install -e .`
 ├── setup.py               # `pip install -e .` packaging
 ├── requirements.txt
 ├── docs/                # User Guide, Methods, Glossary, this file
-│   └── archive/          # dated working notes (audits, hand-over), for the record
+│   └── archive/          # dated working notes (audits, hand-over) and the
+│                         # archived PySide6 prototype (qt_view/), for the record
 ├── packaging/           # PyInstaller spec, constraints.txt, README_BUILD.md
-├── prototypes/qt_view/  # PySide6 + pyqtgraph prototype of the detection view
-│                        # and its benchmark (not part of the app)
 ├── tests/               # pytest suite (core, io, ui, golden), run by .github/workflows/tests.yml
 ├── tools/               # build_icons.py (app icons), golden_snapshot.py, perf_baseline.py,
 │                        # breath_bench.py
