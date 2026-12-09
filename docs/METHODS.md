@@ -48,6 +48,17 @@ strain and experimental conditions.
   Savitzky-Golay + derivative, continuous wavelet transform, envelope-max,
   and a classical-ML detector trainable from your own reviewed recordings),
   with manual edit/undo/redo and an interactive threshold slider.
+- **Detection threshold** — a candidate peak is kept when its prominence is
+  at least *threshold* × a reference prominence, computed over sliding 30 s
+  windows (the whole recording when it is shorter). The reference is the
+  median prominence of the beats' population: the candidates that are the
+  largest within ± 200 ms say how tall a beat is, and the reference is the
+  median of the candidates at least half that tall. Before 6.2.6 it was the
+  median of every candidate; below ~450 bpm the search also finds a noise
+  bump in most RR intervals, noise candidates were the majority and the
+  median fell to the noise level (synthetic 250–400 bpm: 1.2–2.7× too many
+  peaks; a real recording at 300 bpm: 14 % of RR intervals under half the
+  local median, 0.1 % now). Above ~450 bpm the peaks are unchanged.
 - **ML R-peak detector** — trains a Random Forest from your *training
   examples*: recordings whose peaks were detected with another method,
   corrected, then added with **Add recording to training examples** (each
@@ -97,10 +108,14 @@ threshold 0.50; old → new score):
 | 450 bpm, clean / noisy / very noisy | 100 / 98 / 88 | 99 / 97 / 87 | 95 / 93 / 84 | 94 / 92 / 85 |
 | 600 bpm, clean / noisy / very noisy | 100 / 98 / 90 | 99 / 97 / 89 | 95 / 94 / 85 | 93 / 93 / 87 |
 | 700 bpm, clean / noisy / very noisy | 100 / 98 / 91 | 99 / 97 / 90 | 95 / 93 / 87 | 94 / 93 / 86 |
-| 300 bpm (detector doubled the peaks) | 53 / 65 / 56 | 50 / 52 / 44 | 50 / 54 / 48 | 45 / 49 / 46 |
+| 300 bpm, clean / noisy / very noisy | 100 / 97 / 84 | 99 / 96 / 83 | 95 / 92 / 79 | 95 / 93 / 81 |
 | Real recording, 600 bpm | 99 (old 97) | | | |
-| Real recording, 300 bpm, 14 % extra peaks | 60 (old 58) | | | |
-| Real recording, 327 bpm, 5 % extra peaks | 82 (old 65) | | | |
+| Real recording, 300 bpm | 95 (old 56) | | | |
+| Real recording, 327 bpm | 98 (old 64) | | | |
+
+(300 bpm rows and the real 300 / 327 bpm recordings with the detection
+threshold of 6.2.6, see *Detection threshold* above; with the previous
+detector, which took a noise bump in most RR intervals, they read 45–65.)
 
 ### Tabs
 

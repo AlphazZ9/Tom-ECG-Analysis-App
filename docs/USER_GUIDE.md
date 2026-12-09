@@ -132,6 +132,9 @@ slider of the same bar (or type an exact value) to tighten or loosen
 detection without re-running the whole pipeline. **Min / Max RR** sit beside
 it; **?** at the end of the bar explains the methods and shows the
 threshold's current normalised amplitude.
+The threshold is a fraction of the typical beat's prominence in the
+surrounding 30 s, so the same value works from ~250 to 800 bpm (before 6.2.6,
+recordings below ~450 bpm could get a peak on the noise between beats).
 
 <img src="screenshots/02_detection_zoom_normal.png" width="800" alt="Signal &amp; Detection tab zoomed on a normal-rhythm window">
 
