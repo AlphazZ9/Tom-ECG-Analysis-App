@@ -271,6 +271,16 @@ décider. L'export ne change aucun calcul de respiration.
 - `theme.py` : constantes statiques à la place de `globals().update`.
 - ruff (règles F, E9) en CI, imports inutilisés retirés par lot.
 
+**Fait (PR P2-x).** Archive `docs/archive/qt_view/` ; `theme.py` sans
+`globals().update` (affectations explicites, test des noms) ; `ruff.toml`
+(F, E9), 191 corrections automatiques + variables mortes retirées à la main,
+job « Lint (ruff) » en CI ; `CHANGELOG.md` ; `docs/TROUBLESHOOTING.md` /
+`docs/DEPANNAGE.md` (journal, auto-test, Gatekeeper, Tcl/Tk, trous, réglages) ;
+section Désinstaller des deux README ; `tools/screenshots.py` (reprend les
+captures du guide depuis la vraie application ; un test vérifie que sa liste
+couvre celles du guide). Pyright : 912 erreurs avant comme après sur `ecg` (le
+gain attendu de `theme.py` est nul, pyright n'est pas en CI).
+
 ---
 
 ## Ordre et livrables

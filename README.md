@@ -126,6 +126,30 @@ Security > Open Anyway*. Step-by-step help:
   tests, launcher internals.
 - [Building and publishing the apps](packaging/README_BUILD.md) — how a new
   version is released (in French).
+- [Troubleshooting](docs/TROUBLESHOOTING.md) — log location, self-test,
+  Gatekeeper, Tcl/Tk, gaps in the signal ([français](docs/DEPANNAGE.md)).
+- [Changelog](CHANGELOG.md) — what changed in each version.
+
+## Uninstall
+
+Nothing is installed outside these places; delete what applies:
+
+1. **The app**: the extracted `Tom ECG Analysis` folder (Windows),
+   `/Applications/Tom ECG Analysis.app` (macOS), or the code folder.
+2. **The one-click launcher's environment** (uv, Python, libraries):
+   Windows `%LOCALAPPDATA%\TomECG` (keep its `Logs` subfolder if you want
+   the log) and the uv cache `%LOCALAPPDATA%\uv\cache`; macOS
+   `~/Library/Application Support/TomECG` and `~/.cache/uv`. The uv cache is
+   shared with any other use of uv: if you use uv yourself, run
+   `uv cache clean` instead of deleting it.
+3. **The log**: Windows `%LOCALAPPDATA%\TomECG\Logs`, macOS
+   `~/Library/Logs/TomECG`, Linux `~/.local/state/tomecg`.
+4. **Settings and saved sessions**, in your home folder: the `~/.ecg_*`
+   files and the `~/.ecg_sessions` folder (your saved sessions: keep it if
+   you may reinstall). The list is in
+   [Troubleshooting](docs/TROUBLESHOOTING.md#reset-settings).
+
+Your recordings and exports are never touched.
 
 ## Citation / references
 

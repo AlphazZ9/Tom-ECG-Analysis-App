@@ -105,7 +105,7 @@ ecg-analysis            # after `pip install -e .`
 ├── packaging/           # PyInstaller spec, constraints.txt, README_BUILD.md
 ├── tests/               # pytest suite (core, io, ui, golden), run by .github/workflows/tests.yml
 ├── tools/               # build_icons.py (app icons), golden_snapshot.py, perf_baseline.py,
-│                        # breath_bench.py
+│                        # breath_bench.py, screenshots.py (the guide's pictures)
 ├── Lancer ECG.bat / Lancer ECG.command  # one-click launchers
 └── README.md / README.fr.md
 ```
@@ -147,6 +147,9 @@ launching the GUI.
   deps" job) a difference is listed in full as an expected failure (xfail).
 - `python tools/perf_baseline.py --minutes 30` times each step on a synthetic
   recording; paste its table before and after a change touching the pipeline.
+- `python tools/screenshots.py RECORDING` retakes the user guide's pictures
+  in `docs/screenshots` from the real app (`--only 04,05` for some of them,
+  `--list` for the names); without a recording it uses a synthetic one.
 - The UI is a single large window (`ecg/ui/app.py`) delegating to per-concern
   controllers in `ecg/ui/*_controller.py` — see each controller's docstring
   for its area of responsibility.
