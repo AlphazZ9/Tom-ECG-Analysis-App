@@ -213,6 +213,15 @@ if `ecg_app.py`, `requirements.txt` or `packaging/constraints.txt` cannot be
 found next to them, i.e. if the launcher was moved out of the extracted
 repository folder.
 
+The macOS launcher's last step (4/4) imports the app, then reads the
+environment's Tk version. On Tk 9 or later (a different uv build of
+3.12.11, or a `UV_PYTHON_INSTALL_DIR` shared with another Python) it
+reinstalls Python (`uv python install --reinstall`) and the environment
+once; if Tk is still 9 or later it stops with a message and writes no
+fingerprint, so the next launch tries again. Only fresh installs and
+updates are checked, not every start. This path was checked with stub `uv`
+and `python` scripts on Linux, not on a Mac.
+
 ## Standalone apps and publishing a version
 
 The ready-to-run apps (Windows, macOS Apple Silicon, macOS Intel) are built by

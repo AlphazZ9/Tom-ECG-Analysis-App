@@ -37,6 +37,9 @@ recordings concerned before comparing them with older exports.
 - **`--self-test`** (P1-5): the app checks it can start and compute
   (libraries, a detection, worker processes, the main window); run on every
   app the build makes.
+- **macOS launcher**: after installing, checks that Python's Tk is 8.6;
+  on Tk 9 (20–40× slower drawing on macOS) it reinstalls Python once, then
+  stops with a message. Not yet tried on a real Mac.
 - [Troubleshooting](docs/TROUBLESHOOTING.md) (English) /
   [Dépannage](docs/DEPANNAGE.md) (French), and how to uninstall in the
   READMEs.
