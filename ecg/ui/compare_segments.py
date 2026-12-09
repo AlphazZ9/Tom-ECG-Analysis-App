@@ -1957,7 +1957,7 @@ class CompareSegmentsMixin:
         plot_card = ctk.CTkFrame(body, fg_color=CARD, corner_radius=0, height=_GROUP_PLOT_H)
         plot_card.pack_propagate(False)
         slot = CanvasSlot(plot_card, _GROUP_FIG_SIZE[0], _GROUP_FIG_SIZE[1], toolbar=False,
-                          placeholder="")
+                          placeholder="", needs_recording=False)
         # Listed with the app's figures: a draw deferred while the tab was
         # hidden is made when it is shown (_flush_shown_slots).
         slots = getattr(self, "_slots", None)

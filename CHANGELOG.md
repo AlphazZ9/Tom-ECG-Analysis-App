@@ -45,6 +45,13 @@ recordings concerned before comparing them with older exports.
   READMEs.
 
 ### Fixed
+- Empty figures say the first step still to do (open a recording, find the R
+  peaks), then the button that fills them; messages that named a former
+  **Analyze** button now say **Analyze all**.
+- Header file chip: interface font, a long name cut in its middle
+  (`bench…mat`) with the full name and folder on hover, and kept readable
+  at 1280 px (the progress area gives way first). The *Detectors agree*
+  note wraps instead of being cut.
 - No silent error handler left that hid a result or a bug (#45): failures are
   shown or logged.
 

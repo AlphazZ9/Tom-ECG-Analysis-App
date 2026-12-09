@@ -154,7 +154,7 @@ class ParamsDialogMixin:
 
         # ── ARTIFACTS ─────────────────────────────────────────────────────
         f4 = _sec("⚠️  Artifacts", ORANGE)
-        dlg_artifact = _row_switch(f4, "Auto-correct when you click Analyze (OFF by default)", "sw_artifact")
+        dlg_artifact = _row_switch(f4, "Auto-correct when you click Analyze all (OFF by default)", "sw_artifact")
         ctk.CTkLabel(
             f4,
             text="OFF recommended — use 'Review Artifacts' button for full interactive control.\n"

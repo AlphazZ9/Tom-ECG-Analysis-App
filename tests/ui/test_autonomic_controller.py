@@ -242,7 +242,7 @@ def test_invalid_entries_do_not_compute(monkeypatch, field, value):
 def test_too_few_peaks_or_none():
     app, statuses = _stub_app(None)
     app.analysis_ctrl.compute_autonomic()
-    assert statuses[-1] == ("No peaks yet — click Analyze first.", RED)
+    assert statuses[-1] == ("No peaks yet — click Analyze all first.", RED)
     app, statuses = _stub_app(_peaks([120.0] * 5))
     app.analysis_ctrl.compute_autonomic()
     assert app.analysis.autonomic_result is None and "Not enough peaks" in statuses[-1][0]

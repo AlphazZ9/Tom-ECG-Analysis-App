@@ -53,7 +53,11 @@ _STATUS_LINES = (("lbl_freq_status", "frequency"), ("lbl_nonlin_status", "nonlin
 _SHELL_REFRESHES = ("_refresh_tab_states", "_refresh_context_strip", "_refresh_quality_live",
                     "_refresh_time_banner", "_refresh_morphology", "_refresh_events_readout",
                     "_refresh_status_lines", "_update_topbar_filename", "_refresh_report",
-                    "_refresh_compare_if_open")
+                    "_refresh_compare_if_open", "_refresh_empty_states")
+
+# Empty states (CanvasSlot.prerequisite): the first step still to do.
+EMPTY_NO_RECORDING = "Open a recording to start: Open, top right"
+EMPTY_NO_PEAKS = "Find the R peaks first: Detect Peaks or Analyze all, top right"
 
 TONE_HEAD = "head"
 TONE_NORMAL = "normal"
@@ -405,6 +409,30 @@ class ContextStripMixin:
                 getattr(self, name)()
             except Exception as exc:
                 log.debug("shell refresh %s skipped: %s", name, exc, exc_info=True)
+
+    def _empty_state_hint(self: ECGApp) -> "Optional[str]":
+        """What an empty figure says while a step before its own is missing:
+        no recording open, or no R peaks yet. None once both are there (each
+        figure then names its own action)."""
+        if getattr(self.signal, "raw", None) is None:
+            return EMPTY_NO_RECORDING
+        rp = self.detection.rpeaks_ok
+        if rp is None or len(rp) == 0:
+            return EMPTY_NO_PEAKS
+        return None
+
+    def _refresh_empty_states(self: ECGApp) -> None:
+        """Empty figures redrawn when that hint changes (a file opened, peaks
+        found or cleared); nothing to do on the other ticks."""
+        hint = self._empty_state_hint()
+        if hint == getattr(self, "_empty_hint_shown", "unset"):
+            return
+        self._empty_hint_shown = hint
+        for slot in list(self._slots.values()):
+            try:
+                slot.refresh_placeholder()
+            except Exception as exc:
+                log.debug("empty state not refreshed: %s", exc)
 
     def _refresh_compare_if_open(self: ECGApp) -> None:
         if self.tabs.get() == TAB_COMPARE:

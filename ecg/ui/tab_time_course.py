@@ -352,7 +352,7 @@ class TabTimeCourseMixin:
             "of Candia-Rivera et al. 2025, one window per beat) use the Autonomic mode.")
         self.btn_roll_compute = self._windowed_compute_button(bar, self._compute_rolling_hrv)
         self.lbl_roll_status = ctk.CTkLabel(
-            bar, text="  Click Analyze first", font=FONT_SMALL, text_color=MUTED, anchor="w")
+            bar, text="  Click Analyze all first", font=FONT_SMALL, text_color=MUTED, anchor="w")
         self.lbl_roll_status.pack(side="left", padx=SPACE_M)  # type: ignore[union-attr]
 
         metrics_bar = ctk.CTkFrame(parent, fg_color="transparent")

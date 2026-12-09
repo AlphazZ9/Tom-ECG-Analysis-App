@@ -236,6 +236,8 @@ class ECGApp(
         # Tabs whose widgets nothing else reads are built when first opened:
         # their builders wait here (ecg.ui.tab_time_course._on_main_tab_changed).
         self._lazy_tabs: "dict[str, object]" = {}
+        # An empty figure says what is missing first (no file, no peaks).
+        CanvasSlot.prerequisite = self._empty_state_hint
         CanvasSlot.building = True
         try:
             self._build_tabs_content()

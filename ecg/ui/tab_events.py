@@ -121,7 +121,7 @@ class TabEventsMixin:
         self.lbl_arr_baseline.pack(side="top", fill="x")
         self.lbl_arrhythmia_status = ctk.CTkLabel(
             info, text=("  Click Classify events" if getattr(self, "_results", None) is not None
-                        else "  Click Analyze first"), height=18,
+                        else "  Click Analyze all first"), height=18,
             font=FONT_SMALL, text_color=MUTED, anchor="w")
         self.lbl_arrhythmia_status.pack(side="top", fill="x")  # type: ignore[union-attr]
         self.lbl_arr_stale = ctk.CTkLabel(

@@ -514,7 +514,7 @@ def test_a_new_file_empties_epochs_and_sliding():
     assert app.analysis.windowed_view == {}
     _assert_epochs_empty(app, texts, store)
     assert texts["rolling"] == "" and "rolling" not in store
-    assert app.lbl_roll_status.text == "  Click Analyze first"
+    assert app.lbl_roll_status.text == "  Click Analyze all first"
     assert app._slots["rolling_hrv"].draw_fn is None
 
 

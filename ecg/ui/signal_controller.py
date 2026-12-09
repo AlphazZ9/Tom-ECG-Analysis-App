@@ -616,7 +616,7 @@ class SignalController:
         then_analyze=True (set by run_analysis() when Analyze is clicked
         with no peaks yet) chains straight into Core Analysis once
         detection succeeds, instead of leaving the user to notice peaks
-        are ready and click Analyze again.
+        are ready and click Analyze all again.
         """
         if not self.app.signal.filepath:
             # Nothing loaded yet -- open the file picker directly rather
@@ -938,7 +938,7 @@ class SignalController:
         else:
             self.app._set_status(
                 f"Signal ready — {n} peaks  |  {dur:.0f} s  |  {fs} Hz  "
-                f"→ adjust threshold then click Analyze.{edits_note}",
+                f"→ adjust threshold then click Analyze all.{edits_note}",
                 ORANGE if kept else GREEN)
         self.app.tabs.set(TAB_DETECTION)
         self.app._update_ann_count()   # refresh count (annotations persist across re-detect)
@@ -1053,7 +1053,7 @@ class SignalController:
                 text=label_txt, text_color=color)
 
         self.app._set_status(
-            "Analysis window updated — click Analyze to refresh.", BLUE)
+            "Analysis window updated — click Analyze all to refresh.", BLUE)
         self._flag_autonomic_window()
 
     def _flag_autonomic_window(self) -> None:
@@ -1428,19 +1428,19 @@ class SignalController:
         # ── 7. Per-tab status labels ──────────────────────────────────────
         if self.app.lbl_freq_status is not None:
             self.app.lbl_freq_status.configure(  # type: ignore[union-attr]
-                text="  Click Analyze first", text_color=MUTED)
+                text="  Click Analyze all first", text_color=MUTED)
         if self.app.lbl_nonlin_status is not None:
             self.app.lbl_nonlin_status.configure(  # type: ignore[union-attr]
-                text="  Click Analyze first", text_color=MUTED)
+                text="  Click Analyze all first", text_color=MUTED)
         if self.app.lbl_ivl_status is not None:
             self.app.lbl_ivl_status.configure(  # type: ignore[union-attr]
-                text="  Click Analyze first", text_color=MUTED)
+                text="  Click Analyze all first", text_color=MUTED)
         if self.app.lbl_arrhythmia_status is not None:
             self.app.lbl_arrhythmia_status.configure(  # type: ignore[union-attr]
-                text="  Click Analyze first", text_color=MUTED)
+                text="  Click Analyze all first", text_color=MUTED)
         if self.app.lbl_roll_status is not None:
             self.app.lbl_roll_status.configure(  # type: ignore[union-attr]
-                text="  Click Analyze first", text_color=MUTED)
+                text="  Click Analyze all first", text_color=MUTED)
 
         # ── 8. Textboxes ──────────────────────────────────────────────────
         for tb_attr in ("txt_rr", "txt_td", "txt_fd", "txt_nl"):

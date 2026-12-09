@@ -225,9 +225,9 @@ def test_labels_describe_the_analysed_window_and_a_computed_spectrum():
 
 def test_labels_untouched_without_results():
     app, _ = _stub_app(np.arange(0, 100 * 240, 240))
-    app.lbl_freq_status.text = "  Click Analyze first"
+    app.lbl_freq_status.text = "  Click Analyze all first"
     AnalysisController(app).refresh_result_labels()
-    assert app.lbl_freq_status.text == "  Click Analyze first"
+    assert app.lbl_freq_status.text == "  Click Analyze all first"
 
 
 # ── run_freq continuation (auto epochs) ───────────────────────────────────

@@ -366,11 +366,11 @@ def test_nonlinear_is_dropped_silently_when_the_file_changes_mid_run(monkeypatch
 
     def change_file():
         app._generation += 1
-        app.lbl_nonlin_status.text = "  Click Analyze first"
+        app.lbl_nonlin_status.text = "  Click Analyze all first"
     _edit_while_running(app, change_file)
     app.analysis_ctrl.run_nonlinear()
     assert app.analysis.results["hrv_nonlin"].empty
-    assert app.lbl_nonlin_status.text == "  Click Analyze first"
+    assert app.lbl_nonlin_status.text == "  Click Analyze all first"
 
 
 def test_frequency_stale_stops_the_chain(monkeypatch, recording):
@@ -580,7 +580,7 @@ def test_dropped_results_clear_labels_boxes_and_buttons():
     PlotController(app).reset_hrv_readouts()
     assert all(b.text == "" for b in boxes.values())
     for lbl in (app.lbl_freq_status, app.lbl_nonlin_status, app.lbl_ivl_status):
-        assert lbl.text == "  Click Analyze first"
+        assert lbl.text == "  Click Analyze all first"
     assert disabled == [(False, ("btn_run_freq", "btn_run_nonlin", "btn_run_dfa", "btn_run_ivl"))]
     assert not app.ui.running_modules
 

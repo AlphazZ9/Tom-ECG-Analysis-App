@@ -74,7 +74,7 @@ class TabHrvMixin:
         return hdr, body
 
     def _rhythm_plot_card(self: ECGApp, parent, height: int, slot: str, width_in: float,
-                          placeholder: str = "Click Analyze to display") -> ctk.CTkFrame:
+                          placeholder: str = "Click Analyze all to display") -> ctk.CTkFrame:
         """A fixed-height card holding the figure of *slot*: inside a scrolling
         page a figure has no available height to fit."""
         card = ctk.CTkFrame(parent, fg_color=CARD, corner_radius=0, height=height)
@@ -225,7 +225,7 @@ class TabHrvMixin:
         )
         self.btn_run_freq.pack(side="left")  # type: ignore[union-attr]
         self.lbl_freq_status = ctk.CTkLabel(
-            right, text="  Click Analyze first", font=FONT_SMALL, text_color=MUTED,
+            right, text="  Click Analyze all first", font=FONT_SMALL, text_color=MUTED,
             anchor="w", justify="left", wraplength=int(520 * scale))
         self.lbl_freq_status.pack(fill="x")  # type: ignore[union-attr]
         self._rhythm_plot_card(right, 360, "psd", 7.0).pack(fill="x")
@@ -266,7 +266,7 @@ class TabHrvMixin:
             "4 h, 40 min for 24 h). Analyze or Recompute Non-linear clears it.")
 
         self.lbl_nonlin_status = ctk.CTkLabel(
-            sec, text="  Click Analyze first", font=FONT_SMALL, text_color=MUTED,
+            sec, text="  Click Analyze all first", font=FONT_SMALL, text_color=MUTED,
             anchor="w", justify="left", wraplength=int(1000 * THEME.font_scale))
         self.lbl_nonlin_status.grid(row=1, column=0, sticky="ew")  # type: ignore[union-attr]
         self._rhythm_labels["nonlinear_basis"] = ctk.CTkLabel(

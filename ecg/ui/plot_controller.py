@@ -1104,7 +1104,7 @@ class PlotController:
         the Detection tab's own RR/HR/Quality mini-strip already updates
         live on every peak add/remove/threshold change; this brings the
         HRV tab's full tachogram in line instead of it going blank
-        ("Run analysis to display") until the next Analyze click.
+        ("Click Analyze all to display") until the next Analyze click.
         Deliberately narrow in scope: only RR/HR/the histogram refresh
         this way -- SDNN/RMSSD/frequency-domain/etc. still require
         Analyze, since those are materially more expensive to recompute
@@ -2628,7 +2628,7 @@ class PlotController:
         Called on new file load so labels from the previous analysis
         (e.g. "Done LFn=25.0%") don't persist after loading a new file.
         """
-        _neutral = "  Click Analyze first"
+        _neutral = "  Click Analyze all first"
         if self.app.lbl_freq_status is not None:
             self.app.lbl_freq_status.configure(text=_neutral, text_color=PLOT["muted"])  # type: ignore[union-attr]
         if self.app.lbl_nonlin_status is not None:
@@ -2639,10 +2639,10 @@ class PlotController:
         lbl_arr = getattr(self.app, "lbl_arrhythmia_status", None)
         # Still true of the events kept on screen (as for Sliding below).
         if lbl_arr is not None and getattr(self.app.analysis, "arrhythmia_run", None) is None:
-            lbl_arr.configure(text="  Click Analyze first", text_color=PLOT["muted"])
+            lbl_arr.configure(text="  Click Analyze all first", text_color=PLOT["muted"])
         lbl_roll = getattr(self.app, "lbl_roll_status", None)
         if lbl_roll is not None and self.app.analysis.rolling_hrv_df is None:
-            lbl_roll.configure(text="  Click Analyze first", text_color=PLOT["muted"])
+            lbl_roll.configure(text="  Click Analyze all first", text_color=PLOT["muted"])
         lbl_auto = getattr(self.app, "lbl_auto_status", None)
         if lbl_auto is not None:
             lbl_auto.configure(text=self.app.analysis_ctrl.AUTONOMIC_IDLE_TEXT,
@@ -2658,7 +2658,7 @@ class PlotController:
         for attr in ("lbl_freq_status", "lbl_nonlin_status", "lbl_ivl_status"):
             lbl = getattr(self.app, attr, None)
             if lbl is not None:
-                lbl.configure(text="  Click Analyze first", text_color=PLOT["muted"])
+                lbl.configure(text="  Click Analyze all first", text_color=PLOT["muted"])
         for attr in ("txt_rr", "txt_td", "txt_fd", "txt_nl"):
             box = getattr(self.app, attr, None)
             if box is not None:

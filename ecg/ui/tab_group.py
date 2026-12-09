@@ -512,7 +512,7 @@ class TabGroupMixin:
         plot_card.pack(fill="x")
         plot_card.pack_propagate(False)
         slot = CanvasSlot(plot_card, FIG_SIZE[0], FIG_SIZE[1], toolbar=False,
-                          placeholder="Open a group table")
+                          placeholder="Open a group table", needs_recording=False)
         # Listed with the app's figures, so that a draw deferred while the tab
         # was hidden is made when it is shown (_flush_shown_slots).
         slots = getattr(self, "_slots", None)

@@ -45,6 +45,22 @@ QUALITY_PLOT_MIN_H = 70
 log = logging.getLogger("ecg")
 
 
+
+def _wrap_beside(value, note) -> None:
+    """Wrap *note* to the width its row leaves beside *value* (read once the
+    layout is settled: the row's first sizes are not its last)."""
+    def _apply() -> None:
+        try:
+            room = note.master.winfo_width() - value.winfo_width() - 6 - 4
+            if room > 40 and note.cget("wraplength") != room:
+                note.configure(wraplength=room)
+        except (tk.TclError, ValueError) as exc:
+            log.debug("note wrap: %s", exc)
+    try:
+        note.after_idle(_apply)
+    except tk.TclError as exc:
+        log.debug("note wrap: %s", exc)
+
 class TabDetectionMixin:
     """ECGApp Signal & Detection tab construction."""
 
@@ -421,6 +437,9 @@ class TabDetectionMixin:
                                justify="left", height=22)
             sub.pack(side="left", padx=(6, 0))
             val.sub_label = sub
+            # A note longer than the room beside the value ("run Check
+            # agreement" in a narrow panel) wraps under itself, never cut.
+            vrow.bind("<Configure>", lambda _e, v=val, s=sub: _wrap_beside(v, s), add="+")
             self._quality_vals[key] = val
         # The mockup has four cells; the auto-correction (also stated in the
         # context strip) is one line under them.
@@ -517,7 +536,7 @@ class TabDetectionMixin:
         self.btn_review_quality = self.btn_review_art
         self._bind_hover_tip(self.btn_review_art,
                              "Detect + review every artifact. Click Detect Peaks first.")
-        self.sw_artifact = self._switch(actions, "Auto-correct artifacts on Analyze",
+        self.sw_artifact = self._switch(actions, "Auto-correct artifacts on Analyze all",
                                         dict(padx=0), default_on=False)
         self._bind_hover_tip(self.sw_artifact, "OFF by default — use Review for full control")
         self.btn_check_agreement = ctk.CTkButton(

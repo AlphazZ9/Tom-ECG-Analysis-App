@@ -346,7 +346,7 @@ class AnalysisController:
         if self.app.analysis.results is not None and not self._basis_moved(basis):
             return False
         log.info("%s: stale result discarded (peaks or window changed)", what)
-        text = f"{what} discarded — peaks or window changed while it ran: click Analyze"
+        text = f"{what} discarded — peaks or window changed while it ran: click Analyze all"
         lbl = getattr(self.app, label_attr, None)
         if lbl is not None:
             lbl.configure(text=f"  {text}", text_color=ORANGE)
@@ -551,7 +551,7 @@ class AnalysisController:
 
     def run_arrhythmia_analysis(self) -> None:
         if self.app.detection.rpeaks_ok is None or self.app.signal.fs is None:
-            self.app._set_status("Click Analyze first.", RED)
+            self.app._set_status("Click Analyze all first.", RED)
             return
 
         rpeaks = self.app._windowed_peaks()
@@ -1221,7 +1221,7 @@ class AnalysisController:
         self.app._run_detection(float(self.app.sl_thr.get()))  # type: ignore[union-attr]
         self.app._draw_arr_detail()
         self.app._draw_detail(self.app.ui.nav_pos)
-        self.app._set_status(msg + "  — click Analyze to refresh HRV", ORANGE)
+        self.app._set_status(msg + "  — click Analyze all to refresh HRV", ORANGE)
         self.app._update_undo_btns()
 
     def on_arr_scroll(self, event) -> None:
@@ -1396,12 +1396,12 @@ class AnalysisController:
         self._blank_windowed_view("txt_rolling", "rolling_hrv")
         lbl = getattr(self.app, "lbl_roll_status", None)
         if lbl is not None:
-            lbl.configure(text="  Click Analyze first", text_color=MUTED)
+            lbl.configure(text="  Click Analyze all first", text_color=MUTED)
 
     def compute_rolling_hrv(self) -> None:
         """Compute sliding-window HRV and render the timeline plot."""
         if self.app.detection.rpeaks_ok is None or self.app.signal.fs is None:
-            self.app._set_status("Click Analyze first.", RED)
+            self.app._set_status("Click Analyze all first.", RED)
             return
 
         try:
@@ -1883,7 +1883,7 @@ class AnalysisController:
         draw the Autonomic view. *then* runs once a result has landed."""
         app = self.app
         if app.detection.rpeaks_ok is None or app.signal.fs is None:
-            app._set_status("No peaks yet — click Analyze first.", RED)
+            app._set_status("No peaks yet — click Analyze all first.", RED)
             return
         w_pairs = getattr(app, "ent_auto_minpairs", None)
         try:
@@ -2137,7 +2137,7 @@ class AnalysisController:
             log.info("Analyze: stale result discarded (peaks changed)")
             self._drop_analysis_landing()
             self.app._set_status(
-                "Analyze discarded — peaks changed while it ran: click Analyze", ORANGE)
+                "Analyze discarded — peaks changed while it ran: click Analyze all", ORANGE)
             return
         # ── Atomic state update (main thread) ────────────────────────────────
         self.app.analysis.results         = bundle["results"]
@@ -2222,7 +2222,7 @@ class AnalysisController:
             # Frequency-domain HRV runs automatically as part of Analyze
             # rather than needing its own click -- a Welch PSD over a few
             # hundred RR intervals is cheap, and it used to be the single most common
-            # "click Analyze, then immediately click Freq HRV too" sequence
+            # "click Analyze all, then immediately click Freq HRV too" sequence
             # in the app.
             #
             # Deliberately sequenced AFTER _draw_core_results's own chain
@@ -2280,7 +2280,7 @@ class AnalysisController:
         them while this async job is still running is refused by the busy
         guard."""
         if self.app.analysis.results is None or self.app.detection.rpeaks_ok is None:
-            messagebox.showwarning("Not ready", "Click Analyze first.")
+            messagebox.showwarning("Not ready", "Click Analyze all first.")
             return
         rp = self.app._windowed_peaks()
         if rp is None or len(rp) < 5:
@@ -2377,7 +2377,7 @@ class AnalysisController:
         *then* (optional, no arguments) runs once the rendering chain has
         finished, as for run_freq: the last steps of an Analyze."""
         if self.app.analysis.results is None or self.app.detection.rpeaks_ok is None:
-            messagebox.showwarning("Not ready", "Click Analyze first.")
+            messagebox.showwarning("Not ready", "Click Analyze all first.")
             return
         rp = self.app._windowed_peaks()
         if rp is None or len(rp) < 5:
@@ -2567,7 +2567,7 @@ class AnalysisController:
     def run_intervals(self) -> None:
         """Compute interval delineation (PR/QRS/QT/QTc) for every beat."""
         if self.app.analysis.results is None or self.app.signal.filtered is None or self.app.detection.rpeaks_ok is None:
-            messagebox.showwarning("Not ready", "Click Analyze first.")
+            messagebox.showwarning("Not ready", "Click Analyze all first.")
             return
         rp = self.app._windowed_peaks()
         if rp is None or len(rp) < 5:

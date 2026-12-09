@@ -307,7 +307,7 @@ def test_no_selection_leaves_an_empty_zoom_and_no_events_the_prompt():
     ctrl = PlotController(app)
     ctrl.reset_result_plots()
     ctrl.reset_tab_status_labels()
-    assert app.lbl_arrhythmia_status.text == "  Click Analyze first"
+    assert app.lbl_arrhythmia_status.text == "  Click Analyze all first"
     assert app._slots["arr_ribbon"]._draw_fn is None
 
 

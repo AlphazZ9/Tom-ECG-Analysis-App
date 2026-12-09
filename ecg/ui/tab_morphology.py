@@ -381,7 +381,7 @@ class TabMorphologyMixin:
             wraplength=int(420 * THEME.font_scale))
         self.lbl_ivl_measured.grid(row=2, column=0, sticky="ew", pady=(SPACE_S, 0))
         self.lbl_ivl_status = ctk.CTkLabel(
-            col, text="  Click Analyze first", font=FONT_SMALL, text_color=MUTED,
+            col, text="  Click Analyze all first", font=FONT_SMALL, text_color=MUTED,
             anchor="w", justify="left", wraplength=int(420 * THEME.font_scale))
         self.lbl_ivl_status.grid(row=3, column=0, sticky="ew")
         self.lbl_ivl_stale = ctk.CTkLabel(
@@ -463,7 +463,7 @@ class TabMorphologyMixin:
         self._morph_dist.pack(fill="x", padx=CARD_PAD, pady=(0, CARD_PAD))
         for slot, w, h, px, placeholder in (
                 ("intervals", 14, 6.0, 380, "Click Measure intervals to display"),
-                ("beat_dist", 14, 4.0, 280, "Click Analyze to display")):
+                ("beat_dist", 14, 4.0, 280, "Click Analyze all to display")):
             holder = ctk.CTkFrame(self._morph_dist, fg_color=PANEL, corner_radius=0,
                                   height=int(px * THEME.font_scale))
             holder.pack(side="top", fill="x", pady=(SPACE_XS, 0))
