@@ -47,7 +47,9 @@ def _app(root, x, pk, t0=100.0):
     from ecg.ui.tab_breathing import BreathingTabMixin
 
     class App(BreathingTabMixin):
-        pass
+        # The shell's state label beside a compute button (ContextStripMixin).
+        def _add_compute_state(self, btn, source):
+            self.compute_states = getattr(self, "compute_states", []) + [(btn, source)]
     app = App()
     page = ctk.CTkFrame(root)
     page.pack(fill="both", expand=True)
