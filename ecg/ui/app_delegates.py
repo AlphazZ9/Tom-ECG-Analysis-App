@@ -24,9 +24,8 @@ from ecg.io.session import session_exists, load_rr_series
 from ecg.io.db import _DB_AVAILABLE, get_notes, set_notes, recent_recordings
 from ecg.ui.theme import (
     BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, LIGHT, RED, BLUE, GREEN,
-    ORANGE, GREEN_DARK, SPACE_XS, SPACE_S, SPACE_M, SPACE_L, FONT_LABEL,
-    FONT_SMALL, FONT_KPI_LABEL, FONT_BTN_PRIMARY, FONT_BTN_SEC,
-    FONT_SIDEBAR_HDR, FONT_CARD_TITLE,
+    ORANGE, SPACE_XS, SPACE_S, SPACE_M, SPACE_L, FONT_LABEL,
+    FONT_SMALL, FONT_KPI_LABEL, FONT_SIDEBAR_HDR, FONT_CARD_TITLE,
 )
 from ecg.ui.theme import button_style
 from ecg.ui.theme import toggle_style

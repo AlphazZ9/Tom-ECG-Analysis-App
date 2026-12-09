@@ -14,12 +14,11 @@ from ecg.core.analysis import RR_ASYMMETRY_TEXT
 from ecg.core.metric_table import MetricTable
 from ecg.core.models import MouseECG
 from ecg.ui.theme import (
-    THEME, BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, BLUE, BLUE_HOVER, PURPLE,
-    PURPLE_DARK, SPACE_XS, SPACE_S, SPACE_M, FONT_SECTION_HDR, FONT_LABEL, FONT_SMALL,
-    FONT_MONO, FONT_BTN_SEC, FONT_SIDEBAR_HDR, FONT_HINT,
+    THEME, BG, CARD, BORDER, BORDER2, TEXT, MUTED, BLUE, SPACE_XS, SPACE_S, SPACE_M, FONT_SECTION_HDR, FONT_LABEL, FONT_SMALL,
+    FONT_MONO, FONT_HINT,
 )
 from ecg.ui.theme import (
-    BG, CARD, card_style, FONT_SECTION_HDR, FONT_KPI_HERO, PAGE_PAD_X, PAGE_PAD_Y, PAGE_GAP, CARD_PAD,
+    card_style, FONT_KPI_HERO, PAGE_PAD_X, PAGE_PAD_Y, PAGE_GAP, CARD_PAD,
 )
 from ecg.ui.theme import input_style
 from ecg.ui.theme import button_style, toggle_style

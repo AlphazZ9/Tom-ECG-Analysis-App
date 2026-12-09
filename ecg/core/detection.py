@@ -211,7 +211,6 @@ def _snap_to_r(
         # No clear local max: prefer the max in the left half (avoid selecting a
         # possible J-wave that tends to be after the true R). If left half is
         # empty, use global max in window.
-        mid = lo + max(0, (approx_i - lo))
         left_lo = lo
         left_hi = min(hi, approx_i + 1)
         if left_hi > left_lo:
@@ -1478,7 +1477,6 @@ def _composite_qrs_score(
         hi = min(n_energy, int(p) + align_search_samples + 1)
         idx_in_energy[i] = lo + int(np.argmax(energy[lo:hi]))
     persistence_frac = persistence[idx_in_energy] / float(n_scales_total)
-    z_energy = _zscore_mad(energy[idx_in_energy])
     z_prom   = _zscore_mad(prominences)
 
     morph = _extended_morphology_descriptors(peaks, signal, fs, prominences)
@@ -1760,7 +1758,6 @@ def detect_peaks_wavelet(
     # chaque échantillon) ; c'est le score composite ci-dessous, calculé
     # APRÈS snap, qui fait la discrimination réelle en fusionnant 8
     # descripteurs au lieu de les tester un par un.
-    width_min_samples = max(1, int(round(scale_center * 0.5)))
     min_dist = max(1, int(peak_distance_ms / 1000.0 * fs))
 
     peaks_e, _ = find_peaks(energy, height=thresh, distance=min_dist)

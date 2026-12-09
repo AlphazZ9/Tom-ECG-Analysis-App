@@ -663,7 +663,7 @@ def event_table_text(el: EventLockedResult, width: int = 100) -> str:
                 f"  {KEY_UNITS[k]}{note}")
 
     tests = within_recording_tests(el)
-    lines += ["", f"  WITHIN-RECORDING WILCOXON  (descriptive only — the events of ONE animal)",
+    lines += ["", "  WITHIN-RECORDING WILCOXON  (descriptive only — the events of ONE animal)",
               f"      {'series':<9}{'n':>4}{'median Δ':>12}{'z':>8}{'p':>11}{'p(z)':>11}"
               f"{'p (Bonf.)':>12}"]
     for _, r in tests.iterrows():

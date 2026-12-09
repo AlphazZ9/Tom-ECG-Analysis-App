@@ -14,19 +14,15 @@ from typing import Any, Optional, TYPE_CHECKING
 import customtkinter as ctk  # type: ignore[import-untyped]
 import tkinter as tk
 from tkinter import filedialog, messagebox
-import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 import numpy as np
 
 from ecg.ui.plots import style_axes
-from ecg.core.wave_template import WaveTemplate, _mouse_demo_beat, detect_waves_on_beat
+from ecg.core.wave_template import WaveTemplate, _mouse_demo_beat
 from ecg.ui.theme import (
-    BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, LIGHT,
-    RED, RED_LIGHT, BLUE, GREEN, ORANGE, PLOT,
-    BLUE_DARK, CORAL, TEAL, PURPLE_DARK,
-    FONT_LABEL, FONT_SMALL, FONT_BTN_PRIMARY, FONT_BTN_SEC,
-    FONT_HINT,
+    BG, MUTED, RED_LIGHT, PLOT,
+    BLUE_DARK, CORAL, TEAL, FONT_HINT,
 )
 from ecg.ui.theme import button_style
 

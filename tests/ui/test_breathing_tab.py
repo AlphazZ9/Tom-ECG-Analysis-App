@@ -401,7 +401,7 @@ def test_the_possible_breath_by_keyboard(root):
 
 def test_around_events_and_the_hr_swing_tile(root, tmp_path):
     # 1 Hz breathing, 2 Hz for 20 s after each of three stimulations
-    parts, off, xs, pks, onsets = [], 0, [], [], []
+    off, xs, pks, onsets = 0, [], [], []
     for i, (dur, hz) in enumerate([(40, 1.0), (20, 2.0), (40, 1.0), (20, 2.0), (40, 1.0),
                                    (20, 2.0), (40, 1.0)]):
         x, pk, _t = _trace(dur=float(dur), breath_hz=hz, seed=i)
@@ -525,7 +525,6 @@ def test_a_wide_trace_is_drawn_from_min_and_max():
 
 
 def test_a_noise_stretch_finds_the_breaths_again_without_it(root):
-    from ecg.experimental import respiration as resp
     x, pk, _t_b = _trace(dur=40.0)
     app = _app(root, x, pk)
     app.analysis.breathing_review = []

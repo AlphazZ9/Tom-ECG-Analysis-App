@@ -21,7 +21,7 @@ import tkinter as tk
 
 from ecg.core.models import (
     MouseECG, ArrhythmiaEvent, QTC_FORMULA_LABELS, normalize_qtc_formula,
-    PREMATURE_KINDS, event_kind_label,
+    event_kind_label,
 )
 from ecg.core.models import reported_interval_columns
 from ecg.core.detection import (
@@ -56,8 +56,7 @@ from ecg.ui.theme import (
     PLOT, RED, RED_MID, RED_LIGHT, AMBER, BLUE, BLUE_DARK, BLUE_MID,
     GREEN, GREEN_DARK, GREEN_MID, ORANGE, ORANGE_DARK, ORANGE_DEEP,
     PURPLE, CORAL, NAVY, GRAY_LIGHT, CYAN_BRIGHT, MUTED, TEXT, LIGHT,
-    CARD, BORDER, BORDER2, NK_AVAILABLE, nk,
-    FONT_SIDEBAR_HDR, FONT_BADGE, FONT_HINT, FONT_SUBSECTION, FONT_KPI_LABEL,
+    CARD, BORDER, BORDER2, NK_AVAILABLE, FONT_SIDEBAR_HDR, FONT_BADGE, FONT_HINT, FONT_SUBSECTION, FONT_KPI_LABEL,
     FONT_SMALL,
     SPACE_XS, SPACE_S, SPACE_L,
 )

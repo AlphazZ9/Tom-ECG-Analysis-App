@@ -28,16 +28,15 @@ from ecg.ui.freshness import NOT_COMPUTED, UP_TO_DATE, ModuleFreshness, stale_ba
 from ecg.ui.tabbar import STATE_GLYPHS, state_color
 from ecg.ui.widgets import autohide_scrollbar
 from ecg.ui.theme import (
-    THEME, BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, ORANGE, GREEN, RED, PURPLE, BLUE,
-    PURPLE_DARK, SPACE_XS, SPACE_S, SPACE_M, SPACE_L, FONT_LABEL, FONT_SMALL,
-    FONT_BTN_PRIMARY, FONT_BTN_SEC, FONT_SIDEBAR_HDR, FONT_HINT, FONT_SECTION_HDR,
+    THEME, BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, ORANGE, GREEN, RED, BLUE,
+    SPACE_XS, SPACE_S, SPACE_M, SPACE_L, FONT_LABEL, FONT_SMALL,
+    FONT_HINT, FONT_SECTION_HDR,
 )
 from ecg.ui.theme import (
-    BG, CARD, HAIRLINE, RADIUS, card_style, button_style, FONT_BODY, FONT_SECTION_HDR,
-    PAGE_PAD_X, PAGE_PAD_Y, PAGE_GAP, CARD_PAD,
+    HAIRLINE, RADIUS, card_style, button_style, FONT_BODY, PAGE_PAD_X, PAGE_PAD_Y, PAGE_GAP, CARD_PAD,
 )
 from ecg.ui.theme import combo_style, input_style
-from ecg.ui.theme import button_style, disabled_style
+from ecg.ui.theme import disabled_style
 from ecg.ui.popover import help_button
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.tab_keys import TAB_MORPHOLOGY

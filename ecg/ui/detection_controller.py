@@ -29,7 +29,7 @@ from ecg.core.ml_detector import detect_peaks_ml, MLPeakModel, NoModelError
 from ecg.core.quality import sample_beat_corr, signal_quality
 from ecg.ui.ml_examples import NO_MODEL_STATUS
 from ecg.ui.theme import (
-    BLUE, BORDER, BORDER2, GREEN, LIGHT, MUTED, ORANGE, ORANGE_DEEP, RED,
+    BLUE, BORDER, BORDER2, GREEN, LIGHT, MUTED, ORANGE, RED,
 )
 from ecg.ui.theme import CYAN, toggle_style
 from ecg.ui.dialogs import MethodAgreementDialog

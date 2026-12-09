@@ -31,14 +31,13 @@ from ecg.core.analysis import interval_definitions_text
 from ecg.core.filtering import downsample_xy_for_display
 from ecg.core.wave_template import WaveTemplate
 from ecg.core.analysis import (
-    INTERVAL_DEFINITIONS_TEXT,
     ensemble_beats_used, ensemble_short_text,
     intervals_use_legacy_definitions, qt_beat_variability, qtc_rr_column,
     compute_beat_correlation, hrv_freq_is_legacy, hrv_freq_withheld_reason,
     rr_bounds_label, LEGACY_SPECTRAL_TEXT,
     rr_exclusion_text,
     rr_interval_series, rr_timeseries,
-    hrv_spectrum_gapped, spectral_withheld_reason, successive_valid_pairs, rr_asymmetry_indices,
+    hrv_spectrum_gapped, successive_valid_pairs, rr_asymmetry_indices,
     beat_quality_times,
     MIN_BEATS_SPECTRAL, band_mask, hrv_spectrum, mean_hr_bpm,
     spectral_band_metrics,
@@ -53,7 +52,7 @@ from ecg.ui.state import MIN_VIEW_WINDOW_S
 from ecg.ui.wave_editor import WaveTemplateMiniEditor
 from ecg.ui.theme import (
     THEME, PLOT, RED, AMBER, ORANGE, ORANGE_DARK,
-    CYAN, BLUE, BLUE_DARK, BLUE_MID, PURPLE, TEAL, TEAL_DARK,
+    CYAN, BLUE, BLUE_DARK, BLUE_MID, PURPLE, TEAL_DARK,
     BORDER2, RED_MID, MUTED, GRAY, GRAY_LIGHT, NAVY,
     GREEN, GREEN_DARK, PINK, AMBER_DARK, ARTIFACT_TYPE_COLOR,
 )
@@ -561,8 +560,6 @@ class PlotController:
         no_filter_mode  = self.app.signal.no_filter_mode
         signal_inverted = self.app.signal.inverted
         _ann_snap       = list(self.app.analysis.annotations)
-        hover_samp      = self.app.detection.hover_samp
-        hover_near      = self.app.detection.hover_samp_near
 
         def _in_view(idx: np.ndarray) -> np.ndarray:
             return (idx / fs >= t_start) & (idx / fs <= t_end)

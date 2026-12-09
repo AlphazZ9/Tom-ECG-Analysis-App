@@ -38,7 +38,7 @@ from ecg.ui.widgets import FamilyCombo, PillGroup, autohide_scrollbar
 from ecg.ui.theme import (
     BG, BORDER, BORDER2, CARD, GREEN, MUTED, ORANGE, RED, TEXT, THEME, BLUE, CARD_PAD,
     FONT_HINT, FONT_SECTION_HDR, FONT_SMALL, PAGE_GAP, PAGE_PAD_X, PAGE_PAD_Y, SPACE_M,
-    SPACE_S, SPACE_XS, button_style, card_style, combo_style, input_style, light_plot_theme, publication_style,
+    SPACE_S, SPACE_XS, button_style, card_style, combo_style, input_style, publication_style,
 )
 
 # Mixin of ECGApp: `self: ECGApp` shows pyright the whole app surface, so a

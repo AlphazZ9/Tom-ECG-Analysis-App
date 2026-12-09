@@ -13,7 +13,6 @@ One definition per metric, and non-linear HRV on every beat of the window:
   (no beat-level test), with a descriptive-only note.
 """
 import numpy as np
-import pandas as pd
 import pytest
 
 from ecg.core import analysis

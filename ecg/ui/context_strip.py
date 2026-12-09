@@ -27,8 +27,7 @@ from ecg.core.metric_table import MISSING, MetricTable, build_metric_table
 from ecg.ui.freshness import COMPUTING, NOT_COMPUTED, OUT_OF_DATE, UP_TO_DATE, combine_states
 from ecg.ui.tab_keys import TAB_COMPARE, TAB_DETECTION, TAB_MODULES, TAB_REPORT
 from ecg.ui.theme import (
-    THEME, BG, CARD, BORDER, BORDER2, TEXT, MUTED, BLUE, ORANGE, PURPLE, PURPLE_DARK,
-    SPACE_XS, SPACE_S, SPACE_M, FONT_SMALL, STRIP_BG, ACCENT_TEXT, WARN_TEXT, STRIP_EDGE,
+    THEME, CARD, BORDER, TEXT, MUTED, SPACE_XS, SPACE_S, STRIP_BG, ACCENT_TEXT, WARN_TEXT, STRIP_EDGE,
     input_style,
 )
 

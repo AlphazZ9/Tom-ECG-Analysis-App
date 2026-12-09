@@ -67,7 +67,7 @@ def test_rows_and_low_rate_refused():
 
 
 def test_auto_tune_settles_on_the_burst_band():
-    from ecg.experimental.respiration import BAND_HIGHS, BAND_LOWS, auto_tune
+    from ecg.experimental.respiration import BAND_LOWS, auto_tune
     x, pk, t_b = _trace(dur=90.0, seed=5)
     tu = auto_tune(x, FS, pk)
     assert tu.band[0] in BAND_LOWS and tu.band[1] <= 0.45 * FS

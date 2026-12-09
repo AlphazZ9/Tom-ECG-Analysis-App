@@ -13,10 +13,9 @@ import customtkinter as ctk  # type: ignore[import-untyped]
 import tkinter as tk
 from ecg.ui.freshness import stale_banner_text
 from ecg.ui.theme import (
-    THEME, BG, PANEL, BORDER, BORDER2, TEXT, MUTED, PLOT, BLUE, ORANGE,
-    BLUE_HOVER, SPACE_XS, SPACE_S, SPACE_M, SPACE_L, FONT_LABEL, FONT_SMALL,
-    FONT_KPI_LABEL, FONT_BTN_PRIMARY, FONT_BTN_SEC, FONT_SIDEBAR_HDR, FONT_HINT,
-    FONT_SUBSECTION,
+    THEME, BG, BORDER, BORDER2, TEXT, MUTED, PLOT, ORANGE,
+    SPACE_XS, SPACE_S, SPACE_M, SPACE_L, FONT_LABEL, FONT_SMALL,
+    FONT_HINT,
 )
 from ecg.ui.theme import (
     card_style, HAIRLINE, FONT_SECTION_HDR, PAGE_PAD_X, PAGE_PAD_Y, PAGE_GAP, CARD_PAD,

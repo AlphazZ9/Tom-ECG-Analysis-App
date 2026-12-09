@@ -1,0 +1,12 @@
+# ruff: error rules only (pyflakes F, syntax errors E9), run by the CI
+# (.github/workflows/tests.yml). Style is not checked.
+target-version = "py312"
+extend-exclude = ["docs/archive"]
+
+[lint]
+select = ["F", "E9"]
+
+[lint.per-file-ignores]
+# pytest: a fixture imported from another test module is redefined by the
+# argument of the test that uses it.
+"tests/**" = ["F811"]

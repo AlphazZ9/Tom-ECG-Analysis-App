@@ -34,7 +34,7 @@ from ecg.ui.plots import CanvasSlot
 from ecg.ui.tab_keys import TAB_BREATHING
 from ecg.ui.popover import Popover
 from ecg.ui.theme import (
-    BG, BLUE, BORDER, BORDER2, CARD, combo_style, FONT_BADGE, FONT_BTN_PRIMARY, FONT_HINT, FONT_MICRO, FONT_SMALL, MUTED,
+    BG, BLUE, BORDER2, combo_style, FONT_BADGE, FONT_HINT, FONT_SMALL, MUTED,
     ORANGE, PAGE_PAD_X, PAGE_PAD_Y, SPACE_S, TEXT, button_style, card_style, input_style,
     cell_style, FONT_KPI_LABEL, FONT_KPI_VALUE,
 )

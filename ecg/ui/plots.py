@@ -20,7 +20,6 @@ from typing import Optional, Any
 import numpy as np
 import matplotlib
 import matplotlib.figure
-from matplotlib.figure import Figure
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.backends._backend_tk import NavigationToolbar2Tk  # noqa: PLC2701
@@ -90,7 +89,7 @@ plt.rcParams.update({
 # Y-scale bar picks up the new theme instead of freezing at whichever one
 # was active when this module was first imported.
 try:
-    from ecg.ui.theme import BG, BORDER, BORDER2, TEXT, MUTED
+    from ecg.ui.theme import BG, BORDER2, TEXT, MUTED
     _BAR_BG     = PANEL
     _ENTRY_BG   = BG
     _ENTRY_FG   = TEXT

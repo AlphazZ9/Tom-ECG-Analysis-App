@@ -7,7 +7,6 @@ rates, and the Excel / Prism exports carry the same counts.
 """
 from types import SimpleNamespace
 
-import numpy as np
 import pytest
 from matplotlib.figure import Figure
 from openpyxl import Workbook
@@ -197,7 +196,6 @@ def test_prism_notes_carry_premature_rows(tmp_path, monkeypatch):
 
     pzfx = pytest.importorskip("pzfx")
     monkeypatch.setattr(pzfx, "write_pzfx", _fake_write)
-    rp = rpeaks_from_rr([120.0] * 60, FS)
     results = {"hr": {"n": 60}, "rr_df": None,
                "hrv_time": __import__("pandas").DataFrame({"HRV_MeanNN": [120.0]})}
     summary = premature_beat_summary([], 60.0)

@@ -6,7 +6,6 @@ Excel (openpyxl) and GraphPad Prism (.pzfx) exporters.
 """
 from __future__ import annotations
 
-import io
 import logging
 import os
 import warnings
@@ -22,7 +21,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from ecg.core.models import (
-    AnalysisResults, MouseECG, PREMATURE_DEFINITION_TEXT, event_kind_label,
+    AnalysisResults, PREMATURE_DEFINITION_TEXT, event_kind_label,
 )
 from ecg.core.models import QT_REPORTED, reported_intervals
 from ecg.core.detection import premature_summary_rows

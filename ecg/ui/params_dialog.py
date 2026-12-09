@@ -12,10 +12,9 @@ from typing import Optional, TYPE_CHECKING
 import customtkinter as ctk  # type: ignore[import-untyped]
 import tkinter as tk
 from ecg.ui.theme import (
-    BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, LIGHT, RED, BLUE, GREEN,
-    ORANGE, BLUE_DARK, PURPLE, GREEN_DARK, ORANGE_DARK, SPACE_XS, SPACE_S,
-    SPACE_M, SPACE_L, FONT_LABEL, FONT_SMALL, FONT_KPI_LABEL, FONT_BTN_PRIMARY,
-    FONT_BTN_SEC, FONT_SIDEBAR_HDR,
+    PANEL, CARD, BORDER, BORDER2, MUTED, LIGHT, RED, BLUE, GREEN,
+    ORANGE, BLUE_DARK, PURPLE, ORANGE_DARK, SPACE_XS, SPACE_S,
+    SPACE_M, SPACE_L, FONT_LABEL, FONT_SMALL, FONT_KPI_LABEL, FONT_SIDEBAR_HDR,
 )
 from ecg.ui.theme import combo_style, input_style
 from ecg.ui.theme import button_style

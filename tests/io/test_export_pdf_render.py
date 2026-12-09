@@ -15,7 +15,6 @@ matplotlib.use("Agg")
 import matplotlib.backends.backend_pdf as backend_pdf
 import numpy as np
 import pandas as pd
-import pytest
 
 import ecg.ui.export_controller as export_controller
 from ecg.core.analysis import signal_crop_info
