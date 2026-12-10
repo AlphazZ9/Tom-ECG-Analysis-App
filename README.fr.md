@@ -32,7 +32,7 @@ les mesures selon la souche et les conditions de votre étude.
    (en anglais).
 
 **Mettre à jour.** La version s'affiche à côté du nom de l'application,
-dans l'en-tête (par ex. *ECG Analysis v6.2.5*). Pour l'application
+dans l'en-tête (par ex. *ECG Analysis v6.2.6*). Pour l'application
 téléchargée, prenez le zip de la
 [dernière version](https://github.com/AlphazZ9/Tom-ECG-Analysis-App/releases/latest)
 et remplacez l'ancienne copie (sessions et réglages sont conservés : ils ne
@@ -106,6 +106,7 @@ sécurité > Ouvrir quand même*. Pas à pas complet :
 - [Publier une version](packaging/README_BUILD.md) — construction et publication des applications autonomes
 - [Dépannage](docs/DEPANNAGE.md) — journal, auto-test, Gatekeeper, Tcl/Tk, trous dans le signal ([English](docs/TROUBLESHOOTING.md))
 - [Journal des modifications](CHANGELOG.md) (en anglais) — ce qui a changé à chaque version
+- [Dépendances](docs/DEPENDENCIES.md) (en anglais) — chaque bibliothèque, son rôle, sa version testée, sa licence
 
 ## Désinstaller
 

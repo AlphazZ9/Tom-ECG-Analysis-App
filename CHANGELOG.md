@@ -8,7 +8,10 @@ Built from the release notes and the pull requests (#n).
 A change that can move a result is marked **Results**: re-analyse the
 recordings concerned before comparing them with older exports.
 
-## Unreleased
+## 6.2.6 — not yet tagged
+
+The version in the code is 6.2.6; the date is the day its tag `v6.2.6` is
+pushed (see [packaging/README_BUILD.md](packaging/README_BUILD.md)).
 
 ### Results
 - **R-peak detection below ~450 bpm** (#48): the threshold's reference is the
@@ -62,6 +65,10 @@ recordings concerned before comparing them with older exports.
   shown or logged.
 
 ### For developers
+- [Dependencies](docs/DEPENDENCIES.md): every library, its use, tested version
+  and licence. PyWavelets, imported by the wavelet detector but installed only
+  through neurokit2, is now listed and pinned (1.10.0, the version already
+  installed): the one-click launchers reinstall the libraries once.
 - Golden master of the real app, tab smoke test, performance baseline (#42).
 - Tests on macOS (Apple Silicon) in the CI, a time limit per test, ruff
   (error rules) in the CI.

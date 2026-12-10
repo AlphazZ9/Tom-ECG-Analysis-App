@@ -52,10 +52,21 @@ def test_short_and_flat_series():
     assert str(e_nk.value) == str(e_fast.value)
 
 
+def _best_of(n, fn, *args):
+    """Shortest of *n* runs: one sample also times the first call's warm-up
+    and whatever else the machine was doing (it failed 1 run in 3 alone)."""
+    best = float("inf")
+    for _ in range(n):
+        t0 = time.perf_counter()
+        fn(*args)
+        best = min(best, time.perf_counter() - t0)
+    return best
+
+
 def test_faster():
     rri = _rri(8000, 5)
-    t0 = time.perf_counter(); _hrv_dfa(rri, {}); slow = time.perf_counter() - t0
-    t0 = time.perf_counter(); hrv_dfa(rri, {}); fast = time.perf_counter() - t0
+    slow = _best_of(3, _hrv_dfa, rri, {})
+    fast = _best_of(3, hrv_dfa, rri, {})
     assert fast < slow / 2, (slow, fast)
 
 
