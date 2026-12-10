@@ -17,6 +17,13 @@ recordings concerned before comparing them with older exports.
   figures use the palette on white. Colours with a meaning (threshold,
   rejected peaks, artefacts, noise, arrhythmia types, waves) do not change.
   Results unchanged.
+- **ML Detector: heart rates of its training examples**: training keeps the
+  lowest and highest mean heart rate of the recordings the model learnt
+  from; the ML DETECTOR status, the training dialog and the training result
+  show them, and an ML detection on a recording more than 10 % outside them
+  ends with a warning in the status bar (check the peaks, or add a corrected
+  recording at that rate and retrain). Models trained before take the range
+  from their training examples still on disk. Results unchanged.
 
 ## 6.2.6 — not yet tagged
 
