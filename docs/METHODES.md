@@ -58,7 +58,7 @@ expérimentales de votre étude.
   référence est la médiane des proéminences de la population des battements :
   les candidats les plus grands à ± 200 ms donnent la taille d'un battement,
   et la référence est la médiane des candidats d'au moins la moitié de cette
-  taille. Avant la 6.2.6 c'était la médiane de tous les candidats ; sous
+  taille. Avant la 6.3.0 c'était la médiane de tous les candidats ; sous
   ~450 bpm la recherche trouve aussi une bosse de bruit dans la plupart des
   intervalles RR, les candidats de bruit étaient majoritaires et la médiane
   tombait au niveau du bruit (synthétiques 250–400 bpm : 1,2 à 2,7× trop de
@@ -87,7 +87,7 @@ expérimentales de votre étude.
 
 #### Score de qualité du signal
 
-Depuis 6.2.6, le score ne dépend plus de la fréquence cardiaque
+Depuis 6.3.0, le score ne dépend plus de la fréquence cardiaque
 (`ecg/core/quality.py`). Sur le tracé de durée *D*, zones de bruit et trous
 d'échantillons de durée totale *N* :
 

@@ -94,7 +94,7 @@ note *Missing samples*, élargie de 50 ms de chaque côté, et la ligne d'état
 indique en orange combien de trous et quelle durée. Aucun pic R n'est pris
 dans le trou ni dans ses marges, tout intervalle RR qui le traverse est
 écarté de la fréquence cardiaque et de la VFC, et l'onglet Breathing n'y
-cherche pas de respiration. Avant la 6.2.6, un tel fichier ne donnait aucun
+cherche pas de respiration. Avant la 6.3.0, un tel fichier ne donnait aucun
 pic : mettez l'application à jour. Plus de détails dans le
 [guide utilisateur](USER_GUIDE.md) (*Missing samples*, en anglais).
 
