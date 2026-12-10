@@ -18,7 +18,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
 
-from ecg.core.ml_detector import MIN_EXAMPLES_RECOMMENDED, MIN_EXAMPLES_REQUIRED
+from ecg.core.ml_detector import (
+    MIN_EXAMPLES_RECOMMENDED, MIN_EXAMPLES_REQUIRED, training_rate_range,
+)
 
 TONE_OK = "ok"
 TONE_MUTED = "muted"
@@ -54,6 +56,20 @@ BTN_TRAIN = "Train model…"
 
 def _plural(n: int, word: str) -> str:
     return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def rate_range_text(rate_range: "tuple[float, float]") -> str:
+    """"350–620 bpm" (or "480 bpm" when every example has the same rate)."""
+    lo, hi = (int(round(v)) for v in rate_range)
+    return f"{lo} bpm" if lo == hi else f"{lo}–{hi} bpm"
+
+
+def out_of_range_status(rate_bpm: float, rate_range: "tuple[float, float]") -> str:
+    """Status-bar warning after an ML detection on a recording whose heart
+    rate is outside what the model was trained on."""
+    return (f"ML Detector: this recording (~{rate_bpm:.0f} bpm) is outside the "
+            f"training examples' rates ({rate_range_text(rate_range)}) — check "
+            "the peaks, or add a corrected recording at this rate and retrain")
 
 
 def changes_since_training(examples: "list[dict]", meta: "Optional[dict]") -> "tuple[int, int]":
@@ -107,6 +123,9 @@ def status_text(examples: "list[dict]", meta: "Optional[dict]",
     if isinstance(acc, (int, float)):
         trained += (f" ({acc * 100:.0f} % of candidate peaks classified correctly "
                     "on held-out data)")
+    rate_range = training_rate_range(meta, examples)
+    if rate_range is not None:
+        trained += f", on recordings at {rate_range_text(rate_range)}"
     parts = [ex, trained]
     n_new, n_removed = changes_since_training(examples, meta)
     tone = TONE_OK
@@ -200,6 +219,10 @@ def train_result_text(result: dict) -> str:
             f"On recordings kept aside to check it, {acc:.0f} % of candidate peaks were "
             f"classified correctly; it found {rec:.0f} % of the true R-peaks, and "
             f"{prec:.0f} % of the peaks it marked were real.")
+    rng = result.get("rate_range_bpm")
+    if isinstance(rng, (list, tuple)) and len(rng) == 2:
+        text += (f" Training examples' heart rates: {rate_range_text((rng[0], rng[1]))}; "
+                 "a recording far outside them gets a warning.")
     prev = result.get("previous_accuracy")
     if isinstance(prev, (int, float)):
         delta = acc - prev * 100

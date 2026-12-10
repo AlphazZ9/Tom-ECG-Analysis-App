@@ -37,13 +37,13 @@ from ecg.ui.theme import button_style, disabled_style
 from ecg.core.models import MouseECG
 from ecg.core.ml_detector import (
     list_training_files, delete_training_sample,
-    train_model, MLPeakModel, MIN_EXAMPLES_RECOMMENDED,
+    train_model, MLPeakModel, MIN_EXAMPLES_RECOMMENDED, training_rate_range,
 )
 from ecg.io.session import _file_fingerprint
 from ecg.ui.ml_examples import BUSY_MESSAGE as ML_BUSY_MESSAGE
 from ecg.ui.ml_examples import (
     status_text as ml_status_text, train_gate as ml_train_gate,
-    train_result_text as ml_train_result_text,
+    train_result_text as ml_train_result_text, rate_range_text,
 )
 from ecg.io.db import (
     _DB_AVAILABLE, verified_recordings, set_verified,
@@ -1533,9 +1533,13 @@ class MLTrainingDialog(ctk.CTkToplevel):
             acc_txt = (f" — {acc * 100:.0f} % of candidate peaks classified correctly on "
                        "held-out data (recordings kept aside to check it)"
                        if isinstance(acc, (int, float)) else "")
+            rate_range = training_rate_range(meta, examples)
+            rate_txt = (f" Heart rates it was trained on: {rate_range_text(rate_range)} — "
+                        "a recording far outside them gets a warning after detection."
+                        if rate_range is not None else "")
             self._lbl_model.configure(
                 text=f"Current model: trained {str(meta.get('trained_at', '?'))[:16].replace('T', ' ')} "
-                     f"on {meta.get('n_training_files', '?')} training examples{acc_txt}.")
+                     f"on {meta.get('n_training_files', '?')} training examples{acc_txt}.{rate_txt}")
             self._maybe_show_confusion_matrix(
                 meta.get("holdout_confusion_matrix"),
                 meta.get("holdout_precision", 0.0), meta.get("holdout_recall", 0.0),
