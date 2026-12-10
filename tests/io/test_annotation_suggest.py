@@ -101,7 +101,11 @@ def test_the_dialog_adds_the_ticked_suggestions(monkeypatch, tmp_path):
         root = ctk.CTk()
     except tk.TclError:
         pytest.skip("no display")
-    root.withdraw()
+    import sys
+    if sys.platform != "darwin":
+        # On macOS (Tk aqua) a dialog transient to a withdrawn root makes
+        # root.update() never return (CI, 10 Dec 2026): the root stays shown.
+        root.withdraw()
     try:
         found = [{"t_start": 10.0, "t_end": 11.0, "label": "Keyboard '1'", "source": "Keyboard"},
                  {"t_start": 60.0, "t_end": 61.0, "label": "Stim (20 pulses)", "source": "Stim"}]
