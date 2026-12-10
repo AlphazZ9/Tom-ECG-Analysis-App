@@ -52,11 +52,40 @@ def _f1(s, **kw):
 
 def test_movement_marked_as_noise_no_longer_throws_the_rhythm_off():
     s = synthetic(dur=60.0, seed=0)
-    f1_raw, _r = _f1(s)
-    f1_noise, r = _f1(s, noise=s.artefacts)
+    f1_raw, _r = _f1(s, auto_movement=False)
+    f1_noise, r = _f1(s, noise=s.artefacts, auto_movement=False)
     assert f1_raw < 0.5 < 0.85 < f1_noise
     for a, b in s.artefacts:                                # none found inside
         assert not np.any((r.t_peak >= a) & (r.t_peak <= b))
+
+
+def test_movement_is_found_and_left_out_without_being_marked():
+    # Unmarked movement used to set the rhythm (~0.2 Hz) and erase the
+    # breaths: 41 of ~300 on the golden recording breathing_600.
+    for hr, seed in ((600, 0), (600, 11), (450, 1), (700, 2), (500, 4)):
+        s = synthetic(dur=60.0 if seed == 0 else 120.0, hr_bpm=hr, seed=seed)
+        f1, r = _f1(s)
+        assert f1 > 0.85, (hr, seed, f1)
+        assert len(r.movement) == len(s.artefacts)
+        for (a, b), (fa, fb) in zip(sorted(s.artefacts), r.movement):
+            assert fa <= a + 0.3 and fb >= b - 0.3            # covers each one
+            assert fb - fa < (b - a) + 1.0                    # and not much more
+        assert any("movement" in n for n in r.notes)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            tu = resp.auto_tune(s.x, s.fs, s.rpeaks)
+            rt = resp.detect_breaths(s.x, s.fs, s.rpeaks, band=tu.band,
+                                     blank_ms=tu.blank_ms, k_prominence=tu.k)
+        assert score(rt.t_peak, s.breaths, s.artefacts)["f1"] > 0.85, (hr, seed, tu.text())
+
+
+def test_no_movement_found_where_there_is_none():
+    for seed in (0, 3, 5):
+        s = synthetic(dur=60.0, seed=seed, artefacts=0)
+        tt_x = resp.movement_spans(s.x, s.fs, s.rpeaks)
+        assert tt_x == [], (seed, tt_x)
+    assert resp.movement_note([]) == ""
+    assert "2 stretches" in resp.movement_note([(1.0, 2.0), (5.0, 6.5)])
 
 
 def test_taking_off_the_average_beat_finds_more_weak_bursts():

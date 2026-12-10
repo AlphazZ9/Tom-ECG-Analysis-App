@@ -1033,6 +1033,9 @@ class BreathingTabMixin:
         self.lbl_br_status.configure(
             text=(f"rhythm {res.dominant_hz:.2f} Hz · "
                   + ("auto-tuned" if tu is not None or from_session else "settings as typed")
+                  + (f"  ·  {len(mv)} stretch{'es' if len(mv) > 1 else ''} of movement "
+                     f"left out ({sum(b - a for a, b in mv):.1f} s: mark as noise to "
+                     "check)" if (mv := getattr(res, "movement", None)) else "")
                   + ("  ·  ⚠ found on earlier peaks: Find breaths again" if stale else "")
                   if res.n else "; ".join(res.notes) or "No breath found."),
             text_color=ORANGE if stale or not res.n else MUTED)

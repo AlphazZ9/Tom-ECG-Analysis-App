@@ -10,6 +10,20 @@ recordings concerned before comparing them with older exports.
 
 ## Unreleased
 
+### Results
+- **Breathing (experimental): movement no longer erases the breaths.** A
+  movement of a second or two that was not marked as noise made the
+  breathing rhythm read ~0.2 Hz; the envelope, smoothed to that rhythm, lost
+  most breaths (41 found of ~300 on the synthetic reference recording).
+  Such stretches (activity far above its usual level for longer than a
+  breath) are now left out automatically, like noise; the status line and
+  the export say how many. Auto-tune also keeps only the bands that agree
+  on the rhythm most bands find (a 50 Hz band could show the ECG's own slow
+  drift as a "rhythm"). Synthetic benchmark (`tools/breath_bench.py`): F1
+  with no movement marked 0.23 → 0.93; faint bursts with the beat
+  subtracted 0.49 → 0.88. **Re-run the Breathing tab** on recordings whose
+  breaths were found before.
+
 ## 6.3.0 — 2026-12-10
 
 ### Results
