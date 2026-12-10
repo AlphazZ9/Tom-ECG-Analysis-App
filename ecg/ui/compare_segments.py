@@ -24,11 +24,9 @@ from ecg.core.metric_families import by_family, family_of
 from ecg.core.models import MouseECG
 from ecg.ui.widgets import autohide_scrollbar
 from ecg.ui.theme import (
-    BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, LIGHT, PLOT, RED, BLUE,
-    GREEN, ORANGE, PURPLE, TEAL, TEAL_DARK, GREEN_DARK, ORANGE_DARK, SPACE_XS, SPACE_S,
-    SPACE_M, SPACE_L, FONT_LABEL, FONT_SMALL, FONT_KPI_VALUE, FONT_KPI_LABEL,
-    FONT_BTN_PRIMARY, FONT_BTN_SEC, FONT_SIDEBAR_HDR, FONT_MICRO, FONT_BADGE,
-    FONT_SUBSECTION,
+    BG, CARD, BORDER, BORDER2, TEXT, MUTED, PLOT, RED, BLUE,
+    GREEN, ORANGE, PURPLE, TEAL, ORANGE_DARK, SPACE_XS, SPACE_S,
+    SPACE_M, SPACE_L, FONT_LABEL, FONT_SMALL, FONT_MICRO,
 )
 from ecg.ui.theme import combo_style, input_style
 from ecg.ui.theme import (
@@ -36,7 +34,7 @@ from ecg.ui.theme import (
     card_style,
 )
 import tkinter as tk
-from ecg.ui.theme import button_style, disabled_style, light_plot_theme, publication_style, toggle_style
+from ecg.ui.theme import button_style, disabled_style, publication_style, toggle_style
 from ecg.ui.poincare_figure import draw_poincare_set
 from ecg.io.group_table import append_group_row, group_row
 from ecg.io.subject_name import normalise_sex
@@ -1924,7 +1922,6 @@ class CompareSegmentsMixin:
                      anchor="w").pack(side="left", padx=(SPACE_M, SPACE_M))
         tabs = getattr(self, "tabs", None)
         if tabs is not None:
-            from ecg.ui.tab_keys import TAB_GROUP
             btn_open = ctk.CTkButton(hdr, text="Open the Group tab", width=0,
                                      command=self._compare_open_group_tab,
                                      **button_style("secondary"))
@@ -1960,7 +1957,7 @@ class CompareSegmentsMixin:
         plot_card = ctk.CTkFrame(body, fg_color=CARD, corner_radius=0, height=_GROUP_PLOT_H)
         plot_card.pack_propagate(False)
         slot = CanvasSlot(plot_card, _GROUP_FIG_SIZE[0], _GROUP_FIG_SIZE[1], toolbar=False,
-                          placeholder="")
+                          placeholder="", needs_recording=False)
         # Listed with the app's figures: a draw deferred while the tab was
         # hidden is made when it is shown (_flush_shown_slots).
         slots = getattr(self, "_slots", None)

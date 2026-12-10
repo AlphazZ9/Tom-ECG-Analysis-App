@@ -175,7 +175,7 @@ class SignalController:
             sig, inverted, _, _ = fix_polarity(sig, fs, params["min_rr_ms"], force_polarity=force_pol)
             _prog(50, "CWT — separating noise / QRS / J-wave…")
             try:
-                peaks_wt, proms_wt, t_amp_wt = detect_peaks_wavelet(
+                peaks_wt, proms_wt, _t_amp_wt = detect_peaks_wavelet(
                     sig,
                     fs=fs,
                     min_rr_ms=params["min_rr_ms"],
@@ -188,12 +188,12 @@ class SignalController:
                 )
                 peaks_wt  = np.array([], dtype=int)
                 proms_wt  = np.array([])
-                t_amp_wt  = 0.0
+                _t_amp_wt  = 0.0
             except Exception as exc:
                 log.warning("Wavelet detection failed, falling back to auto: %s", exc)
                 peaks_wt  = np.array([], dtype=int)
                 proms_wt  = np.array([])
-                t_amp_wt  = 0.0
+                _t_amp_wt  = 0.0
 
             _prog(95, f"Wavelet candidates: {len(peaks_wt):,}")
             return {
@@ -222,7 +222,7 @@ class SignalController:
                 sg_window_ms = 20.0
 
             try:
-                peaks_sg, proms_sg, t_amp_sg = detect_peaks_sg_derivative(
+                peaks_sg, proms_sg, _t_amp_sg = detect_peaks_sg_derivative(
                     sig,
                     fs=fs,
                     sg_window_ms=sg_window_ms,
@@ -234,7 +234,7 @@ class SignalController:
                 log.warning("SG+derivative detection failed, falling back to auto: %s", exc)
                 peaks_sg = np.array([], dtype=int)
                 proms_sg = np.array([])
-                t_amp_sg = 0.0
+                _t_amp_sg = 0.0
 
             _prog(95, f"SG+Deriv candidates: {len(peaks_sg):,}")
             return {
@@ -260,7 +260,7 @@ class SignalController:
                 inverted = False
             _prog(55, "Envelope Max detection…")
             try:
-                peaks_em, proms_em, t_amp_em = detect_peaks_envelope_max(
+                peaks_em, proms_em, _t_amp_em = detect_peaks_envelope_max(
                     sig,
                     fs=fs,
                     min_rr_ms=params["min_rr_ms"],
@@ -270,7 +270,7 @@ class SignalController:
                 log.warning("Envelope Max detection failed, falling back to auto: %s", exc)
                 peaks_em = np.array([], dtype=int)
                 proms_em = np.array([])
-                t_amp_em = 0.0
+                _t_amp_em = 0.0
 
             _prog(95, f"Envelope Max candidates: {len(peaks_em):,}")
             return {
@@ -307,7 +307,7 @@ class SignalController:
 
             try:
                 model = MLPeakModel.load()
-                peaks_ml, proms_ml, t_amp_ml = detect_peaks_ml(sig, fs, model, progress_cb=_ml_prog)
+                peaks_ml, proms_ml, _t_amp_ml = detect_peaks_ml(sig, fs, model, progress_cb=_ml_prog)
             except NoModelError as exc:
                 # No trained model yet: the status bar points at the panel's
                 # ML section, which opens and says what to do (the whole
@@ -317,7 +317,7 @@ class SignalController:
                 ml_no_model = True
                 peaks_ml = np.array([], dtype=int)
                 proms_ml = np.array([])
-                t_amp_ml = 0.0
+                _t_amp_ml = 0.0
             except RuntimeError as exc:
                 # Degenerate signal -- a clearly different situation from
                 # "detection failed on this signal", surfaced distinctly so
@@ -326,12 +326,12 @@ class SignalController:
                 detector_warning = str(exc)
                 peaks_ml = np.array([], dtype=int)
                 proms_ml = np.array([])
-                t_amp_ml = 0.0
+                _t_amp_ml = 0.0
             except Exception as exc:
                 log.warning("ML detection failed, falling back to auto: %s", exc)
                 peaks_ml = np.array([], dtype=int)
                 proms_ml = np.array([])
-                t_amp_ml = 0.0
+                _t_amp_ml = 0.0
 
             _prog(95, f"ML Detector candidates: {len(peaks_ml):,}")
             return {
@@ -616,7 +616,7 @@ class SignalController:
         then_analyze=True (set by run_analysis() when Analyze is clicked
         with no peaks yet) chains straight into Core Analysis once
         detection succeeds, instead of leaving the user to notice peaks
-        are ready and click Analyze again.
+        are ready and click Analyze all again.
         """
         if not self.app.signal.filepath:
             # Nothing loaded yet -- open the file picker directly rather
@@ -938,7 +938,7 @@ class SignalController:
         else:
             self.app._set_status(
                 f"Signal ready — {n} peaks  |  {dur:.0f} s  |  {fs} Hz  "
-                f"→ adjust threshold then click Analyze.{edits_note}",
+                f"→ adjust threshold then click Analyze all.{edits_note}",
                 ORANGE if kept else GREEN)
         self.app.tabs.set(TAB_DETECTION)
         self.app._update_ann_count()   # refresh count (annotations persist across re-detect)
@@ -1053,7 +1053,7 @@ class SignalController:
                 text=label_txt, text_color=color)
 
         self.app._set_status(
-            "Analysis window updated — click Analyze to refresh.", BLUE)
+            "Analysis window updated — click Analyze all to refresh.", BLUE)
         self._flag_autonomic_window()
 
     def _flag_autonomic_window(self) -> None:
@@ -1428,19 +1428,19 @@ class SignalController:
         # ── 7. Per-tab status labels ──────────────────────────────────────
         if self.app.lbl_freq_status is not None:
             self.app.lbl_freq_status.configure(  # type: ignore[union-attr]
-                text="  Click Analyze first", text_color=MUTED)
+                text="  Click Analyze all first", text_color=MUTED)
         if self.app.lbl_nonlin_status is not None:
             self.app.lbl_nonlin_status.configure(  # type: ignore[union-attr]
-                text="  Click Analyze first", text_color=MUTED)
+                text="  Click Analyze all first", text_color=MUTED)
         if self.app.lbl_ivl_status is not None:
             self.app.lbl_ivl_status.configure(  # type: ignore[union-attr]
-                text="  Click Analyze first", text_color=MUTED)
+                text="  Click Analyze all first", text_color=MUTED)
         if self.app.lbl_arrhythmia_status is not None:
             self.app.lbl_arrhythmia_status.configure(  # type: ignore[union-attr]
-                text="  Click Analyze first", text_color=MUTED)
+                text="  Click Analyze all first", text_color=MUTED)
         if self.app.lbl_roll_status is not None:
             self.app.lbl_roll_status.configure(  # type: ignore[union-attr]
-                text="  Click Analyze first", text_color=MUTED)
+                text="  Click Analyze all first", text_color=MUTED)
 
         # ── 8. Textboxes ──────────────────────────────────────────────────
         for tb_attr in ("txt_rr", "txt_td", "txt_fd", "txt_nl"):

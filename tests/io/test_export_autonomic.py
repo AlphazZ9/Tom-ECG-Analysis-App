@@ -263,4 +263,4 @@ def test_export_controller_writes_the_autonomic_results_before_analyze(result, t
     # without any result: the plain warning
     analysis.autonomic_result = None
     ctrl.export_excel()
-    assert warnings_shown[-1] == "Run analysis first."
+    assert warnings_shown[-1] == "Click Analyze all first."

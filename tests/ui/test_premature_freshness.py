@@ -6,7 +6,6 @@ peak set, artifact correction or analysis window. Also: very premature
 beats removed as duplicate / non-physiological and legacy removals of
 unknown type reach the summary through the stub app.
 """
-from types import SimpleNamespace
 
 import numpy as np
 from openpyxl import Workbook

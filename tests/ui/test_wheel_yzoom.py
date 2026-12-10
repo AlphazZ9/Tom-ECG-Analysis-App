@@ -92,7 +92,6 @@ def test_zooming_never_moves_or_shrinks_the_panels(root):
     """constrained_layout used to re-flow the figure whenever a zoom changed
     the tick labels' width ("140" -> "142.5"): the panels moved and shrank."""
     slot = _slot(root)
-    w = slot.canvas.get_tk_widget()
     start = [ax.get_window_extent().bounds for ax in slot.fig.axes]
     for ax, y0 in zip(slot.fig.axes, (143.7, 421.3)):
         for _ in range(30):

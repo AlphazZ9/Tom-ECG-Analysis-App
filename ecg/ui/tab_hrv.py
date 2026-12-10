@@ -14,12 +14,11 @@ from ecg.core.analysis import RR_ASYMMETRY_TEXT
 from ecg.core.metric_table import MetricTable
 from ecg.core.models import MouseECG
 from ecg.ui.theme import (
-    THEME, BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, BLUE, BLUE_HOVER, PURPLE,
-    PURPLE_DARK, SPACE_XS, SPACE_S, SPACE_M, FONT_SECTION_HDR, FONT_LABEL, FONT_SMALL,
-    FONT_MONO, FONT_BTN_SEC, FONT_SIDEBAR_HDR, FONT_HINT,
+    THEME, BG, CARD, BORDER, BORDER2, TEXT, MUTED, BLUE, SPACE_XS, SPACE_S, SPACE_M, FONT_SECTION_HDR, FONT_LABEL, FONT_SMALL,
+    FONT_MONO, FONT_HINT,
 )
 from ecg.ui.theme import (
-    BG, CARD, card_style, FONT_SECTION_HDR, FONT_KPI_HERO, PAGE_PAD_X, PAGE_PAD_Y, PAGE_GAP, CARD_PAD,
+    card_style, FONT_KPI_HERO, PAGE_PAD_X, PAGE_PAD_Y, PAGE_GAP, CARD_PAD,
 )
 from ecg.ui.theme import input_style
 from ecg.ui.theme import button_style, toggle_style
@@ -75,7 +74,7 @@ class TabHrvMixin:
         return hdr, body
 
     def _rhythm_plot_card(self: ECGApp, parent, height: int, slot: str, width_in: float,
-                          placeholder: str = "Click Analyze to display") -> ctk.CTkFrame:
+                          placeholder: str = "Click Analyze all to display") -> ctk.CTkFrame:
         """A fixed-height card holding the figure of *slot*: inside a scrolling
         page a figure has no available height to fit."""
         card = ctk.CTkFrame(parent, fg_color=CARD, corner_radius=0, height=height)
@@ -225,8 +224,9 @@ class TabHrvMixin:
             **button_style("primary"),
         )
         self.btn_run_freq.pack(side="left")  # type: ignore[union-attr]
+        self._add_compute_state(self.btn_run_freq, ("frequency",))
         self.lbl_freq_status = ctk.CTkLabel(
-            right, text="  Click Analyze first", font=FONT_SMALL, text_color=MUTED,
+            right, text="  Click Analyze all first", font=FONT_SMALL, text_color=MUTED,
             anchor="w", justify="left", wraplength=int(520 * scale))
         self.lbl_freq_status.pack(fill="x")  # type: ignore[union-attr]
         self._rhythm_plot_card(right, 360, "psd", 7.0).pack(fill="x")
@@ -240,6 +240,7 @@ class TabHrvMixin:
             **button_style("primary"),
         )
         self.btn_run_nonlin.pack(side="left", padx=(SPACE_M, 0))  # type: ignore[union-attr]
+        self._add_compute_state(self.btn_run_nonlin, ("nonlinear",))
         # Runtime cap of the O(N^2) entropy block only (SampEn, ApEn, MSE ...):
         # Poincare and DFA always use every beat of the analysis window.
         ctk.CTkLabel(hdr, text="Entropy cap (RR):", font=FONT_SMALL,
@@ -267,7 +268,7 @@ class TabHrvMixin:
             "4 h, 40 min for 24 h). Analyze or Recompute Non-linear clears it.")
 
         self.lbl_nonlin_status = ctk.CTkLabel(
-            sec, text="  Click Analyze first", font=FONT_SMALL, text_color=MUTED,
+            sec, text="  Click Analyze all first", font=FONT_SMALL, text_color=MUTED,
             anchor="w", justify="left", wraplength=int(1000 * THEME.font_scale))
         self.lbl_nonlin_status.grid(row=1, column=0, sticky="ew")  # type: ignore[union-attr]
         self._rhythm_labels["nonlinear_basis"] = ctk.CTkLabel(

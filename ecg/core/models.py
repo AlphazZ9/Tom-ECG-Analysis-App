@@ -295,7 +295,9 @@ class FilterParams:
     peak_distance_ms: float = MouseECG.PEAK_DISTANCE_MS
     thresh:           float = 0.5
     artifact_correction: bool = False   # OFF by default — use manual review instead
-    auto_epochs:  bool  = False
+    # Time course: cheap views (Epochs, Sliding, Autonomic) computed when
+    # shown, epochs after a core analysis run alone. On by default (P2-3).
+    auto_epochs:  bool  = True
     invert_signal: bool = False   # manual polarity override (flip before auto-detection)
     detection_method: str = "auto"  # "auto" | "sg_derivative" | "wavelet" | "envelope_max" | "ml"
     sg_target_fs: int = 10_000     # Hz — downsample target before SG+derivative
@@ -346,7 +348,7 @@ class FilterParams:
             peak_distance_ms = float(d.get("peak_distance_ms",  MouseECG.PEAK_DISTANCE_MS)),
             thresh           = float(d.get("thresh",            0.5)),
             artifact_correction = bool(d.get("artifact_correction", False)),
-            auto_epochs  = bool( d.get("auto_epochs",   False)),
+            auto_epochs  = bool( d.get("auto_epochs",   True)),
             invert_signal = bool(d.get("invert_signal",  False)),
             detection_method = str(d.get("detection_method", "auto")),
             sg_target_fs = int( d.get("sg_target_fs",   10_000)),

@@ -18,7 +18,9 @@ standalone apps are made.
 ## Requirements
 
 - Python ≥ 3.10
-- See [`requirements.txt`](../requirements.txt) for the full dependency list.
+- See [`requirements.txt`](../requirements.txt) for the full dependency list, and
+  [Dependencies](DEPENDENCIES.md) for what each one is for, its tested version
+  and its licence.
   `h5py` is required only for MATLAB v7.3/HDF5 files; `pzfx` only for
   GraphPad Prism export.
 
@@ -100,13 +102,12 @@ ecg-analysis            # after `pip install -e .`
 ├── setup.py               # `pip install -e .` packaging
 ├── requirements.txt
 ├── docs/                # User Guide, Methods, Glossary, this file
-│   └── archive/          # dated working notes (audits, hand-over), for the record
+│   └── archive/          # dated working notes (audits, hand-over) and the
+│                         # archived PySide6 prototype (qt_view/), for the record
 ├── packaging/           # PyInstaller spec, constraints.txt, README_BUILD.md
-├── prototypes/qt_view/  # PySide6 + pyqtgraph prototype of the detection view
-│                        # and its benchmark (not part of the app)
 ├── tests/               # pytest suite (core, io, ui, golden), run by .github/workflows/tests.yml
 ├── tools/               # build_icons.py (app icons), golden_snapshot.py, perf_baseline.py,
-│                        # breath_bench.py
+│                        # breath_bench.py, screenshots.py (the guide's pictures)
 ├── Lancer ECG.bat / Lancer ECG.command  # one-click launchers
 └── README.md / README.fr.md
 ```
@@ -148,6 +149,9 @@ launching the GUI.
   deps" job) a difference is listed in full as an expected failure (xfail).
 - `python tools/perf_baseline.py --minutes 30` times each step on a synthetic
   recording; paste its table before and after a change touching the pipeline.
+- `python tools/screenshots.py RECORDING` retakes the user guide's pictures
+  in `docs/screenshots` from the real app (`--only 04,05` for some of them,
+  `--list` for the names); without a recording it uses a synthetic one.
 - The UI is a single large window (`ecg/ui/app.py`) delegating to per-concern
   controllers in `ecg/ui/*_controller.py` — see each controller's docstring
   for its area of responsibility.
@@ -210,6 +214,15 @@ and reinstall only when one of them changes. They stop with an error
 if `ecg_app.py`, `requirements.txt` or `packaging/constraints.txt` cannot be
 found next to them, i.e. if the launcher was moved out of the extracted
 repository folder.
+
+The macOS launcher's last step (4/4) imports the app, then reads the
+environment's Tk version. On Tk 9 or later (a different uv build of
+3.12.11, or a `UV_PYTHON_INSTALL_DIR` shared with another Python) it
+reinstalls Python (`uv python install --reinstall`) and the environment
+once; if Tk is still 9 or later it stops with a message and writes no
+fingerprint, so the next launch tries again. Only fresh installs and
+updates are checked, not every start. This path was checked with stub `uv`
+and `python` scripts on Linux, not on a Mac.
 
 ## Standalone apps and publishing a version
 

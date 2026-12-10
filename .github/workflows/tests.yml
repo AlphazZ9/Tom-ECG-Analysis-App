@@ -28,6 +28,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Error rules only (pyflakes F: undefined names, unused imports /
+  # variables; E9: syntax errors), configured in ruff.toml. No style rules.
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ruff==0.17.6
+      - run: ruff check --output-format=github .
+
   test:
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.os }}
@@ -97,6 +111,11 @@ jobs:
         if: runner.os == 'Windows'
         run: python -m pytest -q -p no:cacheprovider -rf
 
+      # Verbose: each test's name is printed before it runs. Thread method:
+      # a test blocked inside Tk's C code (root.update() never returning)
+      # cannot be interrupted by the signal method, and the job was cancelled
+      # at 30 min without a trace; the thread method prints every stack and
+      # ends the run after 300 s.
       - name: Run the tests (macOS)
         if: runner.os == 'macOS'
-        run: python -m pytest -q -p no:cacheprovider -rf
+        run: python -m pytest -v -p no:cacheprovider -rfE --timeout=300 --timeout-method=thread

@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 from typing import Any, Callable, Optional, TYPE_CHECKING
 import customtkinter as ctk  # type: ignore[import-untyped]
+import tkinter.font as tkfont
 from tkinter import filedialog, messagebox
 import numpy as np
 from ecg.core.models import MouseECG
@@ -24,11 +25,11 @@ from ecg.io.session import session_exists, load_rr_series
 from ecg.io.db import _DB_AVAILABLE, get_notes, set_notes, recent_recordings
 from ecg.ui.theme import (
     BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, LIGHT, RED, BLUE, GREEN,
-    ORANGE, GREEN_DARK, SPACE_XS, SPACE_S, SPACE_M, SPACE_L, FONT_LABEL,
-    FONT_SMALL, FONT_KPI_LABEL, FONT_BTN_PRIMARY, FONT_BTN_SEC,
-    FONT_SIDEBAR_HDR, FONT_CARD_TITLE,
+    ORANGE, SPACE_XS, SPACE_S, SPACE_M, SPACE_L, FONT_LABEL,
+    FONT_SMALL, FONT_KPI_LABEL, FONT_SIDEBAR_HDR, FONT_CARD_TITLE,
 )
-from ecg.ui.theme import button_style
+from ecg.ui.theme import THEME, button_style
+from ecg.ui.app_toolbar import FILE_CHIP_TEXT_W
 from ecg.ui.theme import toggle_style
 from ecg.ui.widgets import make_sparkline
 from ecg.ui.tab_keys import TAB_REPORT
@@ -46,6 +47,30 @@ if TYPE_CHECKING:
 
 log = logging.getLogger("ecg")
 
+
+
+def middle_ellipsis(name: str, fits: "Callable[[str], bool]", min_tail: int = 3) -> str:
+    """*name* cut in its middle ("bench…mat") to the longest form *fits*
+    accepts: start and end grow together, the end at least *min_tail*
+    characters (the extension). *name* itself when it fits; "…" and the end
+    when nothing longer does."""
+    if fits(name) or len(name) <= min_tail + 1:
+        return name
+    best = "…" + name[-min_tail:]
+    lo, hi = 1, len(name) - 1
+    while lo <= hi:                       # total characters kept
+        keep = (lo + hi) // 2
+        tail = max(min_tail, keep // 2)
+        head = keep - tail
+        if head < 1:
+            lo = keep + 1
+            continue
+        cand = name[:head] + "…" + name[-tail:]
+        if fits(cand):
+            best, lo = cand, keep + 1
+        else:
+            hi = keep - 1
+    return best
 
 class DelegatesMixin:
     """ECGApp event handlers and thin delegates to the controllers."""
@@ -182,20 +207,29 @@ class DelegatesMixin:
             if len(channel) > 12:
                 channel = channel.rsplit("_", 1)[-1]
             suffix = f" · {channel} · {self.signal.fs:g} Hz"
-        # A long name keeps its start and its end (the extension), cut in the
-        # middle so that the channel and rate fit the chip, never clipped.
-        room = max(14, 32 - len(suffix))
-        if len(text) > room:
-            tail = min(11, room // 2)
-            text = text[:room - tail - 1] + "…" + text[-tail:]
-        text += suffix
         # And the animal, set in the Recording sheet this chip opens.
         ent = getattr(self, "ent_subject", None)
         subject = ent.get().strip() if ent is not None else ""
         if fp and subject:
-            text += f" · {subject}"
+            suffix += f" · {subject}"
+        # A long name keeps its start and its end (the extension), cut in the
+        # middle so that the chip keeps its width and the channel, rate and
+        # subject are never clipped; the whole name is in the hover tip.
+        # Measured in the font the label really draws with (CTk gives Tk
+        # its size in pixels, scaled), not the theme's tuple (points).
+        font = tkfont.Font(font=self.lbl_topbar_file._label.cget("font"))  # type: ignore[union-attr]
+        room = int(FILE_CHIP_TEXT_W * THEME.font_scale) - font.measure(suffix)
+        text = middle_ellipsis(text, lambda t: font.measure(t) <= room) + suffix
         if self.lbl_topbar_file.cget("text") != text:  # type: ignore[union-attr]
             self.lbl_topbar_file.configure(text=text)  # type: ignore[union-attr]
+
+    def _topbar_file_tip(self: ECGApp) -> str:
+        """The file chip's hover tip: the file's full name and folder."""
+        fp = self.signal.filepath
+        if not fp:
+            return "No file loaded: Open, top right"
+        p = Path(fp)
+        return f"{p.name}\n{p.parent}"
 
     def _on_det_method_change(self: ECGApp, choice: str) -> None:
         """Show/hide SG options frame based on selected detection method."""
@@ -656,10 +690,10 @@ class DelegatesMixin:
                 self._reset_result_plots()
                 self._reset_hrv_readouts()
                 self.analysis_ctrl.invalidate_autonomic()
-                stale_note = "  ⚠ Click Analyze to update HRV metrics."
+                stale_note = "  ⚠ Click Analyze all to update HRV metrics."
                 self._set_status(art_str + stale_note, ORANGE)
                 # Visual warning on every analysis tab
-                warn_text = "⚠  Peaks changed after artifact review — click Analyze"
+                warn_text = "⚠  Peaks changed after artifact review — click Analyze all"
                 for attr in ("lbl_freq_status", "lbl_nonlin_status", "lbl_ivl_status"):
                     lbl = getattr(self, attr, None)
                     if lbl is not None:

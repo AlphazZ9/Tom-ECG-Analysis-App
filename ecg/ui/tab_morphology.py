@@ -28,16 +28,15 @@ from ecg.ui.freshness import NOT_COMPUTED, UP_TO_DATE, ModuleFreshness, stale_ba
 from ecg.ui.tabbar import STATE_GLYPHS, state_color
 from ecg.ui.widgets import autohide_scrollbar
 from ecg.ui.theme import (
-    THEME, BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, ORANGE, GREEN, RED, PURPLE, BLUE,
-    PURPLE_DARK, SPACE_XS, SPACE_S, SPACE_M, SPACE_L, FONT_LABEL, FONT_SMALL,
-    FONT_BTN_PRIMARY, FONT_BTN_SEC, FONT_SIDEBAR_HDR, FONT_HINT, FONT_SECTION_HDR,
+    THEME, BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, ORANGE, GREEN, RED, BLUE,
+    SPACE_XS, SPACE_S, SPACE_M, SPACE_L, FONT_LABEL, FONT_SMALL,
+    FONT_HINT, FONT_SECTION_HDR,
 )
 from ecg.ui.theme import (
-    BG, CARD, HAIRLINE, RADIUS, card_style, button_style, FONT_BODY, FONT_SECTION_HDR,
-    PAGE_PAD_X, PAGE_PAD_Y, PAGE_GAP, CARD_PAD,
+    HAIRLINE, RADIUS, card_style, button_style, FONT_BODY, PAGE_PAD_X, PAGE_PAD_Y, PAGE_GAP, CARD_PAD,
 )
 from ecg.ui.theme import combo_style, input_style
-from ecg.ui.theme import button_style, disabled_style
+from ecg.ui.theme import disabled_style
 from ecg.ui.popover import help_button
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.tab_keys import TAB_MORPHOLOGY
@@ -369,6 +368,7 @@ class TabMorphologyMixin:
             **{**button_style("secondary"), **disabled_style()},
         )
         self.btn_run_ivl.pack(side="left")
+        self._add_compute_state(self.btn_run_ivl, ("intervals",))
         self.sw_permissive = self._switch(bar2, "Permissive bounds", dict(padx=0))
         self.sw_permissive.pack(side="left", padx=(SPACE_L, 0))
         self._bind_hover_tip(
@@ -382,7 +382,7 @@ class TabMorphologyMixin:
             wraplength=int(420 * THEME.font_scale))
         self.lbl_ivl_measured.grid(row=2, column=0, sticky="ew", pady=(SPACE_S, 0))
         self.lbl_ivl_status = ctk.CTkLabel(
-            col, text="  Click Analyze first", font=FONT_SMALL, text_color=MUTED,
+            col, text="  Click Analyze all first", font=FONT_SMALL, text_color=MUTED,
             anchor="w", justify="left", wraplength=int(420 * THEME.font_scale))
         self.lbl_ivl_status.grid(row=3, column=0, sticky="ew")
         self.lbl_ivl_stale = ctk.CTkLabel(
@@ -464,7 +464,7 @@ class TabMorphologyMixin:
         self._morph_dist.pack(fill="x", padx=CARD_PAD, pady=(0, CARD_PAD))
         for slot, w, h, px, placeholder in (
                 ("intervals", 14, 6.0, 380, "Click Measure intervals to display"),
-                ("beat_dist", 14, 4.0, 280, "Click Analyze to display")):
+                ("beat_dist", 14, 4.0, 280, "Click Analyze all to display")):
             holder = ctk.CTkFrame(self._morph_dist, fg_color=PANEL, corner_radius=0,
                                   height=int(px * THEME.font_scale))
             holder.pack(side="top", fill="x", pady=(SPACE_XS, 0))

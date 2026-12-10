@@ -20,8 +20,9 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Iterable, Optional
+from typing import TYPE_CHECKING, Any, Iterable, Iterator, Optional
 
 import numpy as np
 
@@ -143,6 +144,21 @@ class FreshnessService:
     def __init__(self, app: "ECGApp") -> None:
         self.app = app
         self._peaks_sig: "tuple[Any, Optional[str]]" = (None, None)
+        self._shared: "Optional[dict]" = None      # see one_basis()
+        self._sharing = False
+
+    @contextmanager
+    def one_basis(self) -> Iterator[None]:
+        """Within it, capture() without arguments is computed once and shared.
+        The shell's tick reads every module's state for the tab bar and for
+        each compute button's label, twice a second; each read used to compute
+        the RR breaks again (a 30 min recording: ~4 s more Analyze all). A
+        stamp or a reset inside drops the shared basis."""
+        self._sharing, self._shared = True, None
+        try:
+            yield
+        finally:
+            self._sharing, self._shared = False, None
 
     def _peaks_signature(self, pk: Any) -> "Optional[str]":
         """_array_signature(pk), kept per array: rpeaks_ok is reassigned, never
@@ -165,6 +181,13 @@ class FreshnessService:
         """The current basis; a job passes what it was actually given when
         that differs from the app's current state (the window core results
         were computed on, the RR bounds frequency HRV reuses)."""
+        if self._sharing and window is None and rr_bounds is None and peaks is None:
+            if self._shared is None:
+                self._shared = self._capture()
+            return dict(self._shared)
+        return self._capture(window, rr_bounds, peaks)
+
+    def _capture(self, window: Any = None, rr_bounds: Any = None, peaks: Any = None) -> dict:
         a, det = self.app.analysis, self.app.detection
         ctrl = self.app.analysis_ctrl
         pk = peaks if peaks is not None else det.rpeaks_ok
@@ -178,11 +201,13 @@ class FreshnessService:
         }
 
     def stamp(self, module: str, basis: "Optional[dict]" = None) -> None:
+        self._shared = None
         self.app.analysis.basis[module] = basis if basis is not None else self.capture()
         self._computed_times()[module] = dt.datetime.now().isoformat(timespec="seconds")
 
     def reset(self) -> None:
         """New file: nothing was computed on it, and no tick stands for it."""
+        self._shared = None
         self.app.analysis.basis.clear()
         self._computed_times().clear()
         ui = getattr(self.app, "ui", None)

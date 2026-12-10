@@ -1,0 +1,147 @@
+"""The Breathing tab's results in the exports (experimental).
+
+One builder for every export: the Excel sheet "Breathing (experimental)",
+the rows of the Metrics sheet / text report (ecg.core.metric_table) and the
+CSV of the Breathing tab read the same BreathingExport. UI-free: it takes the
+breaths, the exclusions (noise stretches), the settings they were found with
+and the R peaks.
+
+Experimental: the breaths are found from the respiratory muscles' activity
+between the beats (ecg.experimental.respiration), not measured; every
+export says so above the numbers.
+"""
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+from typing import Any, Optional, Sequence
+
+import numpy as np
+import pandas as pd
+
+from ecg.experimental import breath_hr as bh
+from ecg.experimental import respiration as resp
+
+log = logging.getLogger("ecg")
+
+SHEET = "Breathing (experimental)"
+EXPERIMENTAL_NOTE = (
+    "Experimental. The breaths are found from the respiratory muscles' activity "
+    "between the beats of the ECG trace, not measured: check them in the Breathing "
+    "tab (doubts, noise stretches) before using these numbers.")
+
+# (key, name, unit): the summary, in this order (the Group table's rows too)
+SUMMARY_METRICS: "list[tuple[str, str, str]]" = [*resp.BREATH_METRICS, *bh.COUPLING_METRICS]
+
+
+@dataclass
+class BreathingExport:
+    """What goes out of the Breathing tab."""
+    state: str                                  # up to date / out of date
+    settings: "list[tuple[str, Any]]"           # (label, value)
+    summary: "dict[str, float]"                 # SUMMARY_METRICS key -> value (nan: missing)
+    breaths: pd.DataFrame                       # one row per breath
+    n_breaths: int = 0
+    notes: "list[str]" = field(default_factory=list)
+
+    def metric_rows(self) -> "list[tuple[str, str, str, float]]":
+        """(key, name, unit, value) of the summary (metric_table's
+        breathing rows)."""
+        return [(k, n, u, self.summary.get(k, float("nan"))) for k, n, u in SUMMARY_METRICS]
+
+
+def breath_rows(res: "Optional[resp.Breaths]", review: "Optional[Sequence[dict]]",
+                t0: float = 0.0) -> "list[dict]":
+    """One dict per breath, times from the recording start (+ *t0*, the time
+    of the trace's first sample): Breaths.rows() with each doubt ("" none,
+    "doubt", or "in noise") and whether the breath and the interval before
+    it are in the analysis. The Breathing tab's CSV."""
+    rows = res.rows() if res is not None else []
+    if not rows:
+        return rows
+    assert res is not None
+    iv_s: "dict[int, str]" = {}
+    burst_s: "dict[int, str]" = {}
+    spans = resp.noise_spans(review)
+    for c in resp.candidates(res):
+        st = "in noise" if resp.in_noise(c, spans) else "doubt"
+        (iv_s if c["kind"] == "interval" else burst_s)[c["i"]] = st
+    b_ok, i_ok, _n = resp.kept(res, review)
+    for i, r in enumerate(rows):
+        for key in ("t_on_s", "t_peak_s", "t_off_s"):
+            r[key] = round(r[key] + t0, 4)
+        r["long_interval_before"] = iv_s.get(i - 1, "")
+        r["large_burst"] = burst_s.get(i, "")
+        r["breath_in_analysis"] = "yes" if b_ok[i] else "no"
+        r["interval_in_analysis"] = ("" if i == 0 else "yes" if i_ok[i - 1] else "no")
+    return rows
+
+
+def _settings_rows(settings: "Optional[dict]", edits: "Sequence[dict]",
+                   review: "Sequence[dict]", n_peaks: int) -> "list[tuple[str, Any]]":
+    st = settings or {}
+    out: "list[tuple[str, Any]]" = []
+    band = st.get("band")
+    if band:
+        out.append(("EMG band", f"{float(band[0]):g}–{float(band[1]):g} Hz"))
+    blank = st.get("blank_ms")
+    if blank:
+        out.append(("QRS blanking", f"−{float(blank[0]):g} / +{float(blank[1]):g} ms "
+                                    "around each R peak"))
+    if st.get("k") is not None:
+        out.append(("Sensitivity k", float(st["k"])))
+    if "subtract" in st:
+        out.append(("Average beat subtracted", "yes" if st.get("subtract") else "no"))
+    if "tuned" in st:
+        out.append(("Settings", "auto-tuned for this recording" if st.get("tuned")
+                    else "typed in the Breathing tab"))
+    out.append(("Found between", f"{n_peaks} R peaks"))
+    spans = resp.noise_spans(review)
+    out.append(("Noise stretches", f"{len(spans)} ({sum(b - a for a, b in spans):.1f} s)"
+                if spans else "none"))
+    n_add = sum(1 for e in edits if e.get("op") == "add")
+    n_rem = sum(1 for e in edits if e.get("op") == "remove")
+    out.append(("Edited by the user", f"{n_add} added, {n_rem} removed"))
+    return out
+
+
+def build(res: "Optional[resp.Breaths]", review: "Sequence[dict]", settings: "Optional[dict]",
+          edits: "Sequence[dict]", rpeaks: "Optional[np.ndarray]", fs: float,
+          t0: float = 0.0, state: str = "up to date") -> "Optional[BreathingExport]":
+    """The export of breaths *res* (None without breaths). *review*: the
+    exclusions (respiration.exclusions); *edits*: the user's annotations;
+    *rpeaks* / *fs*: the R peaks, for the heart rate with the breathing."""
+    if res is None or not res.n:
+        return None
+    summary = resp.breath_metrics(res, review=review)
+    notes: "list[str]" = []
+    try:
+        summary.update(bh.coupling_metrics(bh.coupling(res, rpeaks, float(fs), review)))
+    except Exception as exc:            # the breaths still go out, without the coupling
+        log.warning("breathing export: heart rate with the breathing not computed: %s", exc)
+        summary.update({k: float("nan") for k, _n, _u in bh.COUPLING_METRICS})
+        notes.append(f"Heart rate with the breathing not computed: {exc}")
+    if state != "up to date":
+        notes.append("Found on earlier R peaks: run the Breathing tab again for the "
+                     "current peaks.")
+    rows = breath_rows(res, review, t0)
+    return BreathingExport(
+        state=state,
+        settings=_settings_rows(settings, edits, review,
+                                len(rpeaks) if rpeaks is not None else 0),
+        summary=summary, breaths=pd.DataFrame(rows), n_breaths=len(rows), notes=notes)
+
+
+def from_app(app: Any) -> "Optional[BreathingExport]":
+    """The export of the recording open (None without breaths)."""
+    an = getattr(app, "analysis", None)
+    res = getattr(an, "breathing", None)
+    if res is None or not getattr(res, "n", 0):
+        return None
+    state_fn = getattr(app, "_breathing_state", None)
+    state = state_fn() if state_fn is not None else "up to date"
+    t = app.signal.time
+    t0 = float(t[0]) if t is not None and len(t) else 0.0
+    return build(res, resp.exclusions(an), getattr(an, "breathing_settings", None),
+                 list(getattr(an, "breathing_edits", None) or []),
+                 app.detection.rpeaks_ok, float(app.signal.fs), t0, state)

@@ -6,7 +6,6 @@ Excel (openpyxl) and GraphPad Prism (.pzfx) exporters.
 """
 from __future__ import annotations
 
-import io
 import logging
 import os
 import warnings
@@ -22,7 +21,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from ecg.core.models import (
-    AnalysisResults, MouseECG, PREMATURE_DEFINITION_TEXT, event_kind_label,
+    AnalysisResults, PREMATURE_DEFINITION_TEXT, event_kind_label,
 )
 from ecg.core.models import QT_REPORTED, reported_intervals
 from ecg.core.detection import premature_summary_rows
@@ -792,6 +791,69 @@ class ExcelExporter:
             row = cover.max_row + 1
             cover.cell(row=row, column=1, value="Left out of this export")
             cover.cell(row=row, column=2, value=note)
+
+    @classmethod
+    def add_breathing_sheet(cls, wb, bx: Any) -> None:
+        """Append the "Breathing (experimental)" sheet of *bx* (an
+        ecg.io.breathing_export.BreathingExport; no-op for None): the
+        experimental warning, the settings the breaths were found with, the
+        summary (value, unit), then one row per breath. A line on the Cover."""
+        if bx is None:
+            return
+        from ecg.io.breathing_export import EXPERIMENTAL_NOTE, SHEET, SUMMARY_METRICS
+        ws = cast(OpenpyxlWorksheet, wb.create_sheet(SHEET))
+        warn = Font(name="Calibri", bold=True, size=12, color="E65100")
+        note_font = Font(name="Calibri", italic=True, size=10, color="555555")
+        bold = Font(name="Calibri", bold=True, size=10, color="1565C0")
+        key_font = Font(name="Calibri", bold=True, size=10)
+        val_font = Font(name="Calibri", size=10)
+        ws.cell(row=1, column=1, value="Breathing — experimental").font = warn
+        ws.cell(row=2, column=1, value=EXPERIMENTAL_NOTE).font = note_font
+        r = 3
+        ws.cell(row=r, column=1, value="State").font = key_font
+        ws.cell(row=r, column=2, value=bx.state).font = val_font
+        for note in bx.notes:
+            r += 1
+            ws.cell(row=r, column=1, value=note).font = note_font
+        r += 2
+        ws.cell(row=r, column=1, value="Settings").font = bold
+        for label, value in bx.settings:
+            r += 1
+            ws.cell(row=r, column=1, value=label).font = key_font
+            c = ws.cell(row=r, column=2, value=_xl_value(value))
+            c.font, c.alignment = val_font, Alignment(horizontal="left")
+        r += 2
+        ws.cell(row=r, column=1, value="Summary").font = bold
+        ws.cell(row=r, column=2, value="Value").font = key_font
+        ws.cell(row=r, column=3, value="Unit").font = key_font
+        for key, label, unit in SUMMARY_METRICS:
+            r += 1
+            ws.cell(row=r, column=1, value=label).font = key_font
+            c = ws.cell(row=r, column=2, value=_xl_value(bx.summary.get(key)))
+            c.font, c.alignment = val_font, Alignment(horizontal="right")
+            if isinstance(c.value, float):
+                c.number_format = "0.000"
+            ws.cell(row=r, column=3, value=unit).font = val_font
+        r += 2
+        ws.cell(row=r, column=1, value=f"Breaths ({bx.n_breaths}), times from the "
+                                       "recording start").font = bold
+        if len(bx.breaths):
+            cls.write_dataframe(ws, bx.breaths, header_color="00695C", start_row=r + 1)
+        ws.column_dimensions["A"].width = 30
+        ws.column_dimensions["B"].width = 34
+        for col in range(3, max(4, len(bx.breaths.columns) + 1)):
+            ws.column_dimensions[get_column_letter(col)].width = 16
+        if "Cover" in wb.sheetnames:
+            rate = bx.summary.get("br_rate", float("nan"))
+            n = bx.summary.get("br_n", float("nan"))
+            parts = [f"{n:.0f} breaths" if n == n else f"{bx.n_breaths} breaths"]
+            if rate == rate:
+                parts.append(f"{rate:.0f} /min (median)")
+            parts.append(f"{bx.state}, experimental — sheet \"{SHEET}\"")
+            cover = wb["Cover"]
+            row = cover.max_row + 1
+            cover.cell(row=row, column=1, value="Breathing")
+            cover.cell(row=row, column=2, value=" · ".join(parts))
 
     @classmethod
     def add_metrics_sheet(cls, wb, table: Any) -> None:

@@ -10,3 +10,4 @@ and [Methods](../METHODS.md).
 | [audit-bugs-2026-11-13.md](audit-bugs-2026-11-13.md) | Bug audit of 13 Nov 2026 and its fixes, in French |
 | [REPRISE-2026-11-05.md](REPRISE-2026-11-05.md) | Hand-over note of 5 Nov 2026 (delineation, layout), in French |
 | [results-display-redesign-mockup.html](results-display-redesign-mockup.html) | Mockup of the results display redesign (open it in a browser) |
+| [qt_view/](qt_view/README.md) | PySide6 + pyqtgraph prototype of the detection view and its benchmark (26 Nov 2026), archived 9 Dec 2026 |

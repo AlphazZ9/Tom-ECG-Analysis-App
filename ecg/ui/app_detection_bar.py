@@ -26,11 +26,11 @@ from ecg.ui.popover import Popover
 
 log = logging.getLogger("ecg")
 from ecg.ui.theme import (
-    BG, CARD, BORDER, BORDER2, TEXT, MUTED, LIGHT, RED, BLUE, ORANGE,
-    SPACE_XS, SPACE_S, SPACE_M, FONT_LABEL, FONT_SMALL, FONT_KPI_LABEL, FONT_HINT,
-    FONT_SUBSECTION, FONT_BTN_SEC, FONT_CARD_TITLE,
+    BORDER, BORDER2, TEXT, MUTED, LIGHT, BLUE, ORANGE,
+    SPACE_XS, SPACE_S, SPACE_M, FONT_SMALL, FONT_KPI_LABEL, FONT_HINT,
+    FONT_SUBSECTION, FONT_CARD_TITLE,
 )
-from ecg.ui.theme import BLUE, BLUE_HOVER
+from ecg.ui.theme import BLUE_HOVER
 from ecg.ui.theme import THEME, card_style, chip_style, CARD_PAD, PAGE_GAP
 from ecg.ui.theme import combo_style, input_style
 from ecg.ui.theme import button_style

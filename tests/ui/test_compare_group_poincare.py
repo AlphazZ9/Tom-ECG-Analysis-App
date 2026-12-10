@@ -19,7 +19,6 @@ import customtkinter as ctk  # type: ignore[import-untyped]
 from ecg.io import group_compare as gc
 from ecg.io import group_data as gd
 from ecg.ui import compare_segments as cs
-from ecg.ui import tab_group as tg
 from ecg.ui.compare_segments import CompareSegmentsMixin
 from ecg.ui.tab_keys import TAB_COMPARE, TAB_GROUP
 

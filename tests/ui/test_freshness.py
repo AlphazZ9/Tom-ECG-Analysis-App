@@ -524,3 +524,39 @@ def test_combine_states():
     assert combine_states([UP_TO_DATE, NOT_COMPUTED]) == UP_TO_DATE
     assert combine_states([UP_TO_DATE, OUT_OF_DATE, NOT_COMPUTED]) == OUT_OF_DATE
     assert combine_states([NOT_COMPUTED, NOT_COMPUTED]) == NOT_COMPUTED
+
+
+def test_one_basis_computes_the_basis_once_per_tick(app, monkeypatch):
+    """The shell's tick reads every module's state (tab bar and compute
+    labels): inside one_basis() the basis is computed once, gives the same
+    states as outside, and a stamp drops it."""
+    _compute_all(app)
+    fresh = app.freshness
+    expected = _states(app)
+    calls = []
+    real = fresh._capture
+    monkeypatch.setattr(fresh, "_capture", lambda *a, **k: calls.append(a or k) or real(*a, **k))
+    with fresh.one_basis():
+        assert _states(app) == expected
+        assert _states(app) == expected
+        assert len(calls) == 1
+        fresh.stamp("epochs")                  # a result landing: computed again
+        _states(app)
+        assert len(calls) == 2                 # the stamp captured afresh, then shared
+    _states(app)
+    assert len(calls) > 3                      # outside: no sharing
+    # an explicit argument is never served from the shared basis
+    with fresh.one_basis():
+        fresh.capture()
+        fresh.capture(window=(0.0, 1.0))
+    assert calls[-1][0] == (0.0, 1.0)
+
+
+def test_the_shell_tick_shares_one_basis(app, monkeypatch):
+    """A peak edit between two ticks is seen on the next one."""
+    _compute_all(app)
+    with app.freshness.one_basis():
+        assert app.freshness.status("core").state == UP_TO_DATE
+    _edit_peaks(app)
+    with app.freshness.one_basis():
+        assert app.freshness.status("epochs").state != UP_TO_DATE

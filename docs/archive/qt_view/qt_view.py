@@ -4,9 +4,9 @@ Not part of the app. It answers one question: is Qt + pyqtgraph smoother
 than CustomTkinter + matplotlib on long recordings (24 h and more)? The
 calculations are the app's own (ecg.core, ecg.io); only the interface is new.
 
-    python prototypes/qt_view/qt_view.py                  # opens a file dialog
-    python prototypes/qt_view/qt_view.py rec.smr          # a recording (.smr / .mat)
-    python prototypes/qt_view/qt_view.py --synthetic 24   # 24 h built from a short one
+    python docs/archive/qt_view/qt_view.py                  # opens a file dialog
+    python docs/archive/qt_view/qt_view.py rec.smr          # a recording (.smr / .mat)
+    python docs/archive/qt_view/qt_view.py --synthetic 24   # 24 h built from a short one
 
 Navigation: mouse wheel = zoom, drag = pan, drag the blue band of the
 overview (top) to move through the recording.
@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))   # the repository root
 
 import pyqtgraph as pg  # noqa: E402
 from PySide6 import QtCore, QtWidgets  # noqa: E402

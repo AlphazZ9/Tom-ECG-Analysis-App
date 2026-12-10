@@ -13,11 +13,12 @@ reads; nothing here computes a metric. Mixin of ECGApp (see ecg/ui/app.py).
 """
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import logging
 import tkinter as tk
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Iterable, Optional
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Optional
 
 import customtkinter as ctk  # type: ignore[import-untyped]
 
@@ -25,10 +26,10 @@ from ecg.core.analysis import QTC_FORMULA_LABELS, normalize_qtc_formula
 from ecg.core.models import QT_REPORTED
 from ecg.core.metric_table import MISSING, MetricTable, build_metric_table
 from ecg.ui.freshness import COMPUTING, NOT_COMPUTED, OUT_OF_DATE, UP_TO_DATE, combine_states
+from ecg.ui.tabbar import STATE_GLYPHS, state_color
 from ecg.ui.tab_keys import TAB_COMPARE, TAB_DETECTION, TAB_MODULES, TAB_REPORT
 from ecg.ui.theme import (
-    THEME, BG, CARD, BORDER, BORDER2, TEXT, MUTED, BLUE, ORANGE, PURPLE, PURPLE_DARK,
-    SPACE_XS, SPACE_S, SPACE_M, FONT_SMALL, STRIP_BG, ACCENT_TEXT, WARN_TEXT, STRIP_EDGE,
+    THEME, CARD, BORDER, TEXT, MUTED, SPACE_XS, SPACE_S, FONT_SMALL, STRIP_BG, ACCENT_TEXT, WARN_TEXT, STRIP_EDGE,
     input_style,
 )
 
@@ -54,7 +55,12 @@ _STATUS_LINES = (("lbl_freq_status", "frequency"), ("lbl_nonlin_status", "nonlin
 _SHELL_REFRESHES = ("_refresh_tab_states", "_refresh_context_strip", "_refresh_quality_live",
                     "_refresh_time_banner", "_refresh_morphology", "_refresh_events_readout",
                     "_refresh_status_lines", "_update_topbar_filename", "_refresh_report",
-                    "_refresh_compare_if_open")
+                    "_refresh_compare_if_open", "_refresh_empty_states",
+                    "_refresh_compute_states")
+
+# Empty states (CanvasSlot.prerequisite): the first step still to do.
+EMPTY_NO_RECORDING = "Open a recording to start: Open, top right"
+EMPTY_NO_PEAKS = "Find the R peaks first: Detect Peaks or Analyze all, top right"
 
 TONE_HEAD = "head"
 TONE_NORMAL = "normal"
@@ -401,11 +407,87 @@ class ContextStripMixin:
         Compare refreshes on every tick. The Rhythm & HRV page has no banner of
         its own to refresh: its out-of-date state is on the tab and its status
         lines, both refreshed here."""
-        for name in _SHELL_REFRESHES:
+        fresh = getattr(self, "freshness", None)
+        with (fresh.one_basis() if fresh is not None else contextlib.nullcontext()):
+            for name in _SHELL_REFRESHES:
+                try:
+                    getattr(self, name)()
+                except Exception as exc:
+                    log.debug("shell refresh %s skipped: %s", name, exc, exc_info=True)
+
+    def _add_compute_state(self: ECGApp, btn, source: "tuple[str, ...] | Callable[[], str]") -> Any:
+        """The state of what *btn* computes, right after it in its row: the
+        tab bar's glyphs and words (● up to date, ◆ out of date, ○ not
+        computed, ◐ computing). *source* is the freshness modules the button
+        computes, or a function giving the state. Refreshed by the shell tick."""
+        lbl = ctk.CTkLabel(btn.master, text="", font=FONT_SMALL, text_color=MUTED, anchor="w")
+        try:
+            side = btn.pack_info().get("side", "left")
+        except Exception:                   # not packed (yet): beside it anyway
+            side = "left"
+        lbl.pack(side=side, after=btn, padx=(SPACE_S, SPACE_S))
+        if not hasattr(self, "_compute_states"):
+            self._compute_states = []
+        self._compute_states.append((lbl, source))
+        self._apply_compute_state(lbl, source, self._running_modules())
+        return lbl
+
+    def _compute_state_of(self: ECGApp, source, running: "set[str]") -> str:
+        if callable(source):
+            return source()
+        if any(m in running for m in source):
+            return COMPUTING
+        return combine_states(self.freshness.status(m).state for m in source)
+
+    def _apply_compute_state(self: ECGApp, lbl, source, running: "set[str]") -> None:
+        state = self._compute_state_of(source, running)
+        text = f"{STATE_GLYPHS[state]} {state}"
+        if lbl.cget("text") != text:
+            lbl.configure(text=text, text_color=state_color(state))
+
+    def _refresh_compute_states(self: ECGApp) -> None:
+        """Every compute button's state; one whose widgets a rebuild
+        destroyed is dropped."""
+        items = getattr(self, "_compute_states", None)
+        if not items:
+            return
+        running = self._running_modules()
+        kept = []
+        for lbl, source in items:
             try:
-                getattr(self, name)()
+                if not lbl.winfo_exists():
+                    continue
+                self._apply_compute_state(lbl, source, running)
+            except tk.TclError:
+                continue
             except Exception as exc:
-                log.debug("shell refresh %s skipped: %s", name, exc, exc_info=True)
+                log.debug("compute state not refreshed: %s", exc)
+            kept.append((lbl, source))
+        self._compute_states = kept
+
+    def _empty_state_hint(self: ECGApp) -> "Optional[str]":
+        """What an empty figure says while a step before its own is missing:
+        no recording open, or no R peaks yet. None once both are there (each
+        figure then names its own action)."""
+        if getattr(self.signal, "raw", None) is None:
+            return EMPTY_NO_RECORDING
+        rp = self.detection.rpeaks_ok
+        if rp is None or len(rp) == 0:
+            return EMPTY_NO_PEAKS
+        return None
+
+    def _refresh_empty_states(self: ECGApp) -> None:
+        """Empty figures redrawn when that hint changes (a file opened, peaks
+        found or cleared); nothing to do on the other ticks."""
+        hint = self._empty_state_hint()
+        if hint == getattr(self, "_empty_hint_shown", "unset"):
+            return
+        self._empty_hint_shown = hint
+        for slot in list(self._slots.values()):
+            try:
+                slot.refresh_placeholder()
+            except Exception as exc:
+                log.debug("empty state not refreshed: %s", exc)
 
     def _refresh_compare_if_open(self: ECGApp) -> None:
         if self.tabs.get() == TAB_COMPARE:

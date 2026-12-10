@@ -28,13 +28,13 @@ from ecg.experimental import breath_eval
 from ecg.experimental import breath_hr as bh
 from ecg.experimental import respiration as resp
 from ecg.ui import theme as th
-from ecg.ui.freshness import NOT_COMPUTED, OUT_OF_DATE, UP_TO_DATE
+from ecg.ui.freshness import COMPUTING, NOT_COMPUTED, OUT_OF_DATE, UP_TO_DATE
 from ecg.ui.hover_layer import layer_for
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.tab_keys import TAB_BREATHING
 from ecg.ui.popover import Popover
 from ecg.ui.theme import (
-    BG, BLUE, BORDER, BORDER2, CARD, combo_style, FONT_BADGE, FONT_BTN_PRIMARY, FONT_HINT, FONT_MICRO, FONT_SMALL, MUTED,
+    BG, BLUE, BORDER2, combo_style, FONT_BADGE, FONT_HINT, FONT_SMALL, MUTED,
     ORANGE, PAGE_PAD_X, PAGE_PAD_Y, SPACE_S, TEXT, button_style, card_style, input_style,
     cell_style, FONT_KPI_LABEL, FONT_KPI_VALUE,
 )
@@ -692,6 +692,9 @@ class BreathingTabMixin:
                                         command=self._run_breathing,
                                         **button_style("secondary", **small))
         self.btn_br_run.pack(side="left", padx=(0, 4))
+        self._add_compute_state(
+            self.btn_br_run,
+            lambda: COMPUTING if getattr(self, "_br_busy", False) else self._breathing_state())
         self.btn_br_csv = ctk.CTkButton(bar, text="Export CSV…", width=0, state="disabled",
                                         command=self._export_breathing_csv,
                                         **button_style("secondary", **small))
@@ -1725,27 +1728,10 @@ class BreathingTabMixin:
 
     def write_breathing_csv(self: ECGApp, path: str) -> int:
         """One row per breath (recording time); returns the number written."""
-        res = self._breathing_current()
-        rows = res.rows() if res is not None else []
+        from ecg.io.breathing_export import breath_rows
         t = self.signal.time
         t0 = float(t[0]) if t is not None and len(t) else 0.0
-        # each doubt: "" none, "doubt", or "in noise"
-        iv_s: "dict[int, str]" = {}
-        burst_s: "dict[int, str]" = {}
-        review = self._breathing_review()
-        spans = resp.noise_spans(review)
-        for c in resp.candidates(res):
-            st = "in noise" if resp.in_noise(c, spans) else "doubt"
-            (iv_s if c["kind"] == "interval" else burst_s)[c["i"]] = st
-        b_ok, i_ok, _n = (resp.kept(res, review) if res is not None and res.n
-                          else (np.ones(0, bool), np.ones(0, bool), 0))
-        for i, r in enumerate(rows):
-            for key in ("t_on_s", "t_peak_s", "t_off_s"):
-                r[key] = round(r[key] + t0, 4)
-            r["long_interval_before"] = iv_s.get(i - 1, "")
-            r["large_burst"] = burst_s.get(i, "")
-            r["breath_in_analysis"] = "yes" if b_ok[i] else "no"
-            r["interval_in_analysis"] = ("" if i == 0 else "yes" if i_ok[i - 1] else "no")
+        rows = breath_rows(self._breathing_current(), self._breathing_review(), t0)
         with open(path, "w", newline="", encoding="utf-8") as fh:
             w = csv.DictWriter(fh, fieldnames=list(rows[0]) if rows else ["breath"])
             w.writeheader()

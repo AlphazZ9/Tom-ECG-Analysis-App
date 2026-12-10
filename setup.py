@@ -9,7 +9,7 @@ from setuptools import setup, find_packages
 
 setup(
     name="ecg-analysis",
-    version="6.2.5",
+    version="6.2.6",
     description="Mouse cardiac ECG analysis toolkit",
     packages=find_packages(include=["ecg", "ecg.*"]),
     package_data={"ecg.ui": ["assets/*"]},   # app icon
@@ -21,6 +21,7 @@ setup(
         "pandas",
         "scipy",
         "neurokit2",
+        "PyWavelets",
         "openpyxl",
         "Pillow",
         "scikit-learn",
@@ -29,6 +30,7 @@ setup(
     extras_require={
         "h5": ["h5py"],
         "prism": ["pzfx"],
+        "smr": ["neo"],
     },
     entry_points={
         "console_scripts": [

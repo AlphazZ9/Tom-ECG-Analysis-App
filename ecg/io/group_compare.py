@@ -230,7 +230,6 @@ def cohen_dz(d: "Sequence[float]") -> float:
 def posthoc(samples: "Mapping[str, Sequence[float]]") -> "list[dict]":
     """Every pair of groups, Mann-Whitney, Holm over the pairs: after a
     Kruskal-Wallis on more than two groups."""
-    from scipy import stats
     names = list(samples)
     rows = []
     for i in range(len(names)):

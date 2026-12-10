@@ -67,7 +67,12 @@ def differences(ref, got, path="") -> "list[str]":
 def snapshots(tmp_path_factory) -> "dict[str, dict]":
     folder = tmp_path_factory.mktemp("golden")
     paths = write_all(str(folder))
-    return {name: run_isolated(path, str(folder / f"{name}.json"), tabs=True)
+    # Under pytest-timeout (the CI), each run gets its share of the test's
+    # time and, past it, reports the stack of its threads -- a hang then
+    # says where instead of the job being cancelled without a trace.
+    limit = float(os.environ.get("PYTEST_TIMEOUT") or 0)
+    watchdog = max(limit / len(paths) - 20, 60) if limit else 0.0
+    return {name: run_isolated(path, str(folder / f"{name}.json"), tabs=True, watchdog=watchdog)
             for name, path in sorted(paths.items())}
 
 

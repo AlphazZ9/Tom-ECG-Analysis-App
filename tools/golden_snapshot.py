@@ -200,19 +200,30 @@ GOLDEN_DIR = os.path.join(ROOT, "tests", "golden")
 
 
 def run_isolated(recording: str, out: str, tabs: bool = False, timings: bool = False,
-                 timeout: float = 900.0) -> dict:
+                 timeout: float = 900.0, watchdog: float = 0.0) -> dict:
     """Run one recording in a fresh process whose HOME is an empty folder
     (the user's detector model, wave template and preferences are not read)
-    and return its snapshot."""
+    and return its snapshot.
+
+    *watchdog* (seconds, 0 = none): past it the child prints the stack of
+    every thread and exits, and the error raised here carries that stack --
+    so a run that hangs says where, before an outer timeout kills it
+    silently."""
     import subprocess
     import tempfile
     with tempfile.TemporaryDirectory() as home:
         env = dict(os.environ, HOME=home, USERPROFILE=home)
+        if watchdog > 0:
+            env["GOLDEN_WATCHDOG_S"] = str(watchdog)
         cmd = [sys.executable, os.path.abspath(__file__), recording, out]
         cmd += ["--tabs"] * tabs + ["--timings"] * timings
-        proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=timeout)
+        try:
+            proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired as exc:
+            err = exc.stderr.decode(errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+            raise RuntimeError(f"golden_snapshot timed out after {timeout:.0f} s:\n{err[-8000:]}") from None
     if proc.returncode != 0 or not os.path.exists(out):
-        raise RuntimeError(f"golden_snapshot failed ({proc.returncode}):\n{proc.stderr[-4000:]}")
+        raise RuntimeError(f"golden_snapshot failed ({proc.returncode}):\n{proc.stderr[-8000:]}")
     with open(out, encoding="utf-8") as fh:
         return json.load(fh)
 
@@ -254,6 +265,10 @@ def main() -> None:
         return
     if not (a.recording and a.out):
         ap.error("RECORDING and OUT are required (or --update)")
+    watchdog = float(os.environ.get("GOLDEN_WATCHDOG_S") or 0)
+    if watchdog > 0:                    # set by run_isolated(watchdog=...)
+        import faulthandler
+        faulthandler.dump_traceback_later(watchdog, exit=True)
     snap = run(a.recording, a.tabs)
     if not a.timings:
         snap.pop("timings", None)

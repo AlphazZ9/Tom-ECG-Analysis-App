@@ -35,13 +35,13 @@ from ecg.core.analysis import (
 )
 from ecg.core.detection import premature_summary_rows
 from ecg.core.metric_table import (
-    MODULE_LABELS, REPORT_AUTONOMIC, REPORT_EVENTS, REPORT_INTERVALS, REPORT_MODULES, REPORT_QUALITY,
+    MODULE_LABELS, REPORT_AUTONOMIC, REPORT_BREATHING, REPORT_BREATHING_LABEL, REPORT_EVENTS, REPORT_INTERVALS, REPORT_MODULES, REPORT_QUALITY,
     REPORT_RHYTHM, REPORT_TIME_COURSE, MetricTable, build_metric_table, filter_results, filter_table,
     results_asymmetry,
 )
 from ecg.core.filtering import filter_description, recorded_filter_text
 from ecg.core.models import (
-    MouseECG, QTC_FORMULA_LABELS, event_kind_label, normalize_qtc_formula,
+    QTC_FORMULA_LABELS, event_kind_label, normalize_qtc_formula,
 )
 from ecg.core.models import QT_REPORTED, QT_NOT_REPORTED_TEXT
 from ecg.ui.plots import centered_ylim
@@ -172,6 +172,7 @@ class ExportData:
     arr_stale: bool
     included: "dict[str, bool]"
     left_out: str                   # what was left out, '' for nothing
+    breathing: Any = None           # breathing_export.BreathingExport, None: not going out
 
 
 @dataclass(frozen=True)
@@ -198,6 +199,8 @@ _ZIP_FIGURES = (
     ("beat",         "07_beat",              REPORT_INTERVALS),
     ("autonomic",    "08_autonomic_csi_cpi", REPORT_AUTONOMIC),
     ("event_locked", "09_event_locked",      REPORT_AUTONOMIC),
+    # The Breathing tab's view (the stretch on screen), with its breaths.
+    ("breathing",    "10_breathing_experimental", REPORT_BREATHING),
 )
 # Only once computed: their placeholder would otherwise be saved.
 _ZIP_ONCE_DRAWN = ("autonomic", "event_locked")
@@ -226,8 +229,45 @@ class ExportController:
         freshness service, whose exports are then whole."""
         fresh = getattr(self.app, "freshness", None)
         if fresh is None:
-            return {m.key: "up to date" for m in REPORT_MODULES}
-        return report_states(fresh.states(), self._running())
+            out = {m.key: "up to date" for m in REPORT_MODULES}
+        else:
+            out = report_states(fresh.states(), self._running())
+        # The Breathing tab's own state (found on the current peaks or not).
+        breathing_state = getattr(self.app, "_breathing_state", None)
+        if breathing_state is not None:
+            out[REPORT_BREATHING] = breathing_state()
+        return out
+
+    def _left_out(self, states: "dict[str, str]", choices: "dict[str, bool]") -> "list[str]":
+        """left_out_labels, with the Breathing line (not a REPORT_MODULES line)."""
+        out = left_out_labels(states, choices)
+        st = states.get(REPORT_BREATHING, "not computed")
+        if st != "not computed" and not choices.get(REPORT_BREATHING, True):
+            out.append(f"{REPORT_BREATHING_LABEL} ({st})")
+        return out
+
+    def breathing_export(self) -> Any:
+        """The Breathing tab's export (breathing_export.BreathingExport) of the
+        recording open, None without breaths. Kept while the breaths, their
+        edits, settings and the R peaks stay the same (the coupling with the
+        heart rate is computed once per export, not per sheet)."""
+        from ecg.io import breathing_export as bxp
+        app = self.app
+        an = app.analysis
+        res = getattr(an, "breathing", None)
+        if res is None:
+            return None
+        state_fn = getattr(app, "_breathing_state", None)
+        key = (id(res), repr(getattr(an, "breathing_edits", None)),
+               repr(getattr(an, "breathing_review", None)),
+               repr(getattr(an, "breathing_settings", None)),
+               id(app.detection.rpeaks_ok), state_fn() if state_fn is not None else "")
+        memo = getattr(self, "_breathing_memo", None)
+        if memo is not None and memo[0] == key:
+            return memo[1]
+        bx = bxp.from_app(app)
+        self._breathing_memo = (key, bx)
+        return bx
 
     def _still_computing(self) -> "list[str]":
         """What is not in the exports yet, in the words of the 'left out' note:
@@ -268,7 +308,9 @@ class ExportController:
             autonomic=(self.autonomic_export_data() if included[REPORT_AUTONOMIC]
                        else (None, None, None, None)),
             arr_events=events, arr_summary=summary, arr_stale=stale, included=included,
-            left_out=", ".join(left_out_labels(states, choices) + self._still_computing()))
+            left_out=", ".join(self._left_out(states, choices) + self._still_computing()),
+            breathing=(self.breathing_export() if included.get(REPORT_BREATHING, False)
+                       else None))
 
     def _left_out_note(self, data: ExportData) -> str:
         return f"  ·  left out: {data.left_out}" if data.left_out else ""
@@ -298,7 +340,7 @@ class ExportController:
             app._qtc_formula(), method,
             current_rr=app.analysis_ctrl.hrv_rr_bounds(quiet=True) if has_signal else None,
             n_peaks=len(peaks) if peaks is not None else None)
-        return ReportView(provenance, lines, left_out_labels(states, choices) + self._still_computing(),
+        return ReportView(provenance, lines, self._left_out(states, choices) + self._still_computing(),
                           self.report_text() if a.results else "")
 
     def report_signature(self) -> tuple:
@@ -315,7 +357,9 @@ class ExportController:
                 app.detection.sig_quality_parts, statuses,
                 self._running(), id(app.detection.rpeaks_ok),
                 str(app.ui.report_include), app.signal.filepath, app.ent_subject.get(),
-                self.filter_text(), app._qtc_formula(), self.hrv_window(), self.signal_end_s())
+                self.filter_text(), app._qtc_formula(), self.hrv_window(), self.signal_end_s(),
+                id(getattr(a, "breathing", None)), repr(getattr(a, "breathing_edits", None)),
+                repr(getattr(a, "breathing_settings", None)))
 
     def report_text(self) -> str:
         """The text report of what goes out, from the shared table."""
@@ -426,7 +470,7 @@ class ExportController:
         """
         app = self.app
         if app.analysis.results is None:
-            messagebox.showwarning("No results", self._needs_analyze("Click Analyze first."))
+            messagebox.showwarning("No results", self._needs_analyze("Click Analyze all first."))
             return
 
         folder = filedialog.askdirectory(title="Choose export folder for figures")
@@ -590,14 +634,19 @@ class ExportController:
         res, _sp, _table, ev_params = self.autonomic_export_data()
         events, summary, _stale = self.arrhythmia_export_data()
         fresh = getattr(app, "freshness", None)
+        states = dict(fresh.states()) if fresh is not None else None
+        line_states = self.report_line_states()
+        if states is not None and REPORT_BREATHING in line_states:
+            states["breathing"] = line_states[REPORT_BREATHING]
         return build_metric_table(
-            a.results, states=fresh.states() if fresh is not None else None,
+            a.results, states=states,
             sig_quality=getattr(getattr(app, "detection", None), "sig_quality", None),
             quality_coverage=_coverage(app),
             artifact_report=a.artifact_report,
             window=self.hrv_window(), signal_end_s=self.signal_end_s(),
             epoch_df=a.epoch_df, rolling_df=a.rolling_hrv_df, autonomic=res,
-            event_params=ev_params, events=events, premature=summary)
+            event_params=ev_params, events=events, premature=summary,
+            breathing=self.breathing_export())
 
     def write_excel(self, destination) -> None:
         """Write the formatted workbook to *destination* (path or BytesIO).
@@ -616,6 +665,7 @@ class ExportController:
         else:
             wb = self.build_excel_workbook()
         ExcelExporter.add_annotations_sheet(wb, app.analysis.annotations)
+        ExcelExporter.add_breathing_sheet(wb, data.breathing)
         ExcelExporter.add_abnormal_events_sheets(
             wb, data.arr_events, data.arr_summary,
             stale_note=self.ARRHYTHMIA_STALE_TEXT if data.arr_stale else None)
@@ -647,7 +697,7 @@ class ExportController:
         app = self.app
         only = self.autonomic_only()
         if not app.analysis.results and not only:
-            messagebox.showwarning("No results", "Run analysis first.")
+            messagebox.showwarning("No results", "Click Analyze all first.")
             return
         if not self._confirm_while_computing():
             return
@@ -680,6 +730,10 @@ class ExportController:
         for slot_key, filename, line in _ZIP_FIGURES:
             if line is not None and not included.get(line, True):
                 continue
+            if line == REPORT_BREATHING and (
+                    getattr(self.app.analysis, "breathing", None) is None
+                    or self.breathing_export() is None):
+                continue
             if (slot_key in _ZIP_ONCE_DRAWN
                     and getattr(self.app._slots.get(slot_key), "_draw_fn", None) is None):
                 continue
@@ -689,7 +743,7 @@ class ExportController:
     def export_zip(self) -> None:
         app = self.app
         if not app.analysis.results:
-            messagebox.showwarning("No results", self._needs_analyze("Run analysis first."))
+            messagebox.showwarning("No results", self._needs_analyze("Click Analyze all first."))
             return
         if not self._confirm_while_computing():
             return
@@ -737,7 +791,7 @@ class ExportController:
         """Generate a one-page PDF summary: ECG strip + KPI table + interpretation."""
         app = self.app
         if app.analysis.results is None:
-            messagebox.showwarning("No results", self._needs_analyze("Click Analyze first."))
+            messagebox.showwarning("No results", self._needs_analyze("Click Analyze all first."))
             return
         try:
             import matplotlib.backends.backend_pdf as _pdf_backend
@@ -1027,7 +1081,7 @@ class ExportController:
         if app.analysis.results is None:
             messagebox.showwarning(
                 "No results",
-                self._needs_analyze("Click Analyze before exporting to Prism."))
+                self._needs_analyze("Click Analyze all before exporting to Prism."))
             return
         if not self._confirm_while_computing():
             return
@@ -1090,7 +1144,7 @@ class ExportController:
     def copy_report(self) -> None:
         app = self.app
         if not app.analysis.results:
-            messagebox.showwarning("No results", "Run analysis first.")
+            messagebox.showwarning("No results", "Click Analyze all first.")
             return
         app.clipboard_clear()
         app.clipboard_append(self.report_text() + "\n")
@@ -1101,7 +1155,7 @@ class ExportController:
     def save_report_txt(self) -> None:
         app = self.app
         if not app.analysis.results:
-            messagebox.showwarning("No results", "Run analysis first.")
+            messagebox.showwarning("No results", "Click Analyze all first.")
             return
         if not self._confirm_while_computing():
             return
@@ -1121,7 +1175,7 @@ class ExportController:
         """Export RR intervals to a lightweight CSV (no Excel dependency)."""
         app = self.app
         if app.analysis.results is None:
-            messagebox.showwarning("No results", self._needs_analyze("Click Analyze first."))
+            messagebox.showwarning("No results", self._needs_analyze("Click Analyze all first."))
             return
         # Every interval, with a ``valid`` column (False = excluded from HRV:
         # outside the RR bounds or spanning a removed beat) rather than

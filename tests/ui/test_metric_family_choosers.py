@@ -4,11 +4,8 @@ cut into family sections (Heart rate, HRV time domain...), and the choice
 survives a refresh and a rebuild of the tab (a theme change)."""
 from __future__ import annotations
 
-import tkinter as tk
 
-import pytest
 
-import customtkinter as ctk  # type: ignore[import-untyped]
 
 from ecg.core import metric_families as mf
 from ecg.io import group_compare as gc
