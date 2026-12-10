@@ -160,3 +160,21 @@ def test_square_poincare_panels_zoom_together_without_reshaping(root):
     assert span_x == pytest.approx(span_y) and span_x < 0.5 * np.ptp(home)
     slot.canvas.get_tk_widget().event_generate("<Button-2>", x=x, y=y)
     assert a.get_xlim() == pytest.approx(home) and b.get_xlim() == pytest.approx(home)
+
+
+def test_a_page_being_scrolled_goes_on_scrolling_over_a_panel(root):
+    """The wheel scrolling a page stopped dead on each plot the scroll
+    brought under the pointer, and zoomed it instead: while the wheel keeps
+    turning, the page goes on scrolling; a panel zooms once it has rested."""
+    from ecg.ui import plots
+    slot = _slot(root)
+    top, _bottom = slot.fig.axes
+    x, y = _pixel(slot, top, 125)
+    plots._note_free_wheel()                # a notch that scrolled the page
+    _wheel(slot, x, y, 120)
+    assert top.get_ylim() == (100, 200)     # not zoomed: the page scrolls
+    assert plots._page_scrolling()          # and the notch went to the page
+    plots._last_free_wheel[0] = float("-inf")   # the wheel rested
+    _wheel(slot, x, y, 120)
+    lo, hi = top.get_ylim()
+    assert hi - lo == pytest.approx(80, rel=0.05)

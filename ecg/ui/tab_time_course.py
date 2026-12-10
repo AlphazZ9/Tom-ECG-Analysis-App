@@ -185,7 +185,8 @@ class TabTimeCourseMixin:
             try:
                 waiting = (getattr(slot, "_pending", None) is not None
                            or getattr(getattr(slot, "canvas", None), "_stale_hidden", False))
-                if waiting and not slot._hidden():
+                # A slot whose layout still settles draws once it has.
+                if waiting and not slot._hidden() and not slot._settling():
                     slot.flush()
             except Exception as exc:          # a slot destroyed by a rebuild
                 log.debug("deferred figure not drawn: %s", exc)

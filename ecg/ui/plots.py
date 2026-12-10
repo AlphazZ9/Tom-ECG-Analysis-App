@@ -15,6 +15,8 @@ CanvasSlot improvements over the original:
 from __future__ import annotations
 
 import logging
+import time
+import weakref
 from typing import Any, Callable, Optional
 
 import numpy as np
@@ -25,15 +27,94 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.backends._backend_tk import NavigationToolbar2Tk  # noqa: PLC2701
 
 
+# Matplotlib binds two handlers on the toplevel for each canvas (<MouseWheel>
+# to find the canvas under the pointer, <Destroy> to spot its own end). With
+# some 45 canvases every wheel notch ran 45 handlers, each asking Tk for the
+# window under the pointer, and every widget destroyed (a tab rebuilt) ran 45
+# more. One handler per toplevel does both: it finds the canvas once.
+# Keyed by (Tk interpreter, widget path): two Tk roots (tests) reuse paths.
+_CANVAS_BY_PATH: "dict[tuple[int, str], weakref.ReferenceType]" = {}
+
+
+def _canvas_key(widget: Any) -> "tuple[int, str]":
+    return (id(widget.tk), str(widget))
+
+
+def _dispatch_wheel(event: Any) -> None:
+    try:
+        under = event.widget.winfo_containing(event.x_root, event.y_root)
+    except (tk.TclError, KeyError, AttributeError):
+        return
+    ref = _CANVAS_BY_PATH.get(_canvas_key(under)) if under is not None else None
+    canvas = ref() if ref is not None else None
+    if canvas is not None:
+        canvas.scroll_event_windows(event)
+
+
+def _dispatch_destroy(event: Any) -> None:
+    try:
+        ref = _CANVAS_BY_PATH.pop(_canvas_key(event.widget), None)
+    except AttributeError:                 # a window Python does not know (a string)
+        return
+    canvas = ref() if ref is not None else None
+    if canvas is not None:
+        from matplotlib.backend_bases import CloseEvent
+        CloseEvent("close_event", canvas)._process()
+
+
+# A page being scrolled with the wheel keeps scrolling when a zoomable panel
+# comes under the pointer: the panel zooms only once the wheel has rested
+# this long (s). The page otherwise stopped dead on each plot it brought
+# under the pointer, and that plot zoomed (and was redrawn) instead.
+SCROLL_LATCH_S = 0.4
+_last_free_wheel = [float("-inf")]     # when the wheel last went past every panel
+
+
+def _note_free_wheel(_event: Any = None) -> None:
+    _last_free_wheel[0] = time.monotonic()
+
+
+def _page_scrolling() -> bool:
+    return time.monotonic() - _last_free_wheel[0] < SCROLL_LATCH_S
+
+
 class _ShownCanvas(FigureCanvasTkAgg):
     """A Tk canvas that renders only when it can be seen. Matplotlib redraws
     a canvas on every <Configure>, hidden ones included: at start-up the
     canvases of the tabs not shown were rendered some 40 times for nothing.
     A render asked for while hidden (the window shown, the canvas not) is
     noted and made when the canvas is shown (CanvasSlot.flush / _fit). With
-    the window itself not shown (tests, an export) it renders at once."""
+    the window itself not shown (tests, an export) it renders at once.
+
+    A render made while its slot still waits to draw a new figure (a tab
+    shown again: the canvas is resized first, which renders) draws that new
+    figure, not the old one: each figure of a tab opened after Analyze all
+    used to be rendered twice, the first time for nothing."""
 
     _stale_hidden = False
+    _rendering = False
+    _slot: "Optional[CanvasSlot]" = None
+
+    def __init__(self, figure: Any, master: Any) -> None:
+        root = master.winfo_toplevel()
+        kept = {seq: root.bind(seq) for seq in ("<MouseWheel>", "<Destroy>")}
+        super().__init__(figure, master=master)
+        try:
+            # Matplotlib's own two toplevel handlers go: the shared ones serve.
+            for seq, script in kept.items():
+                root.bind(seq, script)
+            if not getattr(root, "_ecg_canvas_dispatch", False):
+                root.bind("<MouseWheel>", _dispatch_wheel, add="+")
+                root.bind("<Destroy>", _dispatch_destroy, add="+")
+                root._ecg_canvas_dispatch = True   # type: ignore[attr-defined]
+            _CANVAS_BY_PATH[_canvas_key(self.get_tk_widget())] = weakref.ref(self)
+        except tk.TclError as exc:
+            log.debug("canvas handlers left as matplotlib set them: %s", exc)
+
+    def draw_idle(self) -> None:
+        if self._rendering:
+            return              # the render under way shows it
+        super().draw_idle()
 
     def draw(self) -> None:
         w = self.get_tk_widget()
@@ -44,8 +125,23 @@ class _ShownCanvas(FigureCanvasTkAgg):
         if hidden:
             self._stale_hidden = True
             return
+        slot = self._slot
+        if slot is not None and slot._settling():
+            # Its tab just shown: the layout is still settling (each pass
+            # resizes the canvas, which renders). One render once it rests.
+            self._stale_hidden = True
+            slot._settle()
+            return
         self._stale_hidden = False
-        super().draw()
+        self._rendering = True
+        try:
+            if slot is not None and slot._pending is not None:
+                slot.flush()    # the figure waiting for the tab, drawn now
+            super().draw()
+        finally:
+            self._rendering = False
+
+
 import tkinter as tk
 
 from ecg.ui.theme import PLOT, PANEL, SPACE_XS, SPACE_S, SPACE_M, THEME, make_font
@@ -346,6 +442,7 @@ class CanvasSlot:
         self._set_cl_pads()
 
         self.canvas = _ShownCanvas(self.fig, master=self._cv_frame)
+        self.canvas._slot = self
         # No draw of the empty figure here: the placeholder below draws it
         # (or waits for the tab to be shown). A slot used to be drawn twice
         # at start-up, ~30 renders of nothing. The Tk canvas takes the plot
@@ -487,6 +584,8 @@ class CanvasSlot:
         new_w = px_w / dpi
         new_h = px_h / dpi
         cur_w, cur_h = self.fig.get_size_inches()
+        if self._settling():
+            return                     # its tab just shown: _settled draws it
         if (self._pending is not None or getattr(self.canvas, "_stale_hidden", False)) \
                 and not self._hidden():
             # Shown with a draw still waiting (its tab opened: <Map> does not
@@ -556,8 +655,58 @@ class CanvasSlot:
     def _defer(self, kind: str) -> None:
         self._pending = kind
         if not self._map_bound:
-            self.frame.bind("<Map>", lambda _e: self.flush(), add="+")
+            self.frame.bind("<Map>", lambda _e: self._flush_when_laid_out(), add="+")
             self._map_bound = True
+
+    def _flush_when_laid_out(self) -> None:
+        """Shown: draw what waits once the canvas has its size. A slot
+        shown again is mapped before its canvas is resized: drawn at once,
+        the figure was laid out at the old size, rendered, then drawn and
+        rendered again at the new one. The render asked here runs after the
+        resize and draws the figure waiting (_ShownCanvas.draw)."""
+        if self._pending is None:
+            return
+        if self._collapsed:
+            if self._pending != "draw":
+                self.flush()           # an empty state: no canvas to render
+                return
+            self._set_collapsed(False)  # the plot back first, then laid out
+        self._settle_since = time.monotonic()
+        self._settle()
+
+    # A tab shown is laid out in several passes, each resizing the canvases
+    # of its plots: their figure waits until no resize came for SETTLE_MS
+    # (SETTLE_MAX_MS at most), then is drawn and rendered once.
+    SETTLE_MS = 40
+    SETTLE_MAX_MS = 300
+    _settle_id: Optional[str] = None
+    _settle_since: float = float("-inf")
+
+    def _settling(self) -> bool:
+        return self._settle_id is not None
+
+    def _settle(self) -> None:
+        if (time.monotonic() - self._settle_since) * 1000.0 > self.SETTLE_MAX_MS:
+            if self._settle_id is not None:
+                return                 # waited long enough: it fires as set
+        elif self._settle_id is not None:
+            try:
+                self.frame.after_cancel(self._settle_id)
+            except (tk.TclError, ValueError):
+                pass
+        try:
+            self._settle_id = self.frame.after(self.SETTLE_MS, self._settled)
+        except tk.TclError:
+            self._settle_id = None
+            self.flush()
+
+    def _settled(self) -> None:
+        self._settle_id = None
+        if self._pending is not None or getattr(self.canvas, "_stale_hidden", False):
+            try:
+                self.canvas.draw_idle()    # draws the figure waiting (_ShownCanvas.draw)
+            except tk.TclError:
+                pass
 
     def flush(self) -> None:
         """Draw what was deferred, if anything (before reading .fig)."""
@@ -763,9 +912,17 @@ class CanvasSlot:
         (Poincaré), and with it every such panel sharing its ranges; the
         middle button restores the limits as drawn. Bound on the canvas widget and ending the
         event there, so the wheel does not also scroll an enclosing page
-        (CTkScrollableFrame) or reach matplotlib's own wheel handler."""
+        (CTkScrollableFrame) or reach matplotlib's own wheel handler. While
+        the page is being scrolled (a notch within SCROLL_LATCH_S that no
+        panel took) the wheel goes on scrolling it instead."""
         w = self.canvas.get_tk_widget()
         self._wheel_zoom = True
+        root = w.winfo_toplevel()
+        if not getattr(root, "_ecg_wheel_latch", False):
+            # A notch no panel took (it ends its own with "break"): a page scrolls.
+            for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+                w.bind_all(seq, _note_free_wheel, add="+")
+            root._ecg_wheel_latch = True      # type: ignore[attr-defined]
         if self._draw_fn is not None:        # already drawn: lay it out for the room
             self._redraw()
 
@@ -797,6 +954,8 @@ class CanvasSlot:
         _freeze_layout = self._freeze_layout
 
         def _zoom(x: int, y: int, zoom_in: bool) -> str:
+            if _page_scrolling():
+                return ""                         # the page goes on scrolling
             ax, xc, yc = _axes_at(x, y)
             if ax is None or not np.isfinite(yc):
                 return ""

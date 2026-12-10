@@ -557,3 +557,31 @@ def test_the_edit_bar_says_how_much_correcting_was_needed(root):
     app._edit_breath_at(t)                                      # one removed
     text = app.lbl_br_edits.cget("text")
     assert "detection found 100 % of your breaths" in text and "% of its own kept" in text
+
+
+def test_opening_the_tab_again_keeps_the_figure_drawn(root):
+    """Opening the tab redrew the whole figure each time (~0.15 s); it is
+    drawn again only when what it shows changed while the tab was away."""
+    x, pk, _t_b = _trace(dur=40.0)
+    app = _app(root, x, pk)
+    app._breathing_on_open()
+    _wait(root, lambda: app.analysis.breathing is not None)
+    calls = []
+    slot = app._slots["breathing"]
+    real = slot.update
+    slot.update = lambda fn: (calls.append(1), real(fn))
+    app._breathing_on_open()                  # nothing changed: kept
+    assert calls == []
+    app._br_view = 10.0                       # the view moved meanwhile: drawn
+    app._breathing_on_open()
+    assert len(calls) == 1
+    app._breathing_on_open()
+    assert len(calls) == 1
+    app.analysis.annotations = [{"t_start": 12.0, "t_end": 14.0, "label": "inj"}]
+    app._breathing_on_open()                  # an annotation added: drawn
+    assert len(calls) == 2
+    app.analysis.annotations[0]["label"] = "stim"   # changed in place: drawn
+    app._breathing_on_open()
+    assert len(calls) == 3
+    app._draw_breathing()                     # an explicit draw always draws
+    assert len(calls) == 4
