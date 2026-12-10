@@ -10,6 +10,16 @@ recordings concerned before comparing them with older exports.
 
 ## Unreleased
 
+### Tools
+- **Detection benchmark** (`python -m tools.detection_benchmark`): scores
+  every R-peak detector against the peaks you corrected by hand (the ML
+  Detector's training examples), with the app's default settings:
+  sensitivity, PPV, F1 and timing error, overall and by heart rate; the ML
+  Detector by cross-validation (never on a recording it was trained on).
+  `--search FOLDER` finds recordings moved since they were added. A test
+  now checks each detector on synthetic recordings whose beats are known
+  (300–700 bpm, with premature beats). Results unchanged.
+
 ### Added
 - **ML Detector: heart rates of its training examples**: training keeps the
   lowest and highest mean heart rate of the recordings the model learnt
