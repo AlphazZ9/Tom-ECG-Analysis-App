@@ -13,6 +13,7 @@ reads; nothing here computes a metric. Mixin of ECGApp (see ecg/ui/app.py).
 """
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import logging
 import tkinter as tk
@@ -406,11 +407,13 @@ class ContextStripMixin:
         Compare refreshes on every tick. The Rhythm & HRV page has no banner of
         its own to refresh: its out-of-date state is on the tab and its status
         lines, both refreshed here."""
-        for name in _SHELL_REFRESHES:
-            try:
-                getattr(self, name)()
-            except Exception as exc:
-                log.debug("shell refresh %s skipped: %s", name, exc, exc_info=True)
+        fresh = getattr(self, "freshness", None)
+        with (fresh.one_basis() if fresh is not None else contextlib.nullcontext()):
+            for name in _SHELL_REFRESHES:
+                try:
+                    getattr(self, name)()
+                except Exception as exc:
+                    log.debug("shell refresh %s skipped: %s", name, exc, exc_info=True)
 
     def _add_compute_state(self: ECGApp, btn, source: "tuple[str, ...] | Callable[[], str]") -> Any:
         """The state of what *btn* computes, right after it in its row: the
