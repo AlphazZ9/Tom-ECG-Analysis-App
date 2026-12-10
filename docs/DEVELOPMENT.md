@@ -107,7 +107,8 @@ ecg-analysis            # after `pip install -e .`
 ├── packaging/           # PyInstaller spec, constraints.txt, README_BUILD.md
 ├── tests/               # pytest suite (core, io, ui, golden), run by .github/workflows/tests.yml
 ├── tools/               # build_icons.py (app icons), golden_snapshot.py, perf_baseline.py,
-│                        # breath_bench.py, screenshots.py (the guide's pictures)
+│                        # breath_bench.py, screenshots.py (the guide's pictures),
+│                        # detection_benchmark.py (detectors vs hand-corrected peaks)
 ├── Lancer ECG.bat / Lancer ECG.command  # one-click launchers
 └── README.md / README.fr.md
 ```
@@ -147,6 +148,17 @@ launching the GUI.
   `pip install -r requirements.txt -c packaging/constraints.txt` (the shipped
   versions, recorded in each JSON); with other versions (the CI's "newest
   deps" job) a difference is listed in full as an expected failure (xfail).
+- **Detection benchmark** (`python -m tools.detection_benchmark --out bench`):
+  every detector, with the default settings, against the R-peaks corrected
+  by hand that the ML Detector's training examples keep (`~/.ecg_sessions/
+  ml_training`): sensitivity, PPV, F1 and timing error (±10 ms tolerance,
+  `ecg/core/peak_scoring.py`), overall, by heart-rate band and per recording
+  (`bench/benchmark.csv`). The channel, crop and noisy regions come from each
+  recording's saved session; the ML Detector is cross-validated (5 groups of
+  recordings). `--search FOLDER` finds moved recordings by name. Run it
+  before and after a change to detection. `tests/core/test_detection_benchmark.py`
+  does the same in CI on synthetic recordings whose beats are known, with a
+  floor per detector.
 - `python tools/perf_baseline.py --minutes 30` times each step on a synthetic
   recording; paste its table before and after a change touching the pipeline.
 - `python tools/screenshots.py RECORDING` retakes the user guide's pictures
