@@ -269,7 +269,7 @@ def draw_trace(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: floa
     man = res.manual if len(res.manual) == res.n else np.zeros(res.n, bool)
     found = pm & ~man
     ax2.plot(t0 + res.t_peak[found], np.interp(res.t_peak[found], res.env_t, res.smooth) + base,
-             "o", ms=4, color=th.ORANGE_DARK, label="breath (top of its burst)")
+             "o", ms=4, color=th.CHART["ORANGE_DARK"], label="breath (top of its burst)")
     added = pm & man
     if added.any() or any(e.get("op") == "add" for e in edits):
         ax2.plot(t0 + res.t_peak[added],
@@ -508,7 +508,7 @@ def draw_around_events(fig: Any, er: "Optional[bh.EventResponse]", message: str 
         n_ok = int(valid.sum())
         ax.plot(er.t_rel, med, lw=2.0, color=col,
                 label=f"median of {n_ok} event{'s' if n_ok != 1 else ''}")
-        ax.axvline(0.0, color=th.ORANGE_DARK, lw=1.2)
+        ax.axvline(0.0, color=th.CHART["ORANGE_DARK"], lw=1.2)
         if dur > 0:
             ax.axvspan(0.0, dur, color=th.ORANGE, alpha=0.10, lw=0, zorder=0)
         t = er.tests.get(key) or {}

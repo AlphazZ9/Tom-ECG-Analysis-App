@@ -53,8 +53,8 @@ from ecg.ui.autonomic_view import (
     parse_autonomic_inputs, same_window, summary_frame, summary_text,
 )
 from ecg.ui.theme import (
-    PLOT, RED, RED_MID, RED_LIGHT, AMBER, BLUE, BLUE_DARK, BLUE_MID,
-    GREEN, GREEN_DARK, GREEN_MID, ORANGE, ORANGE_DARK, ORANGE_DEEP,
+    PLOT, CHART, RED, RED_MID, RED_LIGHT, AMBER, BLUE, BLUE_MID,
+    GREEN, ORANGE, ORANGE_DEEP,
     PURPLE, CORAL, NAVY, GRAY_LIGHT, CYAN_BRIGHT, MUTED, TEXT, LIGHT,
     CARD, BORDER, BORDER2, NK_AVAILABLE, FONT_SIDEBAR_HDR, FONT_BADGE, FONT_HINT, FONT_SUBSECTION, FONT_KPI_LABEL,
     FONT_SMALL,
@@ -975,14 +975,14 @@ class AnalysisController:
                 brady_rr = 60_000.0 / (bl_hr * (1 - bpct / 100))
                 tachy_rr = 60_000.0 / (bl_hr * (1 + bpct / 100))
                 # Shade baseline window
-                ax.axvspan(bl_t0, bl_t1, alpha=0.08, color=GREEN_MID,
+                ax.axvspan(bl_t0, bl_t1, alpha=0.08, color=CHART["GREEN_MID"],
                            zorder=0,
                            label=("Baseline window" if bl_reliable else
                                   "Baseline window (covers most of the window)"))
-                ax.axvline(bl_t1, color=GREEN_MID, lw=1.0,
+                ax.axvline(bl_t1, color=CHART["GREEN_MID"], lw=1.0,
                            ls=":", alpha=0.6, zorder=3)
                 # Baseline RR line
-                ax.axhline(bl_rr, color=GREEN_MID, lw=1.2,
+                ax.axhline(bl_rr, color=CHART["GREEN_MID"], lw=1.2,
                            ls="--", alpha=0.8, zorder=4,
                            label=f"Baseline {bl_hr:.0f} bpm")
                 # Brady / tachy threshold lines -- neutral grey, not a
@@ -1599,11 +1599,11 @@ class AnalysisController:
         if need_article_poincare and "n_poincare_pairs" in df.columns:
             low_n = low_n | (df["n_poincare_pairs"].values < POINCARE_MIN_PAIRS)
 
-        colors = {"HR": ORANGE_DARK, "SDNN": BLUE_DARK,
-                  "RMSSD": GREEN_DARK, "pNN6": PURPLE,
-                  "SD1": CORAL, "SD2": CYAN_BRIGHT,
-                  "CCD": NAVY, "SD1_LW": CORAL, "SD2_LW": CYAN_BRIGHT,
-                  "LF_nu": BLUE_MID, "HF_nu": GREEN, "LF_HF": AMBER}
+        colors = {"HR": CHART["ORANGE_DARK"], "SDNN": CHART["BLUE_DARK"],
+                  "RMSSD": CHART["GREEN_DARK"], "pNN6": CHART["PURPLE"],
+                  "SD1": CHART["CORAL"], "SD2": CHART["CYAN_BRIGHT"],
+                  "CCD": CHART["NAVY"], "SD1_LW": CHART["CORAL"], "SD2_LW": CHART["CYAN_BRIGHT"],
+                  "LF_nu": CHART["BLUE_MID"], "HF_nu": CHART["GREEN"], "LF_HF": CHART["AMBER"]}
         ylabels = {"HR": "HR (bpm)", "SDNN": "SDNN (ms)",
                    "RMSSD": "RMSSD (ms)", "pNN6": "pNN6 (%)",
                    "SD1": "SD1 (ms)", "SD2": "SD2 (ms)",
@@ -2896,15 +2896,15 @@ class AnalysisController:
         low_n, old_note = self._frame_confidence(df, "N_valid", "N_beats")
 
         specs = {
-            "HR":    ("HR_mean", "HR (bpm)",     ORANGE_DARK, "Heart Rate per Epoch"),
-            "SDNN":  ("SDNN",    "SDNN (ms)",    BLUE_DARK,   "SDNN per Epoch"),
-            "RMSSD": ("RMSSD",   "RMSSD (ms)",   GREEN_DARK,  "RMSSD per Epoch"),
-            "pNN6":  ("pNN6",    "pNN6 (%)",     PURPLE,      "pNN6 per Epoch"),
-            "SD1":   ("SD1",     "SD1 (ms)",     CORAL,       "SD1 per Epoch"),
-            "SD2":   ("SD2",     "SD2 (ms)",     CYAN_BRIGHT, "SD2 per Epoch"),
-            "LF_nu": ("LF_nu",   "LF (n.u., %)", BLUE_MID,    "LF (n.u.) per Epoch"),
-            "HF_nu": ("HF_nu",   "HF (n.u., %)", GREEN,       "HF (n.u.) per Epoch"),
-            "LF_HF": ("LF_HF",   "LF/HF",        AMBER,       "LF/HF per Epoch"),
+            "HR":    ("HR_mean", "HR (bpm)",     CHART["ORANGE_DARK"], "Heart Rate per Epoch"),
+            "SDNN":  ("SDNN",    "SDNN (ms)",    CHART["BLUE_DARK"],   "SDNN per Epoch"),
+            "RMSSD": ("RMSSD",   "RMSSD (ms)",   CHART["GREEN_DARK"],  "RMSSD per Epoch"),
+            "pNN6":  ("pNN6",    "pNN6 (%)",     CHART["PURPLE"],      "pNN6 per Epoch"),
+            "SD1":   ("SD1",     "SD1 (ms)",     CHART["CORAL"],       "SD1 per Epoch"),
+            "SD2":   ("SD2",     "SD2 (ms)",     CHART["CYAN_BRIGHT"], "SD2 per Epoch"),
+            "LF_nu": ("LF_nu",   "LF (n.u., %)", CHART["BLUE_MID"],    "LF (n.u.) per Epoch"),
+            "HF_nu": ("HF_nu",   "HF (n.u., %)", CHART["GREEN"],       "HF (n.u.) per Epoch"),
+            "LF_HF": ("LF_HF",   "LF/HF",        CHART["AMBER"],       "LF/HF per Epoch"),
         }
         panels = [specs[m] for m in (view.get("active") or self.EPOCH_BASE_METRICS)
                   if m in specs and specs[m][0] in df.columns]

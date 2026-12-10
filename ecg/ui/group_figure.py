@@ -19,7 +19,7 @@ all-pairs run (Mean HR by default), with the pair's Wilcoxon p.
 """
 from __future__ import annotations
 
-from typing import Sequence
+from typing import Optional, Sequence
 
 import numpy as np
 import pandas as pd
@@ -27,7 +27,7 @@ from matplotlib.patches import Ellipse
 
 from ecg.ui.group_tab_figure import label_line_ends, spread_labels
 from ecg.ui.plots import style_axes
-from ecg.ui.theme import PLOT
+from ecg.ui.theme import CHART, PLOT
 
 PAIRED_PANELS = (("Mean HR (60000/mean NN) (bpm)", "HR (bpm)"),
                  ("Poincaré SD1 (ms)", "SD1 (ms)"), ("Poincaré SD2 (ms)", "SD2 (ms)"))
@@ -44,13 +44,15 @@ def poincare_rows(df: "pd.DataFrame", a: str, b: str) -> "pd.DataFrame":
 
 
 def draw_group_figure(fig, df: "pd.DataFrame", a: str, b: str,
-                      names: "Sequence[str]" = (), colors: "Sequence[str]" = ("#2563eb", "#ea580c"),
+                      names: "Sequence[str]" = (), colors: "Optional[Sequence[str]]" = None,
                       title: str = "") -> bool:
     """The group figure on *fig*; *names* are the panel titles of A and B
     (default the segment tags). False when no animal has both segments."""
     show = {a: names[0] if len(names) > 0 else a, b: names[1] if len(names) > 1 else b}
     g = poincare_rows(df, a, b)
     muted = PLOT.get("muted", "#888")
+    if colors is None:   # the chart palette's first two group colours
+        colors = (CHART["grp0"], CHART["grp1"])
     if g.empty:
         ax = fig.add_subplot(111)
         ax.text(0.5, 0.5, f"No animal with a mean RR, SD1 and SD2 for both '{a}' and '{b}'",
@@ -122,13 +124,15 @@ def _p_text(p: float) -> str:
 
 
 def draw_all_pairs_figure(fig, res, metric: str = MAIN_METRIC, title: str = "",
-                          color: str = "#2563eb") -> bool:
+                          color: "Optional[str]" = None) -> bool:
     """One panel per pair of an all-pairs run (ecg.io.group_stats.
     AllPairsResult): one before → after line per animal for *metric* (Mean
     HR by default), the median thick, the pair's Wilcoxon p (and its Holm p)
     in the title; the panels share the y axis. False when no pair holds the
     metric."""
     muted = PLOT.get("muted", "#888")
+    if color is None:   # the chart palette's first group colour
+        color = CHART["grp0"]
     pairs = [pr for pr in res.pairs if f"{metric} {pr.a}" in pr.used.columns
              and f"{metric} {pr.b}" in pr.used.columns and len(pr.used)]
     if not pairs:

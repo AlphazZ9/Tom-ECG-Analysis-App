@@ -1413,9 +1413,12 @@ def calibration_text(cal: CohortCalibration, width: int = 96) -> str:
 # ════════════════════════════════════════════════════════════
 
 def _key_color(key: str) -> str:
-    return {"csi": _theme.RED_MID, "cpi": _theme.GREEN_DARK, "hr": _theme.ORANGE_DARK,
-            "lf": _theme.PURPLE, "hf": _theme.TEAL, "d": _theme.NAVY,
-            "sd1": _theme.CORAL, "sd2": _theme.BLUE_DARK}.get(key, _theme.BLUE)
+    if key == "csi":
+        return _theme.RED_MID
+    chart = _theme.CHART   # the chart palette, read at draw time
+    return {"cpi": chart["GREEN_DARK"], "hr": chart["ORANGE_DARK"],
+            "lf": chart["PURPLE"], "hf": chart["TEAL"], "d": chart["NAVY"],
+            "sd1": chart["CORAL"], "sd2": chart["BLUE_DARK"]}.get(key, chart["BLUE"])
 
 
 def draw_event_locked(fig: Any, el: EventLockedResult, zscore: bool = True,
@@ -1519,7 +1522,7 @@ def draw_calibration(fig: Any, cal: CohortCalibration) -> None:
         ax.axhline(0.0, color=muted, lw=0.6, alpha=0.6, zorder=1)
         ax.axvline(rat, color=muted, lw=0.8, ls=":", alpha=0.8, zorder=1,
                    label=f"rat SHR {gain} = {rat:g}")
-        ax.axvline(current, color=_theme.BLUE, lw=1.0, ls="--", zorder=2,
+        ax.axvline(current, color=_theme.CHART["BLUE"], lw=1.0, ls="--", zorder=2,
                    label=f"current {gain} = {current:g}")
         if curve is None or not np.isfinite(curve["z"].to_numpy(dtype=float)).any():
             ax.text(0.5, 0.5, "No event with ΔD and ΔSD — save event-locked "

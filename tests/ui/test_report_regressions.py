@@ -146,6 +146,7 @@ def theme_calls(monkeypatch):
     monkeypatch.setattr(theme.THEME, "apply_preset", lambda name: None)
     monkeypatch.setattr(theme.THEME, "save", lambda: None)
     monkeypatch.setattr(theme.THEME, "font_scale", theme.THEME.font_scale)
+    monkeypatch.setattr(theme.THEME, "chart_palette", theme.THEME.chart_palette)
     monkeypatch.setattr(theme, "apply_theme_config", lambda tc: calls.append("appearance"))
     monkeypatch.setattr(dialogs, "apply_theme_config", lambda tc: calls.append("appearance"))
     return calls
@@ -164,6 +165,7 @@ def test_theme_dialog_parks_the_focus_before_the_appearance_changes(theme_calls)
                and "_save_default" in vars(c))
     dlg = MagicMock()
     dlg._app._park_focus.side_effect = lambda: theme_calls.append("park")
-    dlg._working = SimpleNamespace(preset_name="Light", font_scale=1.0)
+    dlg._working = SimpleNamespace(preset_name="Light", font_scale=1.0,
+                                  chart_palette="Classic")
     cls._apply(dlg)
     assert theme_calls == ["park", "appearance"]

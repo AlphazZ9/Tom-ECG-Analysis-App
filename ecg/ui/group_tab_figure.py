@@ -18,14 +18,17 @@ from typing import Any, Optional, Sequence
 import numpy as np
 
 from ecg.ui.plots import style_axes
-from ecg.ui.theme import PLOT
+from ecg.ui.theme import CHART, CLASSIC_GROUP_COLORS, PLOT
 
-# Blue / orange first: told apart by lightness too, not hue alone.
-GROUP_COLORS = ("#2563eb", "#ea580c", "#059669", "#7c3aed", "#db2777", "#0891b2")
+# The Classic palette's group colours (theme.CLASSIC_GROUP_COLORS: blue /
+# orange first, told apart by lightness too, not hue alone).
+GROUP_COLORS = CLASSIC_GROUP_COLORS
 
 
 def group_color(i: int) -> str:
-    return GROUP_COLORS[i % len(GROUP_COLORS)]
+    """The colour of the *i*-th group, from the chart palette (read at call
+    time: a palette change, or an export on white, applies)."""
+    return CHART[f"grp{i % 6}"]
 
 
 def spread_labels(values: "Sequence[float]", gap: float) -> "list[float]":
@@ -112,7 +115,7 @@ def _draw_time(fig, data: dict, groups: "Sequence[str]", show_animals: bool, tit
     ax = fig.add_subplot(111)
     style_axes(ax)
     w0, w1 = data["window"]
-    ax.axvspan(w0, w1, color="#2563eb", alpha=0.07, lw=0, zorder=0)
+    ax.axvspan(w0, w1, color=CHART["grp0"], alpha=0.07, lw=0, zorder=0)
     ax.axvline(0, color=PLOT.get("text", "#222"), ls="--", lw=1, zorder=1)
     ax.text(0, 1.0, f" {data.get('stim', 'stim')}", transform=ax.get_xaxis_transform(),
             va="top", ha="left", fontsize=9, color=muted)

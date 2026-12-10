@@ -51,10 +51,10 @@ from ecg.ui.plots import centered_ylim, style_axes, wrap_fig_text
 from ecg.ui.state import MIN_VIEW_WINDOW_S
 from ecg.ui.wave_editor import WaveTemplateMiniEditor
 from ecg.ui.theme import (
-    THEME, PLOT, RED, AMBER, ORANGE, ORANGE_DARK,
-    CYAN, BLUE, BLUE_DARK, BLUE_MID, PURPLE, TEAL_DARK,
+    THEME, PLOT, CHART, RED, AMBER, ORANGE, ORANGE_DARK,
+    CYAN, BLUE_MID, TEAL_DARK,
     BORDER2, RED_MID, MUTED, GRAY, GRAY_LIGHT, NAVY,
-    GREEN, GREEN_DARK, PINK, AMBER_DARK, ARTIFACT_TYPE_COLOR,
+    GREEN, AMBER_DARK, ARTIFACT_TYPE_COLOR,
 )
 from ecg.ui.tab_keys import TAB_DETECTION
 
@@ -171,11 +171,11 @@ def draw_qtc_rr(axr: Any, fit: dict, annotate: bool = True) -> None:
     """The QTc-RR scatter and its fit line on *axr*."""
     style_axes(axr)
     rr, qtc = fit["rr"], fit["qtc"]
-    axr.scatter(rr, qtc, s=6, color=ORANGE_DARK, alpha=0.35, linewidths=0, zorder=2)
+    axr.scatter(rr, qtc, s=6, color=CHART["ORANGE_DARK"], alpha=0.35, linewidths=0, zorder=2)
     xs = np.array([rr.min(), rr.max()])
     axr.plot(xs, fit["slope"] * xs + fit["intercept"], color=RED, lw=1.3, zorder=3)
     if annotate:
-        axr.set_title("QTc–RR", color=ORANGE_DARK, fontsize=10, pad=4)
+        axr.set_title("QTc–RR", color=CHART["ORANGE_DARK"], fontsize=10, pad=4)
         axr.text(0.5, 0.97,
                  f"slope {fit['slope']:+.3f}  ·  r={fit['r']:.2f}",
                  ha="center", va="top", color=PLOT["muted"], fontsize=8,
@@ -945,10 +945,10 @@ class PlotController:
             style_axes(ax_q)
             ax_rr.plot(rr_t[in_view], rr_ms[in_view], color=PLOT["signal"],
                        lw=1.2, marker=".")
-            ax_hr.plot(rr_t[in_view], hr_bpm[in_view], color=BLUE,
+            ax_hr.plot(rr_t[in_view], hr_bpm[in_view], color=CHART["BLUE"],
                        lw=1.2, marker=".")
             if has_quality:
-                ax_q.plot(q_t[in_view_q], d.beat_corr[in_view_q], color=GREEN,
+                ax_q.plot(q_t[in_view_q], d.beat_corr[in_view_q], color=CHART["GREEN"],
                           lw=1.2, marker=".")
                 # 0.90 matches the "Beats < 0.90 corr." threshold already
                 # used by the Statistics panel and the Report tab.
@@ -1263,7 +1263,7 @@ class PlotController:
         # BLUE_MID/ORANGE_DARK match the right-panel STATISTICS accents for
         # "RR Intervals" and "Heart Rate" respectively (app.py) -- these were
         # a hardcoded, non-theme-adaptive green that didn't match either.
-        c_rr, c_hr = BLUE_MID, ORANGE_DARK
+        c_rr, c_hr = CHART["BLUE_MID"], CHART["ORANGE_DARK"]
         n_spikes   = len(spike_idx)
         # Snapshot once -- draw_tachogram is a closure re-invoked on every
         # redraw (annotations, theme rebuilds, ...), and the toggle button
@@ -1755,11 +1755,11 @@ class PlotController:
             resp = (f", resp. ≈{hf_peak_hz * 60:.0f}/min" if hf_peak_hz is not None
                     else ", respiratory")
             bands = [
-                (vlf, f"VLF  {vlf[0]:g}–{vlf[1]:g} Hz  ({_pw('HRV_VLF')})", BLUE_DARK),
+                (vlf, f"VLF  {vlf[0]:g}–{vlf[1]:g} Hz  ({_pw('HRV_VLF')})", CHART["BLUE_DARK"]),
                 (lf,  f"LF   {lf[0]:g}–{lf[1]:g} Hz  ({_pw('HRV_LF')}{_nu('HRV_LFn')}, "
-                      f"baroreflex)", PURPLE),
+                      f"baroreflex)", CHART["PURPLE"]),
                 (hf,  f"HF   {hf[0]:g}–{hf[1]:g} Hz  ({_pw('HRV_HF')}{_nu('HRV_HFn')}{resp})",
-                 GREEN_DARK),
+                 CHART["GREEN_DARK"]),
             ]
             lfhf = _num("HRV_LFHF")
             df = disp["df_hz"]
@@ -1788,7 +1788,7 @@ class PlotController:
                                        alpha=0.6, zorder=1)
                 if hf_peak_hz is not None and hf_mask.any():
                     ax.plot(hf_peak_hz, float(psd[hf_mask].max()),
-                            marker="v", ms=7, color=GREEN_DARK, zorder=5)
+                            marker="v", ms=7, color=CHART["GREEN_DARK"], zorder=5)
                 ax.set_xlabel("Frequency (Hz)")
                 ax.set_ylabel("PSD (ms²/Hz)")
                 ax.set_xlim(0, MouseECG.PSD_XLIM)
@@ -1903,7 +1903,7 @@ class PlotController:
             # ±half a step for display only (SD1/SD2 and the ellipse unchanged).
             from ecg.ui.poincare_figure import jitter_for_display
             jx, jy, step = jitter_for_display(rr_a, rr_b)
-            ax.scatter(jx, jy, s=3, alpha=0.25, color=BLUE, rasterized=True)
+            ax.scatter(jx, jy, s=3, alpha=0.25, color=CHART["BLUE"], rasterized=True)
             if step:
                 ax.text(0.99, 0.01, f"points jittered ±{step / 2:.2g} ms (sampling grid)",
                         transform=ax.transAxes, ha="right", va="bottom", fontsize=7,
@@ -1932,7 +1932,7 @@ class PlotController:
             ax_mse = fig.add_subplot(mse_cell)
             style_axes(ax_mse)
             if have_mse:
-                ax_mse.plot(mse_scales, mse_values, color=PURPLE, lw=1.3,
+                ax_mse.plot(mse_scales, mse_values, color=CHART["PURPLE"], lw=1.3,
                            marker="o", ms=3, zorder=2)
                 pt_txt = f"  ·  Σ={mse_point:.2f}" if mse_point is not None else ""
                 ax_mse.set_title(f"Multiscale entropy{pt_txt}{mse_note}", loc="left",
@@ -1998,7 +1998,7 @@ class PlotController:
 
         legacy_ivl = intervals_use_legacy_definitions(ivl)
         smoothed = ensemble_short_text(ivl)
-        palette  = [BLUE_DARK, GREEN_DARK, PINK, ORANGE_DARK]
+        palette  = [CHART["BLUE_DARK"], CHART["GREEN_DARK"], CHART["PINK"], CHART["ORANGE_DARK"]]
         col_data = [(col, ivl[col].dropna().values, color)
                     for col, color in zip(cols, palette)]
 
@@ -2212,8 +2212,8 @@ class PlotController:
                 ax.plot(beat_time, beat, color=PLOT["grid"], lw=0.3, alpha=0.3)
             if beat_sd is not None:
                 ax.fill_between(beat_time, mean_beat - beat_sd, mean_beat + beat_sd,
-                                color=BLUE, alpha=0.2, label="±1 SD")
-            ax.plot(beat_time, mean_beat, color=BLUE, lw=2.0, label="Mean beat")
+                                color=CHART["BLUE"], alpha=0.2, label="±1 SD")
+            ax.plot(beat_time, mean_beat, color=CHART["BLUE"], lw=2.0, label="Mean beat")
             ax.axvline(0, color=RED, lw=1.2, ls="--", alpha=0.8, label="R peak")
 
             # ── Overlay the wave template windows (beat_template_overlay) ──
@@ -2269,14 +2269,14 @@ class PlotController:
             for ax in (ax_amp, ax_corr):
                 style_axes(ax)
             ax_amp.hist(peak_amps, bins=min(50, max(10, n_beats // 4)),
-                        color=BLUE, alpha=0.75, edgecolor="none")
+                        color=CHART["BLUE"], alpha=0.75, edgecolor="none")
             ax_amp.set_xlabel("R-peak amplitude (norm.)")
             ax_amp.set_ylabel("Count")
             ax_amp.set_title("R-peak amplitude", loc="left")
 
             bins_corr = min(40, max(10, n_beats // 4))
             ax_corr.hist(beat_corr, bins=bins_corr,
-                         color=GREEN, alpha=0.75, edgecolor="none")
+                         color=CHART["GREEN"], alpha=0.75, edgecolor="none")
             ax_corr.axvline(mean_corr, color=RED, lw=1.5, ls="--",
                             label=f"mean={mean_corr:.3f}")
             ax_corr.axvline(0.90, color=ORANGE, lw=1.0, ls=":",
@@ -2364,7 +2364,7 @@ class PlotController:
             sc = ax.scatter(_bc_t, _bc_v, s=2, c=_bc_v, cmap="viridis",
                             vmin=0.7, vmax=1.0, alpha=0.35, rasterized=True, zorder=2)
             if len(_roll_t) and len(_roll):
-                ax.plot(_roll_t, _roll, color=BLUE, lw=1.4, zorder=3,
+                ax.plot(_roll_t, _roll, color=CHART["BLUE"], lw=1.4, zorder=3,
                         label=f"rolling mean (n={_win})")
             ax.axhline(0.90, color=ORANGE, lw=1.0, ls=":", alpha=0.8,
                        label="threshold 0.90")
@@ -2395,7 +2395,7 @@ class PlotController:
                 return
             # Same bin rule as the Beat Template's correlation histogram.
             ax.hist(_bc_all, bins=min(40, max(10, len(_bc_all) // 4)),
-                    color=GREEN, alpha=0.75, edgecolor="none")
+                    color=CHART["GREEN"], alpha=0.75, edgecolor="none")
             ax.axvline(0.90, color=ORANGE, lw=1.0, ls=":")
             ax.set_xlabel("Correlation with template", fontsize=7)
 
@@ -2470,7 +2470,7 @@ class PlotController:
                 cats  = ["Decelerations\n(RR↑)", "Accelerations\n(RR↓)"]
                 vals2 = ([_n_dec / _n_off * 100, _n_acc / _n_off * 100]
                          if _n_off else [0.0, 0.0])
-                colors2 = [RED, BLUE_DARK]
+                colors2 = [RED, CHART["BLUE_DARK"]]
                 bars = ax_bar.bar(cats, vals2, color=colors2, alpha=0.80, width=0.5)
                 ax_bar.axhline(50, color=BORDER2, lw=1.2, ls="--", alpha=0.7)
                 ax_bar.set_ylabel("% of pairs with ΔRR ≠ 0")
@@ -2490,7 +2490,7 @@ class PlotController:
 
                 # ΔRR histogram
                 ax_hist.hist(_drr_clip[_drr_clip < 0], bins=30,
-                             color=BLUE_DARK, alpha=0.70, label="accelerations")
+                             color=CHART["BLUE_DARK"], alpha=0.70, label="accelerations")
                 ax_hist.hist(_drr_clip[_drr_clip > 0], bins=30,
                              color=RED, alpha=0.70, label="decelerations")
                 ax_hist.axvline(0, color=BORDER2, lw=1.2, ls="--")

@@ -5,7 +5,7 @@ ecg.ui.theme
 Colour/font globals, ThemeConfig, and apply_theme_config().
 
 This module owns all mutable UI colour globals (BG, PANEL, BLUE, ...) and
-the PLOT dict.  After a theme change, call apply_theme_config(tc) which
+the PLOT and CHART dicts.  After a theme change, call apply_theme_config(tc) which
 updates every global in-place and then calls _sync_to_submodules() to push
 the new values into all already-imported ecg.ui.* modules so that their
 references (captured at import time) stay current.
@@ -56,6 +56,110 @@ _THEME_PATH_LEGACY: Path = Path.home() / ".ecg_theme.pkl"   # migrated on first 
 APP_ICON_DIR: Path = Path(__file__).resolve().parent / "assets"
 APP_ICON_PATH: str | None = (str(APP_ICON_DIR / "icon_256.png")
                              if (APP_ICON_DIR / "icon_256.png").exists() else None)
+
+
+# ── Chart colour palettes ────────────────────────────────────────────────
+# The colours of the charts only, chosen apart from the Light / Dark preset
+# (the window keeps its own colours). Each palette gives the ECG trace, the
+# accepted R peaks, the filtered trace and six series colours. The series
+# take the place of the six hue families the charts draw with (see
+# _CHART_FAMILIES): 0 blue, 1 green, 2 purple, 3 pink, 4 teal, 5 orange --
+# the order also used for segments (Compare) and groups (Group tab).
+#
+# Colours that carry a meaning never follow the palette: the red threshold
+# and rejected peaks, the artefact-type colours, the noise zones, the
+# selection highlight, the arrhythmia types, the wave identities.
+#
+# "Classic" is the colours the app has always had (series None: every
+# chart keeps its own colour, nothing is derived). A palette may give its
+# own colours for dark mode ("dark"), used as given; the others are
+# lightened for it like the extended palette (_adapt_for_mode).
+DEFAULT_CHART_PALETTE = "Classic"
+CHART_PALETTES: "dict[str, dict]" = {
+    "Classic": dict(
+        description="The app's original colours",
+        signal=None, rpeak=None, filtered=None, series=None),
+    "Okabe-Ito": dict(
+        description="Colour-blind safe (Okabe & Ito, 2008)",
+        signal="#0072B2", rpeak="#009E73", filtered="#CC79A7",
+        series=("#0072B2", "#009E73", "#CC79A7", "#D55E00", "#56B4E9", "#E69F00")),
+    "Tol Bright": dict(
+        description="Colour-blind safe (Paul Tol, bright)",
+        signal="#4477AA", rpeak="#228833", filtered="#AA3377",
+        series=("#4477AA", "#228833", "#AA3377", "#EE6677", "#66CCEE", "#CCBB44")),
+    "Tol Vibrant": dict(
+        description="Colour-blind safe (Paul Tol, vibrant)",
+        signal="#0077BB", rpeak="#009988", filtered="#EE3377",
+        series=("#0077BB", "#009988", "#EE3377", "#CC3311", "#33BBEE", "#EE7733")),
+    "Tol Muted": dict(
+        description="Colour-blind safe (Paul Tol, muted)",
+        signal="#332288", rpeak="#117733", filtered="#882255",
+        series=("#332288", "#117733", "#882255", "#CC6677", "#44AA99", "#DDCC77")),
+    "Viridis": dict(
+        description="Blue, teal and green of the viridis map",
+        signal="#3B528B", rpeak="#5EC962", filtered="#440154",
+        series=("#3B528B", "#5EC962", "#440154", "#21918C", "#2C728E", "#B5DE2B")),
+    "Plasma": dict(
+        description="Deep blue, magenta and orange of the plasma map",
+        signal="#0D0887", rpeak="#E16462", filtered="#9C179E",
+        series=("#0D0887", "#6A00A8", "#B12A90", "#E16462", "#5B02A3", "#FCA636")),
+    "Matplotlib": dict(
+        description="The default colours of matplotlib",
+        signal="#1F77B4", rpeak="#2CA02C", filtered="#9467BD",
+        series=("#1F77B4", "#2CA02C", "#9467BD", "#E377C2", "#17BECF", "#FF7F0E")),
+    "Ocean": dict(
+        description="Blues and sea greens",
+        signal="#145C9E", rpeak="#1B998B", filtered="#0B4F6C",
+        series=("#145C9E", "#1B998B", "#0B4F6C", "#5DA9E9", "#00A6A6", "#7FB069")),
+    "Forest": dict(
+        description="Greens, moss and bark",
+        signal="#2D6A4F", rpeak="#95A532", filtered="#6B4226",
+        series=("#2D6A4F", "#74A57F", "#6B4226", "#A68A64", "#40916C", "#BC6C25")),
+    "Earth": dict(
+        description="Browns and blue-greens (BrBG)",
+        signal="#01665E", rpeak="#BF812D", filtered="#8C510A",
+        series=("#01665E", "#35978F", "#8C510A", "#BF812D", "#80CDC1", "#DFC27D")),
+    "Autumn": dict(
+        description="Rust, olive and ochre",
+        signal="#8B4513", rpeak="#6B8E23", filtered="#556B2F",
+        series=("#8B4513", "#6B8E23", "#A0522D", "#CD853F", "#556B2F", "#D2691E")),
+    "Sunset": dict(
+        description="Indigo, rose and amber",
+        signal="#2E294E", rpeak="#F46036", filtered="#9B2D6F",
+        series=("#2E294E", "#1B998B", "#9B2D6F", "#F46036", "#541388", "#FFAA33")),
+    "Lavender": dict(
+        description="Purples and soft blues",
+        signal="#5E4FA2", rpeak="#8E6C8A", filtered="#9E7BB5",
+        series=("#5E4FA2", "#6A8EAE", "#9E7BB5", "#C27BA0", "#3288BD", "#B07AA1")),
+    "Pastel": dict(
+        description="Soft colours (darkened where needed to stay legible)",
+        signal="#6C8EBF", rpeak="#82B366", filtered="#B5739D",
+        series=("#6C8EBF", "#82B366", "#B5739D", "#E6A0C4", "#7EC8C8", "#F2B880")),
+    "Neon": dict(
+        description="Bright cyan, magenta and violet",
+        signal="#00BBF9", rpeak="#00F5D4", filtered="#9B5DE5",
+        series=("#00BBF9", "#00F5D4", "#9B5DE5", "#F15BB5", "#00C2A8", "#FF6D00")),
+    "Nordic": dict(
+        description="Frost blues and aurora tones",
+        signal="#5E81AC", rpeak="#A3BE8C", filtered="#B48EAD",
+        series=("#5E81AC", "#A3BE8C", "#B48EAD", "#D08770", "#88C0D0", "#EBCB8B")),
+    "Solar": dict(
+        description="Warm accents of a solarised scheme",
+        signal="#268BD2", rpeak="#859900", filtered="#6C71C4",
+        series=("#268BD2", "#859900", "#6C71C4", "#D33682", "#2AA198", "#B58900")),
+    "High contrast": dict(
+        description="Pure, saturated colours for projectors",
+        signal="#0000CC", rpeak="#008000", filtered="#CC00CC",
+        series=("#0000CC", "#008000", "#CC00CC", "#FF0080", "#008B8B", "#FF8000")),
+    "Graphite": dict(
+        description="Greys only, for black and white printing",
+        signal="#222222", rpeak="#555555", filtered="#777777",
+        series=("#222222", "#4D4D4D", "#6B6B6B", "#3A3A3A", "#5C5C5C", "#2B2B2B"),
+        # Dark greys cannot be lightened apart on a dark plot: light greys
+        # of their own there (used as given, not adapted).
+        dark=dict(signal="#EEEEEE", rpeak="#BBBBBB", filtered="#999999",
+                  series=("#EEEEEE", "#BDBDBD", "#9E9E9E", "#D6D6D6", "#ADADAD", "#E3E3E3"))),
+}
 APP_ICON_ICO: str | None = (str(APP_ICON_DIR / "icon.ico")
                             if (APP_ICON_DIR / "icon.ico").exists() else None)
 
@@ -109,11 +213,15 @@ class ThemeConfig:
         self.font_scale:  float = 1.0
         self.is_dark:     bool  = False
         self._colors:     dict  = dict(ThemeConfig.PRESETS["Light"])
+        # Colours of the charts only (CHART_PALETTES): independent of the
+        # Light / Dark preset, which apply_preset() leaves it alone.
+        self.chart_palette: str = DEFAULT_CHART_PALETTE
 
     def __getattr__(self, name: str) -> str:
         """Forward colour attribute lookups to the internal _colors dict."""
         if name.startswith("_") or name in ("preset_name", "font_family",
-                                             "font_scale", "is_dark"):
+                                             "font_scale", "is_dark",
+                                             "chart_palette"):
             raise AttributeError(name)
         try:
             return self._colors[name]
@@ -155,6 +263,7 @@ class ThemeConfig:
             "font_scale":  self.font_scale,
             "is_dark":     self.is_dark,
             "_colors":     self._colors,
+            "chart_palette": self.chart_palette,
         }
         with open(THEME_PATH, "w", encoding="utf-8") as fh:
             json.dump(data, fh, indent=2, ensure_ascii=False)
@@ -179,9 +288,14 @@ class ThemeConfig:
                 # _detect_system_font() gave the fresh obj = cls() above,
                 # rather than carrying forward a value someone picked back
                 # when the now-removed font-family combo still existed.
-                for field in ("preset_name", "font_scale", "is_dark", "_colors"):
+                for field in ("preset_name", "font_scale", "is_dark", "_colors",
+                              "chart_palette"):
                     if field in data:
                         setattr(obj, field, data[field])
+                # A palette name this version does not know (an older or
+                # newer theme file): the default colours, not an error.
+                if obj.chart_palette not in CHART_PALETTES:
+                    obj.chart_palette = DEFAULT_CHART_PALETTE
                 # Migrate a preset removed in the 2-theme consolidation (e.g.
                 # a pre-existing ~/.ecg_theme.json still says "Apple" or
                 # "Nordic*") -- snap to whichever current preset matches the
@@ -393,6 +507,115 @@ def _adapt_for_mode(hex_val: str, is_dark: bool) -> str:
         int(round(r2 * 255)), int(round(g2 * 255)), int(round(b2 * 255)))
 
 
+def _relative_luminance(hex_val: str) -> float:
+    """WCAG 2 relative luminance of a #RRGGBB colour."""
+    def lin(c: float) -> float:
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (int(hex_val[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+
+
+def contrast_ratio(a: str, b: str) -> float:
+    """WCAG 2 contrast ratio of two #RRGGBB colours (1 to 21)."""
+    la, lb = _relative_luminance(a), _relative_luminance(b)
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+# A line or a marker must stand out from the plot: WCAG 2's 3:1 for
+# graphical objects.
+CHART_MIN_CONTRAST = 3.0
+
+
+def _palette_for_mode(palette: str, is_dark: bool) -> "tuple[dict, bool]":
+    """(the palette's colours for the mode, whether to adapt them for it)."""
+    pal = CHART_PALETTES.get(palette) or CHART_PALETTES[DEFAULT_CHART_PALETTE]
+    if is_dark and pal.get("dark"):
+        return {**pal, **pal["dark"]}, False
+    return pal, is_dark
+
+
+def _shift_lightness(hex_val: str, delta: float) -> str:
+    r, g, b = (int(hex_val[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    r2, g2, b2 = colorsys.hls_to_rgb(h, min(0.97, max(0.03, l + delta)), s)
+    return "#{:02X}{:02X}{:02X}".format(
+        int(round(r2 * 255)), int(round(g2 * 255)), int(round(b2 * 255)))
+
+
+def _legible_on(hex_val: str, bg: str, ratio: float = CHART_MIN_CONTRAST) -> str:
+    """hex_val, darkened (light plot) or lightened (dark plot) just enough
+    to reach *ratio* against *bg*; unchanged when it already does."""
+    step = -0.02 if _relative_luminance(bg) > 0.18 else 0.02
+    out = hex_val
+    for _ in range(50):
+        if contrast_ratio(out, bg) >= ratio:
+            break
+        out = _shift_lightness(out, step)
+    return out
+
+
+# Every hue name a chart draws with and can take from a palette: the
+# palette's series it follows and the lightness offset that keeps the
+# shades of one family (BLUE / BLUE_DARK / NAVY ...) apart.
+_CHART_FAMILIES: "dict[str, tuple[int, float]]" = {
+    "BLUE": (0, 0.0), "BLUE_DARK": (0, -0.08), "BLUE_MID": (0, 0.08),
+    "BLUE_DEEP": (0, -0.14), "NAVY": (0, -0.20),
+    "GREEN": (1, 0.0), "GREEN_DARK": (1, -0.08), "GREEN_MID": (1, 0.08),
+    "PURPLE": (2, 0.0), "PURPLE_DARK": (2, -0.10),
+    "PINK": (3, 0.0), "CORAL": (3, 0.08),
+    "TEAL": (4, 0.0), "TEAL_DARK": (4, -0.08), "CYAN_BRIGHT": (4, 0.08),
+    "ORANGE_DARK": (5, 0.0), "ORANGE_DEEP": (5, -0.08),
+    "AMBER": (5, 0.08), "AMBER_DARK": (5, -0.04),
+}
+# The Classic colours of the Group tab's groups (group_tab_figure): blue /
+# orange first, told apart by lightness too, not hue alone.
+CLASSIC_GROUP_COLORS = ("#2563eb", "#ea580c", "#059669", "#7c3aed", "#db2777", "#0891b2")
+
+
+def _make_chart(palette: str, is_dark: bool, bg: str,
+                base: "dict[str, str]", ext: "dict[str, str]") -> "dict[str, str]":
+    """The chart colours of *palette*: every name of _CHART_FAMILIES, plus
+    seg0..seg5 (Compare segments) and grp0..grp5 (Group tab groups).
+
+    base: the preset's BLUE / GREEN / RED, ext: the extended palette, both
+    for the mode drawn in -- Classic returns exactly those, as before
+    palettes existed. Any other palette is adapted to the mode
+    (_adapt_for_mode, like the extended palette) and made legible on *bg*.
+    """
+    pal, adapt = _palette_for_mode(palette, is_dark)
+    series = pal.get("series")
+    if not series:
+        out = {name: (base[name] if name in base else ext[name])
+               for name in _CHART_FAMILIES}
+        seg = (base["BLUE"], ext["ORANGE_DARK"], base["GREEN"],
+               ext["PURPLE"], ext["TEAL"], base["RED"])
+        grp = CLASSIC_GROUP_COLORS
+    else:
+        def fit(hex_val: str, delta: float = 0.0) -> str:
+            shaded = _shift_lightness(hex_val, delta) if delta else hex_val
+            return _legible_on(_adapt_for_mode(shaded, adapt), bg)
+        out = {name: fit(series[i], d) for name, (i, d) in _CHART_FAMILIES.items()}
+        seg = grp = tuple(fit(c) for c in series)
+    out.update({f"seg{k}": c for k, c in enumerate(seg)})
+    out.update({f"grp{k}": c for k, c in enumerate(grp)})
+    return out
+
+
+def _palette_plot_colours(tc, axes_bg: str) -> "dict[str, str]":
+    """The PLOT entries a palette sets (trace, raw trace, filtered trace,
+    accepted R peaks); empty for Classic, which keeps the preset's."""
+    pal, adapt = _palette_for_mode(
+        getattr(tc, "chart_palette", DEFAULT_CHART_PALETTE), tc.is_dark)
+    if not pal.get("series"):
+        return {}
+
+    def fit(hex_val: str) -> str:
+        return _legible_on(_adapt_for_mode(hex_val, adapt), axes_bg)
+    return dict(signal=fit(pal["signal"]), raw=fit(pal["signal"]),
+                filtered=fit(pal["filtered"]), rpeak_ok=fit(pal["rpeak"]))
+
+
 def _apply_extended_palette(is_dark: bool) -> "dict[str, str]":
     """(Re)compute every extended-palette colour for the given mode, set the
     module's names (_set_extended_palette: plain assignments, visible to
@@ -444,6 +667,35 @@ def _make_artifact_type_color(ext: "dict[str, str]") -> "dict[str, str]":
 
 
 ARTIFACT_TYPE_COLOR: dict[str, str] = _make_artifact_type_color(_EXT)
+
+
+def _chart_for(tc, ext: "dict[str, str]", bg: "Optional[str]" = None) -> "dict[str, str]":
+    """_make_chart for a theme config (its palette, mode and plot colour)."""
+    colors = tc._colors
+    preset = ThemeConfig.PRESETS["Dark" if tc.is_dark else "Light"]
+    base = {k: colors.get(k, preset[k]) for k in ("BLUE", "GREEN", "RED")}
+    return _make_chart(getattr(tc, "chart_palette", DEFAULT_CHART_PALETTE), tc.is_dark,
+                       bg or colors.get("PANEL", preset["PANEL"]), base, ext)
+
+
+def chart_palette_swatches(palette: str, is_dark: bool) -> "list[str]":
+    """The colours *palette* draws with on a plot of the Light / Dark
+    preset: the ECG trace, the accepted R peaks, the filtered trace, then
+    the six series (the Appearance dialog's swatches)."""
+    preset = ThemeConfig.PRESETS["Dark" if is_dark else "Light"]
+    tc = _types.SimpleNamespace(is_dark=is_dark, _colors=dict(preset), chart_palette=palette)
+    ext = {k: _adapt_for_mode(v, is_dark) for k, v in _EXTENDED_PALETTE_BASE.items()}
+    chart = _chart_for(tc, ext)
+    plot = _make_plot_theme(tc)
+    return ([plot["signal"], plot["rpeak_ok"], plot["filtered"]]
+            + [chart[f"seg{k}"] for k in range(6)])
+
+
+# The chart colours in use, read by the charts at draw time
+# (CHART["BLUE_DARK"], CHART["seg2"] ...): updated in place, like PLOT,
+# when the theme or the palette changes, and swapped for the light
+# variant on white while a figure is exported (light_plot_theme).
+CHART: dict[str, str] = _chart_for(THEME, _EXT)
 
 # ── Semantic action-colour tokens (rationalised palette, UI redesign) ────
 # Aliases onto the already theme-aware core palette above -- not new
@@ -596,7 +848,7 @@ def cell_style() -> "dict":
     return dict(fg_color=BG, corner_radius=RADIUS, border_width=0)
 
 
-def _make_plot_theme(tc: "ThemeConfig") -> "dict[str, str]":
+def _make_preset_plot_theme(tc: "ThemeConfig") -> "dict[str, str]":
     if tc.is_dark:
         return dict(
             # bg == axes deliberately: BG and PANEL are two subtly different
@@ -634,6 +886,13 @@ def _make_plot_theme(tc: "ThemeConfig") -> "dict[str, str]":
             rpeak_bad=tc._colors.get("BORDER2", "#B0B7C3"),
             threshold=tc._colors.get("RED", "#C62828"),
         )
+
+
+def _make_plot_theme(tc: "ThemeConfig") -> "dict[str, str]":
+    """The plot colours of the preset, with the chart palette's traces."""
+    plot = _make_preset_plot_theme(tc)
+    plot.update(_palette_plot_colours(tc, plot["axes"]))
+    return plot
 
 
 PLOT: dict[str, str] = _make_plot_theme(THEME)
@@ -687,6 +946,8 @@ def apply_theme_config(tc: "ThemeConfig") -> None:
 
     plot_theme = _make_plot_theme(tc)
     PLOT.update(plot_theme)
+    CHART.clear()
+    CHART.update(_chart_for(tc, _ext))
 
     plt.rcParams.update({
         "figure.facecolor": plot_theme["bg"],
@@ -712,10 +973,13 @@ def light_plot_theme():
     must not carry the dark theme's light text and grey axes. PLOT and the
     matplotlib text colours are put back on exit."""
     light = _types.SimpleNamespace(is_dark=False,
-                                   _colors=dict(ThemeConfig.PRESETS["Light"]))
+                                   _colors=dict(ThemeConfig.PRESETS["Light"]),
+                                   chart_palette=THEME.chart_palette)
     paper = dict(_make_plot_theme(light), bg="#FFFFFF", axes="#FFFFFF")
-    saved = dict(PLOT)
+    saved, saved_chart = dict(PLOT), dict(CHART)
     PLOT.update(paper)
+    # The chart palette too, in its light variant on white.
+    CHART.update(_chart_for(light, dict(_EXTENDED_PALETTE_BASE), bg="#FFFFFF"))
     try:
         with plt.rc_context({
                 "figure.facecolor": paper["bg"], "axes.facecolor": paper["axes"],
@@ -726,6 +990,8 @@ def light_plot_theme():
     finally:
         PLOT.clear()
         PLOT.update(saved)
+        CHART.clear()
+        CHART.update(saved_chart)
 
 
 # Figures written to a file for a paper: one style for every export.
@@ -830,7 +1096,7 @@ _set_fonts(_build_fonts(THEME))
 
 _SYNC_COLOUR_NAMES = (
     "BG", "PANEL", "CARD", "BORDER", "BORDER2",
-    "RED", "BLUE", "GREEN", "ORANGE", "MUTED", "LIGHT", "TEXT", "PLOT",
+    "RED", "BLUE", "GREEN", "ORANGE", "MUTED", "LIGHT", "TEXT", "PLOT", "CHART",
     "STRIP_BG", "HAIRLINE", "ACCENT_TEXT", "WARN_TEXT", "STRIP_EDGE",
     "BLUE_DARK", "BLUE_HOVER", "BLUE_MID", "BLUE_DEEP",
     "PURPLE", "PURPLE_DARK", "PURPLE_LIGHT", "PINK", "TEAL", "TEAL_DARK", "CYAN", "CYAN_BRIGHT",

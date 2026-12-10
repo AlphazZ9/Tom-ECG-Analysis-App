@@ -23,7 +23,7 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import numpy as np
 
 from ecg.ui.theme import (
-    THEME, ThemeConfig, apply_theme_config,
+    THEME, ThemeConfig, apply_theme_config, CHART_PALETTES, chart_palette_swatches,
     BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, PLOT,
     RED, BLUE, GREEN, ORANGE, PURPLE, TEAL, PINK, CYAN, AMBER,
     GRAY, GRAY_LIGHT, ARTIFACT_TYPE_COLOR,
@@ -71,7 +71,8 @@ class ThemeDialog(ctk.CTkToplevel):
     Top   : title bar + subtitle
     Left  : the 2 preset cards (Light / Dark), each showing a mini colour
             swatch strip (BG / PANEL / accent) + name + description
-    Right : font size slider
+    Right : font size slider, then the chart colour palettes
+            (CHART_PALETTES: the charts only, with either preset)
     Bottom: Apply / Save as Default / Close
 
     Applying immediately calls app._rebuild_ui(); closing without saving
@@ -91,6 +92,7 @@ class ThemeDialog(ctk.CTkToplevel):
         self._working   = ThemeConfig.load()   # copy to work with
         self._working.apply_preset(THEME.preset_name)
         self._working.font_scale = THEME.font_scale
+        self._working.chart_palette = THEME.chart_palette
 
         self._saved = False
 
@@ -108,7 +110,7 @@ class ThemeDialog(ctk.CTkToplevel):
         hdr.pack_propagate(False)
         ctk.CTkLabel(hdr, text="Appearance", font=FONT_DIALOG_TITLE,
                      text_color=TEXT, anchor="w").pack(side="left", padx=20, pady=12)
-        ctk.CTkLabel(hdr, text="Choose Light or Dark",
+        ctk.CTkLabel(hdr, text="Choose Light or Dark, and the colours of the charts",
                      font=FONT_SMALL, text_color=MUTED, anchor="w").pack(
                          side="left", padx=(0, 20), pady=12)
 
@@ -236,6 +238,60 @@ class ThemeDialog(ctk.CTkToplevel):
         self._scale_slider.set(self._working.font_scale)
         self._scale_slider.pack(fill="x", padx=8, pady=(0, 16))
 
+        # ── Chart colours ─────────────────────────────────────────────────────
+        # The charts only: the window keeps the preset's colours. Colours
+        # that mean something (threshold, rejected peaks, artefacts, noise)
+        # stay the same in every palette.
+        ctk.CTkLabel(right, text="CHART COLOURS", font=FONT_SIDEBAR_HDR,
+                     text_color=MUTED, anchor="w").pack(fill="x", padx=8, pady=(4, 0))
+        ctk.CTkLabel(right, text="Traces and series of the charts and exported figures. "
+                                 "Red thresholds, rejected peaks, artefacts and noise "
+                                 "keep their colours.",
+                     font=FONT_HINT, text_color=MUTED, anchor="w", justify="left",
+                     wraplength=250).pack(fill="x", padx=8, pady=(0, 6))
+        self._palette_rows: "dict[str, ctk.CTkFrame]" = {}
+        self._palette_swatches: "dict[str, list]" = {}
+        for name, pal in CHART_PALETTES.items():
+            row = self._make_palette_row(right, name, pal)
+            row.pack(fill="x", padx=6, pady=3)
+            self._palette_rows[name] = row
+        self._highlight_active_palette()
+
+    def _make_palette_row(self, parent, name: str, pal: dict) -> ctk.CTkFrame:
+        row = ctk.CTkFrame(parent, fg_color=CARD, corner_radius=8,
+                           border_width=2, border_color=BORDER)
+        pick = lambda e, n=name: self._select_palette(n)  # noqa: E731
+        strip = tk.Frame(row, bg=CARD, height=18)
+        strip.pack(fill="x", padx=8, pady=(8, 4))
+        strip.pack_propagate(False)
+        swatches = []
+        for k in range(9):   # trace, R peaks, filtered | the six series
+            f = tk.Frame(strip, width=22, height=14)
+            f.pack(side="left", padx=(1, 8) if k == 2 else 1)
+            f.bind("<Button-1>", pick)
+            swatches.append(f)
+        self._palette_swatches[name] = swatches
+        title = ctk.CTkLabel(row, text=name, font=FONT_SMALL, text_color=TEXT,
+                             anchor="w", height=18)
+        title.pack(fill="x", padx=8)
+        desc = ctk.CTkLabel(row, text=pal.get("description", ""), font=FONT_HINT,
+                            text_color=MUTED, anchor="w", justify="left", wraplength=230,
+                            height=16)
+        desc.pack(fill="x", padx=8, pady=(0, 6))
+        for w in (row, strip, title, desc):
+            w.bind("<Button-1>", pick)
+        self._paint_palette_swatches(name, strip)
+        return row
+
+    def _paint_palette_swatches(self, name: str, strip=None) -> None:
+        """The palette's colours as drawn on a plot of the chosen preset."""
+        preset = ThemeConfig.PRESETS[self._working.preset_name]
+        if strip is not None:
+            strip.configure(bg=preset["PANEL"])
+        for f, color in zip(self._palette_swatches[name],
+                            chart_palette_swatches(name, self._working.is_dark)):
+            f.configure(bg=color)
+
     def _build_bottom_bar(self) -> None:
         bar = ctk.CTkFrame(self, fg_color=PANEL, corner_radius=0, height=56)
         bar.pack(fill="x", side="bottom")
@@ -266,11 +322,18 @@ class ThemeDialog(ctk.CTkToplevel):
 
         self._preview_lbl = ctk.CTkLabel(
             bar,
-            text=f"Active: {THEME.preset_name}  |  scale: {THEME.font_scale:.2f}x",
+            text=f"Active: {THEME.preset_name}  |  charts: {THEME.chart_palette}  |  "
+                 f"scale: {THEME.font_scale:.2f}x",
             font=FONT_HINT, text_color=MUTED, anchor="w")
         self._preview_lbl.pack(side="left", padx=16)
 
     # ── Helpers ─────────────────────────────────────────────────────────────
+
+    def _highlight_active_palette(self) -> None:
+        active = self._working.chart_palette
+        for name, row in self._palette_rows.items():
+            row.configure(border_color=BLUE if name == active else BORDER,
+                          border_width=3 if name == active else 2)
 
     def _highlight_active_preset(self) -> None:
         active = self._working.preset_name
@@ -283,6 +346,13 @@ class ThemeDialog(ctk.CTkToplevel):
     def _select_preset(self, name: str) -> None:
         self._working.apply_preset(name)
         self._highlight_active_preset()
+        for pal_name, swatches in self._palette_swatches.items():
+            self._paint_palette_swatches(pal_name, swatches[0].master)
+        self._update_preview_label()
+
+    def _select_palette(self, name: str) -> None:
+        self._working.chart_palette = name
+        self._highlight_active_palette()
         self._update_preview_label()
 
     def _on_scale_change(self, val: float) -> None:
@@ -293,6 +363,7 @@ class ThemeDialog(ctk.CTkToplevel):
     def _update_preview_label(self) -> None:
         self._preview_lbl.configure(
             text=f"Preview: {self._working.preset_name}  |  "
+                 f"charts: {self._working.chart_palette}  |  "
                  f"scale: {self._working.font_scale:.2f}x")
 
     def _apply(self) -> None:
@@ -305,6 +376,7 @@ class ThemeDialog(ctk.CTkToplevel):
         global THEME
         THEME.apply_preset(self._working.preset_name)
         THEME.font_scale = self._working.font_scale
+        THEME.chart_palette = self._working.chart_palette
         # Destroy dialog before rebuilding so CTk appearance change
         # does not invalidate this window's widget handles mid-flight.
         self.destroy()
@@ -319,6 +391,7 @@ class ThemeDialog(ctk.CTkToplevel):
         # the previously active theme to disk.
         THEME.apply_preset(self._working.preset_name)
         THEME.font_scale = self._working.font_scale
+        THEME.chart_palette = self._working.chart_palette
         THEME.save()
         self._saved = True
         self._apply()   # destroys self; no widget access after this line

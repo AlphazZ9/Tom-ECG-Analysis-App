@@ -8,6 +8,16 @@ Built from the release notes and the pull requests (#n).
 A change that can move a result is marked **Results**: re-analyse the
 recordings concerned before comparing them with older exports.
 
+## Unreleased
+
+### Added
+- **Chart colour palettes**: **⋯ → Theme…** offers 20 palettes for the
+  charts only (Classic by default, colour-blind safe Okabe-Ito and Paul Tol
+  palettes, Viridis, Plasma, Graphite…), with either Light or Dark. Exported
+  figures use the palette on white. Colours with a meaning (threshold,
+  rejected peaks, artefacts, noise, arrhythmia types, waves) do not change.
+  Results unchanged.
+
 ## 6.2.6 — not yet tagged
 
 The version in the code is 6.2.6; the date is the day its tag `v6.2.6` is
