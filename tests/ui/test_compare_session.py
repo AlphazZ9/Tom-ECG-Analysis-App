@@ -350,6 +350,12 @@ def test_poincare_redrawn_when_the_card_width_changes_its_columns(root, monkeypa
     # Render at once, whatever the slot's own visibility rules.
     monkeypatch.setattr(cs.CanvasSlot, "update", lambda self, fn: fn(Figure()))
     root.deiconify()
+    # The narrow card already holds 2 columns (the window does not shrink
+    # below its content): a third needs a screen of 3 x _POINCARE_COL_W and
+    # margins. The macOS runner's screen is 1024 px wide.
+    need = 3 * cs._POINCARE_COL_W + 100
+    if root.winfo_screenwidth() < need:
+        pytest.skip(f"screen {root.winfo_screenwidth()} px: 3 Poincaré columns need {need} px")
     root.geometry("300x600")
     app = _app()
     frame = _build(app, root)
