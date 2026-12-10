@@ -63,8 +63,14 @@ shortcuts (F1), reset to mouse defaults and clear session cache) stays visible
 no matter which tab you're on — everything downstream of loading a file
 starts from there.
 
+Before a recording is open, every empty figure says so (*Open a recording
+to start*); once it is open but before the R peaks are found, *Find the R
+peaks first*; after that, each figure names the button that fills it.
+
 There is no sidebar: every tab gets the full width. Click the **file chip**
-(file · channel · rate · subject) to open the **Recording sheet**: channel
+(file · channel · rate · subject; a long file name is cut in its middle,
+`bench…mat`, and shown whole with its folder on hover) to open the
+**Recording sheet**: channel
 (with the list of the file's channels), sampling rate and where it came
 from, Subject ID, Project, crop start / end, notes and the session status.
 Esc or a click outside closes it, like every menu and popover. The **▾**
@@ -182,7 +188,7 @@ below 100 %. A "fair" or "poor" score on a clean-looking trace usually means
 the threshold takes noise or T waves: look at the detail plot. Heart rate, RR and HRV (SDNN / RMSSD / pNN6)
 are on **Rhythm & HRV** and **Report**. Under the quality plots,
 **Review artifacts** and **Check agreement** share one row, then
-**Auto-correct artifacts on Analyze**; at the bottom, the **ML DETECTOR**
+**Auto-correct artifacts on Analyze all**; at the bottom, the **ML DETECTOR**
 section (see [ML R-peak detector](#ml-r-peak-detector) below). On a short
 window the panel drops the correlation histogram first, then the curve over
 time (its title then reads "taller window needed"); both come back when the
@@ -371,6 +377,22 @@ span are shown in the status line ("entropy from 2,000 of 9,000 RR
 (100–340 s)"), on the MSE curve, in the text report and on the Excel Cover
 sheet. Earlier versions silently computed every non-linear metric on the
 first 1000 beats.
+
+### When a view computes itself (Time course and the Compute buttons)
+
+One rule across the tabs. What takes under a second is computed without a
+click: with **Compute automatically** on (beside the Time course mode
+buttons, on by default), showing **Epochs**, **Sliding** or **Autonomic**
+computes it when it is missing or out of date, once the core analysis is
+done (about 0.5 s and 0.2 s on 30 min of recording). Sliding waits for its
+button when LF / HF (n.u.) is ticked: a power spectrum per window is slow.
+A core analysis run alone is followed by the epochs; inside **Analyze all**
+its own Epochs step does it. Everything slower keeps its button —
+**Measure intervals**, **Classify events**, **Find breaths**, **Recompute
+Frequency / Non-linear**, **Compute event-locked** — and each Compute button
+is followed by the state of what it computes, with the tab bar's signs:
+● up to date, ◆ out of date, ○ not computed, ◐ computing. Switch Compute
+automatically off to compute only on a click; a session keeps the choice.
 
 ### Epochs (Time course)
 

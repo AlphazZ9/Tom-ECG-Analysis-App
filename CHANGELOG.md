@@ -1,0 +1,138 @@
+# Changelog
+
+What changed from one version of Tom ECG Analysis to the next, for the people
+who use it. Versions are the tags of this repository; the ready-to-run apps of
+each are on the [Releases page](https://github.com/AlphazZ9/Tom-ECG-Analysis-App/releases).
+Built from the release notes and the pull requests (#n).
+
+A change that can move a result is marked **Results**: re-analyse the
+recordings concerned before comparing them with older exports.
+
+## Unreleased
+
+### Results
+- **R-peak detection below ~450 bpm** (#48): the threshold's reference is the
+  typical beat's prominence, not the median of every candidate. Recordings
+  at 250–400 bpm no longer get a peak on the noise between beats (a real
+  300 bpm recording: 14 % → 0.1 % of RR intervals under half the local
+  median). Above ~450 bpm the peaks are unchanged.
+- **Signal quality score** (#46): independent of the heart rate —
+  100 × beat correlation × beats not missed × (1 − 2 × extra beats); good ≥ 80,
+  fair ≥ 50; the analysable time is shown beside it. Indicator only: no other
+  result depends on it.
+- **Missing samples** (#43): stretches of NaN / infinite samples become
+  automatic noisy regions (left out of RR, HRV and breathing); before, such a
+  file gave no peak at all.
+
+### Added
+- **Analyze all** (#47) computes every module in one click (core, epochs,
+  autonomic, intervals, events, breathing; Intervals and Breathing optional in
+  Parameters); a second click stops it.
+- **Breathing in the exports, experimental** (P3-2): Excel sheet
+  *Breathing (experimental)*, `breathing.*` rows of the Metrics sheet and
+  Prism, a block in the text report, a ZIP figure, and an Include tick on the
+  Report tab.
+- **Log file** (#44): `ecg.log` in the log folder (**⋯ → Open log folder**),
+  every unexpected error written with its traceback.
+- **`--self-test`** (P1-5): the app checks it can start and compute
+  (libraries, a detection, worker processes, the main window); run on every
+  app the build makes.
+- **macOS launcher**: after installing, checks that Python's Tk is 8.6;
+  on Tk 9 (20–40× slower drawing on macOS) it reinstalls Python once, then
+  stops with a message. Not yet tried on a real Mac.
+- [Troubleshooting](docs/TROUBLESHOOTING.md) (English) /
+  [Dépannage](docs/DEPANNAGE.md) (French), and how to uninstall in the
+  READMEs.
+
+- **One compute rule** (P2-3): Time course views that take under a second
+  (Epochs, Sliding without LF / HF, Autonomic) are computed when shown, with
+  *Compute automatically* (on by default, replaces *Auto-run after
+  analysis*); every Compute button shows the state of what it computes
+  (● ◆ ○ ◐). Results unchanged.
+
+### Fixed
+- Empty figures say the first step still to do (open a recording, find the R
+  peaks), then the button that fills them; messages that named a former
+  **Analyze** button now say **Analyze all**.
+- Header file chip: interface font, a long name cut in its middle
+  (`bench…mat`) with the full name and folder on hover, and kept readable
+  at 1280 px (the progress area gives way first). The *Detectors agree*
+  note wraps instead of being cut.
+- No silent error handler left that hid a result or a bug (#45): failures are
+  shown or logged.
+
+### For developers
+- Golden master of the real app, tab smoke test, performance baseline (#42).
+- Tests on macOS (Apple Silicon) in the CI, a time limit per test, ruff
+  (error rules) in the CI.
+- `theme.py` sets its colours and fonts by plain assignments.
+- The PySide6 prototype is archived in `docs/archive/qt_view/`.
+- `tools/screenshots.py` retakes the user guide's pictures from the real app.
+
+## 6.2.5 — 2026-12-07
+
+- One density across the tabs, a status bar at the bottom, help behind **?**
+  (#36).
+- Breathing: breaths edited by hand, flagged events kept or excluded, local
+  breath spacing (#37); review and Compare view (#38); trace window,
+  Breath / Noise annotation, average-beat subtraction, detection scoring
+  (#41).
+- macOS: lags and lost clicks fixed (#38); edit previews under the mouse,
+  tachogram Y range, faster start-up (neurokit2 loaded on first use) (#40).
+- The tab bar fits nine tabs; review findings of #24–#38 fixed (#39).
+
+## 6.2.4 — 2026-12-03
+
+- Breathing: slow breathing no longer split by extra peaks (#33); one view at a
+  time, pauses and sighs checked by the user (#34).
+
+## 6.2.3 — 2026-12-02
+
+- Frequency HRV around noisy regions; keyboard keys chosen by the user (#30).
+- Compare segments end to end, Δ HR first, missed beats in Review, channel
+  choice, polarity hint, zoom and edit-button fixes (#31).
+- Breathing tab; breathing rows and HR tachograms in Compare segments (#32).
+
+## 6.2.2 — 2026-11-27
+
+- The key "0" is left out of suggested annotations and stim markers (#27).
+- No sensitive value written in clear in the logs (#20).
+- Repository tidied (release check, archived notes, READMEs) (#28).
+
+## 6.2.1 — 2026-11-25
+
+- The app version in the header and the window title (#25).
+
+## 6.2.0 — 2026-11-24
+
+- Group tab: exact time course, metric families; group Poincaré back in
+  Compare segments (#23); Poincaré figure exported in 2 columns (#22).
+- Group sources, noisy regions, annotation suggestions; faster start-up (#24).
+
+## 6.1.0 — 2026-11-21
+
+- Prism export: one table per metric and template filling; subject and sex
+  from the file name (#17).
+- Group tab (compare animals by group / sex) and a steadier display (#18).
+
+## 6.0.2 — 2026-11-19
+
+- Compare segments: reference choice, pairwise and pairs modes, per-pair
+  tachograms; fixed-size Poincaré (#15).
+- Spike2 `.smr` files, a clearer ML detector, Compare segments in sessions,
+  stim-relative configurations, all-pairs group analysis (#16).
+
+## 6.0.1 — 2026-11-16
+
+- Shorter READMEs, details in `docs/` (#13); the app icon (#14).
+
+## 6.0.0 — 2026-11-16
+
+First version with ready-to-run apps (Windows, macOS) and the one-click
+launcher (#11, #12).
+- ML R-peak detector trained from your corrections (#2).
+- Abnormal Events, new analysis features and the User Guide (#5); toolbar
+  redesign, simpler Intervals tab (#6); cohort trend chart (#7).
+- Redesign, Compare segments, rolling-median PR / QT, CSI / CPI (#8).
+- The 20 high / medium bugs of the November audit fixed (#9); tab heads
+  reliable on macOS (#10).

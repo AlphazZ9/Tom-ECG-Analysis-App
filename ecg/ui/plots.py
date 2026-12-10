@@ -15,12 +15,11 @@ CanvasSlot improvements over the original:
 from __future__ import annotations
 
 import logging
-from typing import Optional, Any
+from typing import Any, Callable, Optional
 
 import numpy as np
 import matplotlib
 import matplotlib.figure
-from matplotlib.figure import Figure
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.backends._backend_tk import NavigationToolbar2Tk  # noqa: PLC2701
@@ -90,7 +89,7 @@ plt.rcParams.update({
 # Y-scale bar picks up the new theme instead of freezing at whichever one
 # was active when this module was first imported.
 try:
-    from ecg.ui.theme import BG, BORDER, BORDER2, TEXT, MUTED
+    from ecg.ui.theme import BG, BORDER2, TEXT, MUTED
     _BAR_BG     = PANEL
     _ENTRY_BG   = BG
     _ENTRY_FG   = TEXT
@@ -259,8 +258,8 @@ class CanvasSlot:
 
     def __init__(self, parent: Any, width: float = 6, height: float = 4,
                  toolbar: bool = True, yscale_bar: bool = False,
-                 placeholder: str = "Run analysis to display",
-                 collapse_empty: bool = False) -> None:
+                 placeholder: str = "Click Analyze all to display",
+                 collapse_empty: bool = False, needs_recording: bool = True) -> None:
         self.frame = tk.Frame(parent, bg=PLOT["bg"], bd=0, highlightthickness=0)
         self.frame.pack(fill="both", expand=True)
         # collapse_empty: with nothing to show, one line of text instead of an
@@ -278,6 +277,9 @@ class CanvasSlot:
         self._yscale_bar:       bool             = yscale_bar
         self._yscale_cid:       Optional[int]    = None   # mpl event id
         self._placeholder_text: str              = placeholder
+        self._is_placeholder:   bool             = False
+        # False for a view of its own data (the Group tab): no prerequisite hint.
+        self._needs_recording:  bool             = needs_recording
         # A slot on a hidden tab draws when it is shown (see _defer).
         self._pending:          Optional[str]    = None
         self._map_bound:        bool             = False
@@ -515,10 +517,34 @@ class CanvasSlot:
     # draws at once, as before.
 
     # Set by the app while it builds its tabs: a placeholder of a tab not
-    # shown then waits for the tab (some 35 renders of "Click Analyze to
+    # shown then waits for the tab (some 35 renders of "Click Analyze all to
     # display" at start-up otherwise, ~1 s), drawn by the size check or the
     # tab change once shown. A real figure is never held back by it.
     building: bool = False
+
+    # Set by the app: what has to be done before any result can be shown
+    # (no recording open, no R peaks yet), or None when nothing is missing.
+    # An empty slot then says that rather than its own action, which would
+    # not work yet. Re-read at each placeholder draw; refresh_placeholder()
+    # redraws a slot still empty when the answer changes.
+    prerequisite: "Optional[Callable[[], Optional[str]]]" = None
+
+    def _empty_text(self) -> str:
+        fn = CanvasSlot.prerequisite
+        if fn is not None and self._needs_recording:
+            try:
+                hint = fn()
+            except Exception as exc:          # a half-built app: the slot's own text
+                log.debug("empty-state hint unavailable: %s", exc)
+                hint = None
+            if hint:
+                return hint
+        return self._placeholder_text
+
+    def refresh_placeholder(self) -> None:
+        """Redraw the empty state if this slot shows one (its text may change)."""
+        if self._is_placeholder:
+            self._show_placeholder()
 
     def _hidden(self) -> bool:
         try:
@@ -600,10 +626,10 @@ class CanvasSlot:
         try:
             if on:
                 if self._ph_label is None:
-                    self._ph_label = tk.Label(self.frame, text=self._placeholder_text,
+                    self._ph_label = tk.Label(self.frame, text=self._empty_text(),
                                               bg=PLOT["bg"], fg=PLOT["muted"],
                                               font=make_font(9), anchor="w", padx=12, pady=8)
-                self._ph_label.configure(text=self._placeholder_text)
+                self._ph_label.configure(text=self._empty_text())
                 self._cv_frame.pack_forget()
                 for f in (self._tb_frame, self._bar):
                     if f is not None:
@@ -654,6 +680,9 @@ class CanvasSlot:
             log.debug("collapse: %s", exc)
 
     def _show_placeholder(self, force: bool = False) -> None:
+        self._is_placeholder = True
+        if self._collapse_empty and self._collapsed and self._ph_label is not None:
+            self._ph_label.configure(text=self._empty_text())
         if self._collapse_empty:
             self._set_collapsed(True)
         if not force and (self._hidden() or CanvasSlot.building):
@@ -663,7 +692,7 @@ class CanvasSlot:
         self.fig.clear()
         ax = self.fig.add_subplot(111)
         ax.set_facecolor(PLOT["axes"])
-        ax.text(0.5, 0.5, self._placeholder_text,
+        ax.text(0.5, 0.5, self._empty_text(),
                 ha="center", va="center", color=PLOT["muted"],
                 transform=ax.transAxes, fontsize=9)
         ax.set_xticks([])
@@ -824,4 +853,5 @@ class CanvasSlot:
         Replayed automatically on resize.  Must be called from the main thread.
         """
         self._draw_fn = draw_fn
+        self._is_placeholder = False
         self._redraw()

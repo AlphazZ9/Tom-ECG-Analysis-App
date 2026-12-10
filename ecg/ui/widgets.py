@@ -17,8 +17,7 @@ import numpy as np
 
 from ecg.ui.theme import (
     CARD, BORDER, TEXT, MUTED, LIGHT, BLUE,
-    GREEN, GREEN_MID, AMBER, RED,
-    FONT_KPI_LABEL, FONT_KPI_VALUE, FONT_KPI_HERO, FONT_MICRO, FONT_HINT, FONT_SMALL, THEME,
+    FONT_KPI_LABEL, FONT_KPI_VALUE, FONT_KPI_HERO, FONT_MICRO, FONT_SMALL, THEME,
     button_style, combo_style,
 )
 

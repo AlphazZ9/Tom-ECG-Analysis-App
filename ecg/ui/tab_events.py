@@ -13,10 +13,9 @@ import customtkinter as ctk  # type: ignore[import-untyped]
 import tkinter as tk
 from ecg.ui.freshness import stale_banner_text
 from ecg.ui.theme import (
-    THEME, BG, PANEL, BORDER, BORDER2, TEXT, MUTED, PLOT, BLUE, ORANGE,
-    BLUE_HOVER, SPACE_XS, SPACE_S, SPACE_M, SPACE_L, FONT_LABEL, FONT_SMALL,
-    FONT_KPI_LABEL, FONT_BTN_PRIMARY, FONT_BTN_SEC, FONT_SIDEBAR_HDR, FONT_HINT,
-    FONT_SUBSECTION,
+    THEME, BG, BORDER, BORDER2, TEXT, MUTED, PLOT, ORANGE,
+    SPACE_XS, SPACE_S, SPACE_M, SPACE_L, FONT_LABEL, FONT_SMALL,
+    FONT_HINT,
 )
 from ecg.ui.theme import (
     card_style, HAIRLINE, FONT_SECTION_HDR, PAGE_PAD_X, PAGE_PAD_Y, PAGE_GAP, CARD_PAD,
@@ -66,6 +65,7 @@ class TabEventsMixin:
             **button_style("primary"),
         )
         self.btn_run_arrhythmia.pack(side="left")  # type: ignore[union-attr]
+        self._add_compute_state(self.btn_run_arrhythmia, ("events",))
 
         # ── Baseline window ──
         # The first seconds of the window is the one baseline classify_arrhythmias
@@ -122,7 +122,7 @@ class TabEventsMixin:
         self.lbl_arr_baseline.pack(side="top", fill="x")
         self.lbl_arrhythmia_status = ctk.CTkLabel(
             info, text=("  Click Classify events" if getattr(self, "_results", None) is not None
-                        else "  Click Analyze first"), height=18,
+                        else "  Click Analyze all first"), height=18,
             font=FONT_SMALL, text_color=MUTED, anchor="w")
         self.lbl_arrhythmia_status.pack(side="top", fill="x")  # type: ignore[union-attr]
         self.lbl_arr_stale = ctk.CTkLabel(

@@ -29,7 +29,7 @@ from ecg.core.ml_detector import detect_peaks_ml, MLPeakModel, NoModelError
 from ecg.core.quality import sample_beat_corr, signal_quality
 from ecg.ui.ml_examples import NO_MODEL_STATUS
 from ecg.ui.theme import (
-    BLUE, BORDER, BORDER2, GREEN, LIGHT, MUTED, ORANGE, ORANGE_DEEP, RED,
+    BLUE, BORDER, BORDER2, GREEN, LIGHT, MUTED, ORANGE, RED,
 )
 from ecg.ui.theme import CYAN, toggle_style
 from ecg.ui.dialogs import MethodAgreementDialog
@@ -323,7 +323,7 @@ class DetectionController:
 
         Rather than leaving SDNN/RMSSD/HRV tables/Poincaré/Report/every
         export showing the pre-edit numbers until the user remembers to
-        click Analyze again. Must only be called on a code path that is
+        click Analyze all again. Must only be called on a code path that is
         actually about to change the accepted-peak set -- calling it
         unconditionally on click, before knowing whether the click will hit
         a peak, wipes results for a no-op click.
@@ -726,7 +726,7 @@ class DetectionController:
                 self.app._set_status(
                     f"[Free] Added peak at {new_samp / fs:.3f} s  |  "
                     f"Total added: {n_added}  |  Accepted: {n_ok}  "
-                    "— click Analyze to refresh HRV.",
+                    "— click Analyze all to refresh HRV.",
                     BLUE,
                 )
                 self.app._draw_detail(self.app.ui.nav_pos)
@@ -745,7 +745,7 @@ class DetectionController:
                     n_ok = len(self.app.detection.rpeaks_ok) if self.app.detection.rpeaks_ok is not None else 0
                     self.app._set_status(
                         f"Removed manually added peak at {click_time:.3f} s  |  "
-                        f"Accepted: {n_ok}  — click Analyze to refresh HRV.",
+                        f"Accepted: {n_ok}  — click Analyze all to refresh HRV.",
                         ORANGE,
                     )
                     self.app._draw_detail(self.app.ui.nav_pos)
@@ -779,7 +779,7 @@ class DetectionController:
                     self.app._set_status(
                         f"Replaced peak {old_peak/fs:.3f} s → {new_samp/fs:.3f} s  "
                         f"({nearest_dist/fs*1000:.1f} ms apart)  |  Accepted: {n_ok}  "
-                        "— click Analyze to refresh HRV.",
+                        "— click Analyze all to refresh HRV.",
                         ORANGE,
                     )
                     self.app._draw_detail(self.app.ui.nav_pos)
@@ -795,7 +795,7 @@ class DetectionController:
             self.app._set_status(
                 f"Added peak at {new_samp / fs:.3f} s (snapped to local max)  |  "
                 f"Total added: {n_added}  |  Accepted: {n_ok}  "
-                "— click Analyze to refresh HRV.",
+                "— click Analyze all to refresh HRV.",
                 ORANGE,
             )
             self.app._draw_detail(self.app.ui.nav_pos)
@@ -844,7 +844,7 @@ class DetectionController:
         n_excl = len(self.app.detection.manual_excluded)
         self.app._set_status(
             f"Manual exclusions: {n_excl}  |  Accepted peaks: {n_ok}  "
-            "— click Analyze to refresh HRV.",
+            "— click Analyze all to refresh HRV.",
             ORANGE,
         )
         self.app._draw_detail(self.app.ui.nav_pos)

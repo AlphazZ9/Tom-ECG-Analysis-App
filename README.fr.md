@@ -104,6 +104,29 @@ sécurité > Ouvrir quand même*. Pas à pas complet :
 - [Glossaire des variables](docs/GLOSSAIRE_VARIABLES.md) — définition de chaque variable calculée
 - [Développement](docs/DEVELOPMENT.md) (en anglais) — installation depuis les sources, arborescence, tests, contribution
 - [Publier une version](packaging/README_BUILD.md) — construction et publication des applications autonomes
+- [Dépannage](docs/DEPANNAGE.md) — journal, auto-test, Gatekeeper, Tcl/Tk, trous dans le signal ([English](docs/TROUBLESHOOTING.md))
+- [Journal des modifications](CHANGELOG.md) (en anglais) — ce qui a changé à chaque version
+
+## Désinstaller
+
+Rien n'est installé ailleurs qu'ici ; supprimez ce qui vous concerne :
+
+1. **L'application** : le dossier `Tom ECG Analysis` extrait (Windows),
+   `/Applications/Tom ECG Analysis.app` (macOS), ou le dossier du code.
+2. **L'environnement du lanceur en un clic** (uv, Python, bibliothèques) :
+   Windows `%LOCALAPPDATA%\TomECG` (gardez son sous-dossier `Logs` si vous
+   voulez le journal) et le cache uv `%LOCALAPPDATA%\uv\cache` ; macOS
+   `~/Library/Application Support/TomECG` et `~/.cache/uv`. Le cache uv est
+   partagé avec tout autre usage de uv : si vous utilisez uv vous-même,
+   lancez plutôt `uv cache clean`.
+3. **Le journal** : Windows `%LOCALAPPDATA%\TomECG\Logs`, macOS
+   `~/Library/Logs/TomECG`, Linux `~/.local/state/tomecg`.
+4. **Les réglages et les sessions enregistrées**, dans votre dossier
+   personnel : les fichiers `~/.ecg_*` et le dossier `~/.ecg_sessions` (vos
+   sessions : gardez-le si vous comptez réinstaller). La liste est dans
+   [Dépannage](docs/DEPANNAGE.md#remettre-les-réglages-à-zéro).
+
+Vos enregistrements et vos exports ne sont jamais touchés.
 
 ## Citation / références
 

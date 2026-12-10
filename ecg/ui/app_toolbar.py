@@ -13,12 +13,10 @@ import customtkinter as ctk  # type: ignore[import-untyped]
 import tkinter as tk
 import tkinter.font as tkfont
 from ecg.ui.theme import (
-    THEME, NK_AVAILABLE, BG, PANEL, BORDER, BORDER2, TEXT, MUTED, LIGHT, BLUE,
-    GREEN, ORANGE, BLUE_HOVER, PURPLE, PURPLE_DARK, TEAL, TEAL_DARK, GREEN_DARK,
-    COLOR_PRIMARY, SPACE_XS, SPACE_S, SPACE_M, SPACE_L, FONT_SMALL, FONT_LABEL,
-    FONT_BTN_PRIMARY, FONT_BTN_SEC, FONT_SIDEBAR_HDR, FONT_HINT, FONT_TITLE, FONT_MONO,
-    FONT_CARD_TITLE, button_style, disabled_style, BTN_H, BTN_H_LG, RADIUS, CARD,
-    APP_ICON_DIR,
+    THEME, NK_AVAILABLE, BG, PANEL, BORDER, TEXT, MUTED, BLUE,
+    ORANGE, COLOR_PRIMARY, SPACE_XS, SPACE_S, SPACE_M, SPACE_L, FONT_SMALL, FONT_LABEL,
+    FONT_SIDEBAR_HDR, FONT_HINT, FONT_TITLE,
+    FONT_CARD_TITLE, button_style, disabled_style, BTN_H, BTN_H_LG, RADIUS, APP_ICON_DIR,
 )
 
 from ecg.ui.tabbar import LEGEND_ORDER, STATE_GLYPHS
@@ -27,6 +25,9 @@ log = logging.getLogger("ecg")
 
 # Width of the header's progress slot (px): the bar and its stage label.
 PROGRESS_SLOT_W = 300
+# Widest text of the header's file chip (px at font scale 1): a longer file
+# name is cut in its middle (bench…mat), channel and rate kept whole.
+FILE_CHIP_TEXT_W = 320
 
 # Mixin of ECGApp: `self: ECGApp` shows pyright the whole app surface, so a
 # typo in self.xxx is reported. It is deliberately not a supertype of this
@@ -131,7 +132,8 @@ class ToolbarMixin:
         # packed and unpacked under the header shifted every tab each time.
         self._prog_slot = ctk.CTkFrame(row, fg_color="transparent", width=PROGRESS_SLOT_W,
                                        height=h_lg)
-        self._prog_slot.pack(side="right", padx=(SPACE_M, SPACE_L))
+        # Packed after the identity (below): when the window is narrow the
+        # slot gives way first, the file chip keeps its width.
         self._prog_slot.pack_propagate(False)
         self._prog_row = ctk.CTkFrame(self._prog_slot, fg_color="transparent")
         self.progress = ctk.CTkProgressBar(
@@ -213,6 +215,7 @@ class ToolbarMixin:
         # ── Identity: app icon, app name, project, file chip ──────────────
         left = ctk.CTkFrame(row, fg_color="transparent")
         left.pack(side="left", fill="x", expand=True, padx=(0, SPACE_L))
+        self._prog_slot.pack(side="right", padx=(SPACE_M, SPACE_L))
         mark = self._app_mark(left)
         mark.pack(side="left", padx=(0, 10))
         ctk.CTkLabel(left, text="ECG Analysis", font=FONT_TITLE, text_color=TEXT,
@@ -230,8 +233,9 @@ class ToolbarMixin:
         # The file chip: file · channel · rate, opening the Recording sheet.
         # A frame of labels rather than a CTkButton, so the text set by
         # _update_topbar_filename() is the file identity alone (no "▾").
-        # Sized to its text; packed last, it is the one cut short when the
-        # window is narrow.
+        # Sized to its text, which _update_topbar_filename keeps under
+        # FILE_CHIP_TEXT_W by cutting the file name in its middle; the full
+        # name shows on hover.
         h = int(round(BTN_H * THEME.font_scale))
         self.file_chip = ctk.CTkFrame(left, fg_color=BG, corner_radius=RADIUS, border_width=1,
                                       border_color=BORDER, height=h)
@@ -240,7 +244,7 @@ class ToolbarMixin:
                                width=16, height=h - 4)
         chevron.pack(side="right", padx=(SPACE_XS, SPACE_M), pady=2)
         self.lbl_topbar_file = ctk.CTkLabel(
-            self.file_chip, text="No file loaded", font=FONT_MONO, text_color=TEXT,
+            self.file_chip, text="No file loaded", font=FONT_LABEL, text_color=TEXT,
             anchor="w", height=h - 4)
         self.lbl_topbar_file.pack(side="left", fill="x", expand=True, padx=(10, 0), pady=2)
         for w in (self.file_chip, self.lbl_topbar_file, chevron):
@@ -248,6 +252,7 @@ class ToolbarMixin:
             w.configure(cursor="hand2")
             self._bind_hover_tip(
                 w, "Recording: channel, sampling rate, subject, project, crop, notes, session")
+            self._bind_float_tip(w, self._topbar_file_tip, delay_ms=300)
 
         # ── Status readout -- the app's single non-modal feedback channel.
         # Built by _build_status_label in the slack of the tab row: kept

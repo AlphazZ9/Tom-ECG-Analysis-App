@@ -10,7 +10,6 @@ import time
 import tkinter as tk
 from types import SimpleNamespace
 
-import pandas as pd
 import pytest
 
 import customtkinter as ctk  # type: ignore[import-untyped]

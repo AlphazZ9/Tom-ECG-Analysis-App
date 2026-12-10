@@ -1,8 +1,8 @@
 """Benchmark: the detection view of a long recording drawn by the Qt
 prototype (pyqtgraph) and by matplotlib as the app draws it today.
 
-    python prototypes/qt_view/bench.py --synthetic 24
-    python prototypes/qt_view/bench.py rec.smr
+    python docs/archive/qt_view/bench.py --synthetic 24
+    python docs/archive/qt_view/bench.py rec.smr
 
 For each window (10 s to the whole recording): the time to show it (jump
 there and draw) and to move it by half its width (a pan step), median of
@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))   # the repository root
 
 import qt_view  # noqa: E402
 

@@ -28,6 +28,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Error rules only (pyflakes F: undefined names, unused imports /
+  # variables; E9: syntax errors), configured in ruff.toml. No style rules.
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ruff==0.17.6
+      - run: ruff check --output-format=github .
+
   test:
     name: ${{ matrix.label }}
     runs-on: ${{ matrix.os }}

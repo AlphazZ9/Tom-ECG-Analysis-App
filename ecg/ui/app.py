@@ -49,7 +49,7 @@ from ecg.io.session import session_exists
 from ecg.ui import ctk_compat
 ctk_compat.apply()
 from ecg.ui.theme import (
-    THEME, apply_theme_config, NK_AVAILABLE, APP_ICON_PATH, APP_ICON_DIR, APP_ICON_ICO, PANEL, BLUE, GREEN, BG, BORDER,
+    THEME, apply_theme_config, APP_ICON_PATH, APP_ICON_DIR, APP_ICON_ICO, PANEL, BLUE, GREEN, BG, BORDER,
 )
 from ecg.ui.dialogs import ThemeDialog
 
@@ -236,6 +236,8 @@ class ECGApp(
         # Tabs whose widgets nothing else reads are built when first opened:
         # their builders wait here (ecg.ui.tab_time_course._on_main_tab_changed).
         self._lazy_tabs: "dict[str, object]" = {}
+        # An empty figure says what is missing first (no file, no peaks).
+        CanvasSlot.prerequisite = self._empty_state_hint
         CanvasSlot.building = True
         try:
             self._build_tabs_content()

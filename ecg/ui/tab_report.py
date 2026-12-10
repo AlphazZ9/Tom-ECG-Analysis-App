@@ -23,15 +23,13 @@ from ecg.ui.tabbar import STATE_GLYPHS, state_color
 from ecg.ui.widgets import autohide_scrollbar
 from ecg.ui.popover import help_button
 from ecg.ui.theme import (
-    PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, BLUE, BLUE_HOVER, ORANGE, SPACE_XS, SPACE_S,
-    SPACE_M, FONT_SMALL, FONT_MONO, FONT_SIDEBAR_HDR, FONT_BTN_PRIMARY, FONT_BTN_SEC,
-    FONT_CARD_TITLE,
+    CARD, BORDER, BORDER2, TEXT, MUTED, BLUE, BLUE_HOVER, ORANGE, SPACE_XS, SPACE_S,
+    SPACE_M, FONT_SMALL, FONT_MONO, FONT_CARD_TITLE,
 )
 from ecg.ui.theme import (
     BG, HAIRLINE, RADIUS, CARD_RADIUS, card_style, button_style, FONT_BODY, FONT_SECTION_HDR, FONT_LABEL,
     PAGE_PAD_X, PAGE_PAD_Y, PAGE_GAP, CARD_PAD,
 )
-from ecg.ui.theme import button_style
 
 # Mixin of ECGApp: `self: ECGApp` shows pyright the whole app surface, so a
 # typo in self.xxx is reported. It is deliberately not a supertype of this

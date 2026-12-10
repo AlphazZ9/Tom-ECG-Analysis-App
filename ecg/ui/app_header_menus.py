@@ -24,8 +24,8 @@ from ecg.core.models import MouseECG
 from ecg.io.subject_name import normalise_sex
 from ecg.ui.popover import Popover, menu_button
 from ecg.ui.theme import (
-    BG, BORDER, BORDER2, TEXT, MUTED, LIGHT, BLUE, RED, SPACE_XS, SPACE_S, SPACE_M,
-    FONT_LABEL, FONT_SMALL, FONT_KPI_LABEL, FONT_HINT, FONT_BTN_SEC, FONT_CARD_TITLE,
+    BORDER, MUTED, LIGHT, BLUE, RED, SPACE_XS, SPACE_S, SPACE_M,
+    FONT_SMALL, FONT_KPI_LABEL, FONT_HINT, FONT_CARD_TITLE,
 )
 from ecg.ui.theme import input_style
 from ecg.ui.theme import button_style

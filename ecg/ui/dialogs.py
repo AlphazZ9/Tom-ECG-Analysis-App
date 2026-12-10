@@ -9,9 +9,7 @@ All CTk dialog/toplevel classes:
 """
 from __future__ import annotations
 
-import dataclasses
 import logging
-import matplotlib
 from datetime import datetime
 from matplotlib.figure import Figure
 from pathlib import Path
@@ -19,19 +17,18 @@ from typing import Any, Callable, Optional, TYPE_CHECKING
 
 import customtkinter as ctk  # type: ignore[import-untyped]
 import tkinter as tk
-from tkinter import colorchooser, filedialog, messagebox
+from tkinter import filedialog, messagebox
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import numpy as np
 
 from ecg.ui.theme import (
     THEME, ThemeConfig, apply_theme_config,
-    BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, LIGHT, PLOT,
-    RED, BLUE, GREEN, GREEN_DARK, ORANGE, PURPLE, PURPLE_DARK,
-    BLUE_HOVER, RED_DARK, ORANGE_DARK, ORANGE_DEEP, TEAL, PINK, CYAN, AMBER,
+    BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, PLOT,
+    RED, BLUE, GREEN, ORANGE, PURPLE, TEAL, PINK, CYAN, AMBER,
     GRAY, GRAY_LIGHT, ARTIFACT_TYPE_COLOR,
-    FONT_TITLE, FONT_SECTION_HDR, FONT_LABEL, FONT_SMALL,
-    FONT_BODY, FONT_BTN_PRIMARY, FONT_BTN_SEC, FONT_SIDEBAR_HDR,
+    FONT_TITLE, FONT_LABEL, FONT_SMALL,
+    FONT_BTN_PRIMARY, FONT_SIDEBAR_HDR,
     FONT_HINT, FONT_KPI_LABEL, FONT_CARD_TITLE, FONT_SUBSECTION,
     FONT_DIALOG_TITLE, FONT_MONO,
 )
@@ -54,8 +51,7 @@ from ecg.io.db import (
 )
 from ecg.io.export import ANNOTATION_COLORS
 from ecg.ui.event_locked_view import (
-    AGGREGATIONS, CALIBRATION_RULE_NOTE, DEFAULT_AGGREGATION, IN_SAMPLE_NOTE,
-    PSEUDO_REPLICATION_NOTE, apply_caveats, apply_plan, calibration_text,
+    AGGREGATIONS, CALIBRATION_RULE_NOTE, DEFAULT_AGGREGATION, PSEUDO_REPLICATION_NOTE, apply_caveats, apply_plan, calibration_text,
     cohort_calibration, config_label, config_of, config_options,
     default_calibration_label, draw_calibration, in_sample, registry_frame,
     row_config, tests_frame,
@@ -170,7 +166,6 @@ class ThemeDialog(ctk.CTkToplevel):
         blue    = preset.get("BLUE",  "#1A56DB")
         red     = preset.get("RED",   "#C62828")
         green   = preset.get("GREEN", "#1B5E20")
-        text_c  = preset.get("TEXT",  "#0F172A")
         muted_c = preset.get("MUTED", "#64748B")
         desc    = preset.get("description", "")
 
@@ -660,7 +655,6 @@ class ArtifactReviewDialog(ctk.CTkToplevel):
         if idx_in_window > 0:
             prev_rp = rp_arr[idx_in_window - 1]
             mid = (prev_rp + samp) / (2 * fs)
-            y_ann = ax.get_ylim()[1] * 0.88 if ax.get_ylim()[1] != 0 else 0.9
             ax.annotate(f"{(samp-prev_rp)/fs*1000:.0f} ms",
                         xy=(mid, sig_slice.max() * 0.92),
                         ha="center", color=MUTED,

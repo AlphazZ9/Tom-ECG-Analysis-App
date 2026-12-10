@@ -85,6 +85,53 @@ find_uv() {
     return 1
 }
 
+# Etapes 2 et 3 : Python prive puis environnement et bibliotheques.
+# $1 = "--reinstall" pour retelecharger Python, "" sinon.
+make_env() {
+    echo "  [2/4] Installation de Python $PYVER (prive, n'affecte pas le systeme)..."
+    # --no-bin : ne pas ajouter de commande python3.12 dans ~/.local/bin.
+    "$UV" python install "$PYVER" --no-bin ${1:+"$1"} \
+        || fail "le telechargement de Python $PYVER a echoue. Verifiez la connexion Internet."
+    echo
+
+    echo "  [3/4] Preparation de l'environnement et des bibliotheques..."
+    # Environnement recree a chaque mise a jour (rapide : uv garde un cache).
+    # --managed-python : jamais le Python d'Apple (Tk 8.5) ni celui du systeme.
+    "$UV" venv --clear --managed-python --python "$PYVER" "$VENV" \
+        || fail "creation de l'environnement impossible dans $VENV.
+  Supprimez ce dossier puis relancez."
+    # -c : les versions testees (packaging/constraints.txt), pas les plus recentes.
+    # --compile-bytecode : uv ne precompile pas les .py (pip le fait). Sans les
+    # .pyc, chaque demarrage recompile tout (6,6 s au lieu de 2,3 s sur Mac).
+    "$UV" pip install --python "$PY" --compile-bytecode \
+        -r requirements.txt -c packaging/constraints.txt \
+        || fail "l'installation des bibliotheques a echoue (voir ci-dessus).
+  Le plus souvent : connexion Internet coupee ou bloquee. Relancez ; si
+  l'erreur persiste, supprimez le dossier $TOM_ECG_HOME et reessayez."
+}
+
+check_app() {
+    "$PY" -c "import tkinter, customtkinter, neurokit2, ecg.ui.app" \
+        || fail "les bibliotheques sont installees mais l'application ne se
+  charge pas (voir le message Python ci-dessus). Envoyez une capture de
+  cette fenetre au responsable de l'application."
+}
+
+# Version de Tk du Python de l'environnement (ex. "8.6"), vide si illisible.
+tk_version() {
+    "$PY" -c "import tkinter; print(tkinter.TkVersion)" 2>/dev/null || true
+}
+
+# Vrai si la version $1 est 9 ou plus (illisible : faux, check_app a deja
+# verifie que tkinter se charge).
+tk_too_new() {
+    major="${1%%.*}"
+    case "$major" in
+        ""|*[!0-9]*) return 1 ;;
+    esac
+    [ "$major" -ge 9 ]
+}
+
 install_env() {
     echo
     echo "  ============================================================"
@@ -109,33 +156,27 @@ install_env() {
     echo "        $UV"
     echo
 
-    echo "  [2/4] Installation de Python $PYVER (prive, n'affecte pas le systeme)..."
-    # --no-bin : ne pas ajouter de commande python3.12 dans ~/.local/bin.
-    "$UV" python install "$PYVER" --no-bin \
-        || fail "le telechargement de Python $PYVER a echoue. Verifiez la connexion Internet."
-    echo
-
-    echo "  [3/4] Preparation de l'environnement et des bibliotheques..."
-    # Environnement recree a chaque mise a jour (rapide : uv garde un cache).
-    # --managed-python : jamais le Python d'Apple (Tk 8.5) ni celui du systeme.
-    "$UV" venv --clear --managed-python --python "$PYVER" "$VENV" \
-        || fail "creation de l'environnement impossible dans $VENV.
-  Supprimez ce dossier puis relancez."
-    # -c : les versions testees (packaging/constraints.txt), pas les plus recentes.
-    # --compile-bytecode : uv ne precompile pas les .py (pip le fait). Sans les
-    # .pyc, chaque demarrage recompile tout (6,6 s au lieu de 2,3 s sur Mac).
-    "$UV" pip install --python "$PY" --compile-bytecode \
-        -r requirements.txt -c packaging/constraints.txt \
-        || fail "l'installation des bibliotheques a echoue (voir ci-dessus).
-  Le plus souvent : connexion Internet coupee ou bloquee. Relancez ; si
-  l'erreur persiste, supprimez le dossier $TOM_ECG_HOME et reessayez."
+    make_env ""
     echo
 
     echo "  [4/4] Verification de l'application..."
-    "$PY" -c "import tkinter, customtkinter, neurokit2, ecg.ui.app" \
-        || fail "les bibliotheques sont installees mais l'application ne se
-  charge pas (voir le message Python ci-dessus). Envoyez une capture de
-  cette fenetre au responsable de l'application."
+    check_app
+    # Tk 9 dessine 20 a 40 fois plus lentement sur macOS : si le Python
+    # installe l'a quand meme (build uv different, UV_PYTHON_INSTALL_DIR
+    # partage...), on le reinstalle une fois, puis on abandonne.
+    TKV="$(tk_version)"
+    if tk_too_new "$TKV"; then
+        echo "  Tk $TKV detecte (attendu : 8.6). Reinstallation de Python $PYVER..."
+        echo
+        make_env "--reinstall"
+        check_app
+        TKV="$(tk_version)"
+        tk_too_new "$TKV" && fail "Python $PYVER fournit Tk $TKV au lieu de Tk 8.6 ; l'application
+  serait tres lente. Supprimez le dossier $TOM_ECG_HOME et relancez ; si
+  le message revient, envoyez une capture de cette fenetre au responsable
+  de l'application."
+    fi
+    echo "        Tk $TKV"
 
     printf '%s\n' "$WANT" > "$STAMP"
     echo

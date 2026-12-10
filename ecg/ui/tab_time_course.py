@@ -11,7 +11,7 @@ Mixin of ECGApp (see ecg/ui/app.py).
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 import customtkinter as ctk  # type: ignore[import-untyped]
 from ecg.core.autonomic import COV_METHODS
 from ecg.core.models import MouseECG
@@ -24,16 +24,15 @@ from ecg.ui.event_locked_view import (
     PRE_POST_MAX_S, PRE_POST_MIN_S, annotation_label_options,
     normalise_event_params,
 )
-from ecg.ui.freshness import UP_TO_DATE, stale_banner_text
+from ecg.ui.freshness import NOT_COMPUTED, UP_TO_DATE, stale_banner_text
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.popover import help_button
 from ecg.ui.tab_keys import (
     MODE_AUTONOMIC, MODE_EPOCHS, MODE_EVENT_LOCKED, MODE_MODULES, MODE_SLIDING,
-    TAB_BREATHING, TAB_COMPARE, TAB_GROUP, TAB_REPORT, TAB_TIME_COURSE, TIME_COURSE_MODES, time_course_mode,
+    TAB_BREATHING, TAB_COMPARE, TAB_REPORT, TAB_TIME_COURSE, TIME_COURSE_MODES, time_course_mode,
 )
 from ecg.ui.theme import (
-    THEME, BG, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, BLUE, GREEN, ORANGE,
-    BLUE_HOVER, BLUE_DEEP, PURPLE, PURPLE_DARK, GREEN_DARK, TEAL, TEAL_DARK,
+    THEME, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, BLUE, ORANGE,
     SPACE_XS, SPACE_S, SPACE_M, SPACE_L, FONT_LABEL, FONT_SMALL,
     FONT_MONO, FONT_BTN_SEC, FONT_SIDEBAR_HDR, FONT_HINT,
 )
@@ -59,6 +58,10 @@ _WINDOW_METRICS = (("HR", "HR"), ("SDNN", "SDNN"), ("RMSSD", "RMSSD"), ("pNN6", 
                    ("HF_nu", "HF (n.u.)"), ("LF_HF", "LF/HF"))
 _EPOCH_DEFAULTS = ("HR", "SDNN", "RMSSD", "pNN6")
 _SLIDING_DEFAULTS = ("HR", "SDNN", "RMSSD")
+# Computed when shown (Compute automatically); a Welch PSD per window makes
+# Sliding slow, so it waits for its button when one of these is ticked.
+_AUTO_MODULES = {MODE_EPOCHS: "epochs", MODE_SLIDING: "rolling", MODE_AUTONOMIC: "autonomic"}
+_SLOW_SLIDING = frozenset({"LF_nu", "HF_nu", "LF_HF"})
 
 
 _EVT_DETAILS_CLOSED = "▸  Every series and the within-recording test"
@@ -99,7 +102,19 @@ class TabTimeCourseMixin:
         seg_bar = ctk.CTkFrame(t, fg_color="transparent", corner_radius=0)
         seg_bar.grid(row=1, column=0, sticky="ew")
         self._time_seg = PillGroup(seg_bar, list(TIME_COURSE_MODES), command=self._show_time_mode)
-        self._time_seg.pack(padx=PAGE_PAD_X, pady=(PAGE_PAD_Y, PAGE_GAP), anchor="w")  # type: ignore[union-attr]
+        self._time_seg.pack(side="left", padx=PAGE_PAD_X, pady=(PAGE_PAD_Y, PAGE_GAP))  # type: ignore[union-attr]
+        # One rule for the tab: what takes under a second is computed when
+        # shown (_auto_compute_time_mode); Event-locked keeps its button.
+        self.sw_epoch = self._switch(
+            seg_bar, "Compute automatically", dict(padx=0), default_on=True,
+            command=lambda: self.after_idle(self._auto_compute_time_mode))
+        self.sw_epoch.pack(side="left", pady=(PAGE_PAD_Y, PAGE_GAP))
+        self._bind_hover_tip(
+            self.sw_epoch,
+            "Epochs, Sliding (without LF / HF) and Autonomic take under a second: "
+            "computed when shown if missing or out of date, and the epochs after "
+            "an analysis. Off: only their Compute buttons. Event-locked always "
+            "waits for its button.")
 
         # ── Row 2: one frame per mode ─────────────────────────────────────
         # One card per mode (the mockup's card on the grey page); the views
@@ -198,6 +213,38 @@ class TabTimeCourseMixin:
             # file, session restore): list their current labels.
             self.event_ctrl.refresh_label_choices()
         self._refresh_time_banner()
+        if self.tabs.get() == TAB_TIME_COURSE:
+            self.after_idle(self._auto_compute_time_mode)
+
+    def _auto_compute_time_mode(self: ECGApp) -> "Optional[str]":
+        """The mode shown, computed if it is cheap (under a second on 30 min:
+        epochs 0.5 s, autonomic 0.2 s, sliding without LF / HF) and missing or
+        out of date. Not while Analyze all or another job runs, nor before the
+        core analysis. Returns the module started, or None."""
+        sw = getattr(self, "sw_epoch", None)
+        if sw is None or not sw.get():
+            return None
+        if (getattr(self, "_analyze_all_pipeline", None) is not None
+                or getattr(self, "_async_busy", False)):
+            return None
+        rp = self.detection.rpeaks_ok
+        if rp is None or len(rp) < 5:
+            return None
+        module = _AUTO_MODULES.get(self.ui.time_course_mode)
+        if module is None:
+            return None
+        if module == "rolling":
+            ticked = {m for m, cb in getattr(self, "_roll_metrics", {}).items() if cb.get()}
+            if ticked & _SLOW_SLIDING:
+                return None
+        fresh = self.freshness
+        if (fresh.status("core").state == NOT_COMPUTED
+                or fresh.status(module).state == UP_TO_DATE
+                or module in self._running_modules()):
+            return None
+        {"epochs": self._compute_epochs, "rolling": self._compute_rolling_hrv,
+         "autonomic": self._compute_autonomic}[module]()
+        return module
 
     def _refresh_time_banner(self: ECGApp) -> None:
         """The banner of the mode shown: derived, on the shell's tick as well,
@@ -254,7 +301,7 @@ class TabTimeCourseMixin:
         ent.pack(side="left", padx=(SPACE_S, SPACE_L))
         return ent
 
-    def _windowed_compute_button(self: ECGApp, bar, command) -> ctk.CTkButton:
+    def _windowed_compute_button(self: ECGApp, bar, command, module: str) -> ctk.CTkButton:
         btn = ctk.CTkButton(
             bar,
             text="Compute",
@@ -262,6 +309,7 @@ class TabTimeCourseMixin:
             **button_style("primary"),
         )
         btn.pack(side="left")
+        self._add_compute_state(btn, (module,))
         return btn
 
     def _windowed_metrics(self: ECGApp, bar, defaults: "tuple[str, ...]") -> "dict":
@@ -320,9 +368,7 @@ class TabTimeCourseMixin:
         self.ent_epoch = self._windowed_entry(bar, "Window (s):", str(int(MouseECG.EPOCH_DEFAULT_S)))
         # Overlap, not step: what sessions store and compute_epochs reads.
         self.ent_overlap = self._windowed_entry(bar, "Overlap (s):", "0")
-        self.btn_compute_epochs = self._windowed_compute_button(bar, self._compute_epochs)
-        self.sw_epoch = self._switch(bar, "Auto-run after analysis", dict(padx=0))
-        self.sw_epoch.pack(side="left", padx=(SPACE_L, 0))
+        self.btn_compute_epochs = self._windowed_compute_button(bar, self._compute_epochs, "epochs")
         self.lbl_epoch_count = ctk.CTkLabel(bar, text="", font=FONT_SMALL, text_color=BLUE)
         self.lbl_epoch_count.pack(side="right", padx=(0, SPACE_S))
         self.lbl_epoch_info = ctk.CTkLabel(bar, text="", font=FONT_HINT, text_color=MUTED)
@@ -351,9 +397,9 @@ class TabTimeCourseMixin:
             self.ent_roll_win,
             "Minimum 3 s. For the full article method (time-resolved CSI / CPI "
             "of Candia-Rivera et al. 2025, one window per beat) use the Autonomic mode.")
-        self.btn_roll_compute = self._windowed_compute_button(bar, self._compute_rolling_hrv)
+        self.btn_roll_compute = self._windowed_compute_button(bar, self._compute_rolling_hrv, "rolling")
         self.lbl_roll_status = ctk.CTkLabel(
-            bar, text="  Click Analyze first", font=FONT_SMALL, text_color=MUTED, anchor="w")
+            bar, text="  Click Analyze all first", font=FONT_SMALL, text_color=MUTED, anchor="w")
         self.lbl_roll_status.pack(side="left", padx=SPACE_M)  # type: ignore[union-attr]
 
         metrics_bar = ctk.CTkFrame(parent, fg_color="transparent")
@@ -454,6 +500,7 @@ class TabTimeCourseMixin:
             **button_style("primary"),
         )
         self.btn_auto_compute.pack(side="left")
+        self._add_compute_state(self.btn_auto_compute, ("autonomic",))
         self._bind_hover_tip(
             self.btn_auto_compute,
             "Compute CSI / CPI on the analysis window's peaks, with the detection bar's "
@@ -612,6 +659,7 @@ class TabTimeCourseMixin:
             **button_style("primary"),
         )
         self.btn_evt_compute.pack(side="left", padx=(0, SPACE_L))
+        self._add_compute_state(self.btn_evt_compute, ("event_locked",))
         self._bind_hover_tip(
             self.btn_evt_compute,
             "Mean of every series over the window before and after each event "

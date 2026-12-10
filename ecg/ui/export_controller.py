@@ -41,7 +41,7 @@ from ecg.core.metric_table import (
 )
 from ecg.core.filtering import filter_description, recorded_filter_text
 from ecg.core.models import (
-    MouseECG, QTC_FORMULA_LABELS, event_kind_label, normalize_qtc_formula,
+    QTC_FORMULA_LABELS, event_kind_label, normalize_qtc_formula,
 )
 from ecg.core.models import QT_REPORTED, QT_NOT_REPORTED_TEXT
 from ecg.ui.plots import centered_ylim
@@ -470,7 +470,7 @@ class ExportController:
         """
         app = self.app
         if app.analysis.results is None:
-            messagebox.showwarning("No results", self._needs_analyze("Click Analyze first."))
+            messagebox.showwarning("No results", self._needs_analyze("Click Analyze all first."))
             return
 
         folder = filedialog.askdirectory(title="Choose export folder for figures")
@@ -697,7 +697,7 @@ class ExportController:
         app = self.app
         only = self.autonomic_only()
         if not app.analysis.results and not only:
-            messagebox.showwarning("No results", "Run analysis first.")
+            messagebox.showwarning("No results", "Click Analyze all first.")
             return
         if not self._confirm_while_computing():
             return
@@ -743,7 +743,7 @@ class ExportController:
     def export_zip(self) -> None:
         app = self.app
         if not app.analysis.results:
-            messagebox.showwarning("No results", self._needs_analyze("Run analysis first."))
+            messagebox.showwarning("No results", self._needs_analyze("Click Analyze all first."))
             return
         if not self._confirm_while_computing():
             return
@@ -791,7 +791,7 @@ class ExportController:
         """Generate a one-page PDF summary: ECG strip + KPI table + interpretation."""
         app = self.app
         if app.analysis.results is None:
-            messagebox.showwarning("No results", self._needs_analyze("Click Analyze first."))
+            messagebox.showwarning("No results", self._needs_analyze("Click Analyze all first."))
             return
         try:
             import matplotlib.backends.backend_pdf as _pdf_backend
@@ -1081,7 +1081,7 @@ class ExportController:
         if app.analysis.results is None:
             messagebox.showwarning(
                 "No results",
-                self._needs_analyze("Click Analyze before exporting to Prism."))
+                self._needs_analyze("Click Analyze all before exporting to Prism."))
             return
         if not self._confirm_while_computing():
             return
@@ -1144,7 +1144,7 @@ class ExportController:
     def copy_report(self) -> None:
         app = self.app
         if not app.analysis.results:
-            messagebox.showwarning("No results", "Run analysis first.")
+            messagebox.showwarning("No results", "Click Analyze all first.")
             return
         app.clipboard_clear()
         app.clipboard_append(self.report_text() + "\n")
@@ -1155,7 +1155,7 @@ class ExportController:
     def save_report_txt(self) -> None:
         app = self.app
         if not app.analysis.results:
-            messagebox.showwarning("No results", "Run analysis first.")
+            messagebox.showwarning("No results", "Click Analyze all first.")
             return
         if not self._confirm_while_computing():
             return
@@ -1175,7 +1175,7 @@ class ExportController:
         """Export RR intervals to a lightweight CSV (no Excel dependency)."""
         app = self.app
         if app.analysis.results is None:
-            messagebox.showwarning("No results", self._needs_analyze("Click Analyze first."))
+            messagebox.showwarning("No results", self._needs_analyze("Click Analyze all first."))
             return
         # Every interval, with a ``valid`` column (False = excluded from HRV:
         # outside the RR bounds or spanning a removed beat) rather than

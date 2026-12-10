@@ -30,7 +30,8 @@ log = logging.getLogger("ecg")
 
 # Optional deps (checked at runtime)
 # neurokit2 is imported on first use (half of the start-up's imports).
-from ecg.lazy_nk import NK_AVAILABLE, nk  # noqa: E402
+# Re-exported: other modules import NK_AVAILABLE / nk from here.
+from ecg.lazy_nk import NK_AVAILABLE, nk  # noqa: E402, F401
 
 try:
     import h5py  # type: ignore[import-untyped]
@@ -360,10 +361,8 @@ _EXTENDED_PALETTE_BASE: "dict[str, str]" = {
 # Type-only declarations (no assignment -- a no-op at runtime) so static
 # analyzers can resolve `from ecg.ui.theme import BLUE_DARK` etc. across
 # every importing file. The real string values are still set exactly as
-# before, dynamically, by _apply_extended_palette()'s globals().update()
-# below; this just gives that dynamic write a declared type to attach to,
-# closing the pyright/Pylance "unknown import symbol" blind spot documented
-# on _apply_extended_palette() without changing any runtime behaviour.
+# by _set_extended_palette() below (one assignment per name); these give
+# each its type for the importing files.
 BLUE_DARK: str; BLUE_HOVER: str; BLUE_MID: str; BLUE_DEEP: str
 PURPLE: str; PURPLE_DARK: str; PURPLE_LIGHT: str
 PINK: str; TEAL: str; TEAL_DARK: str; CYAN: str; CYAN_BRIGHT: str
@@ -395,27 +394,46 @@ def _adapt_for_mode(hex_val: str, is_dark: bool) -> str:
 
 
 def _apply_extended_palette(is_dark: bool) -> "dict[str, str]":
-    """(Re)compute every extended-palette global for the given mode.
-
-    Uses globals()[...] rather than a `global` statement + per-name
-    assignment -- every one of these 24 names follows the exact same
-    "look up base value, adapt for dark, done" recipe, so a loop expresses
-    that uniformity directly. globals() here is theme.py's own module
-    dict regardless of the caller, so `from ecg.ui.theme import BLUE_DARK`
-    and _sync_to_submodules()'s getattr/setattr both see real attributes,
-    identical in effect to writing `BLUE_DARK = ...` by hand.
-
-    Also returns the computed dict, so callers that need a specific value
-    right away (the semantic COLOR_* aliases below) can subscript it
-    instead of reading the bare name -- a bare `BLUE_HOVER` reference has
-    no static assignment anywhere in this file (only the dynamic
-    globals()[...] write above), which is invisible to pyflakes and would
-    read as an undefined name in any function that isn't this one.
-    """
+    """(Re)compute every extended-palette colour for the given mode, set the
+    module's names (_set_extended_palette: plain assignments, visible to
+    static analysis) and return the values (the COLOR_* aliases read them)."""
     values = {name: _adapt_for_mode(base, is_dark)
               for name, base in _EXTENDED_PALETTE_BASE.items()}
-    globals().update(values)
+    _set_extended_palette(values)
     return values
+
+
+def _set_extended_palette(ext: "dict") -> None:
+    """The extended-palette names, one assignment each (was globals().update)."""
+    global BLUE_DARK, BLUE_HOVER, BLUE_MID, BLUE_DEEP, PURPLE, PURPLE_DARK, PURPLE_LIGHT
+    global PINK, TEAL, TEAL_DARK, CYAN, CYAN_BRIGHT, GREEN_DARK, GREEN_MID, ORANGE_DARK
+    global ORANGE_DEEP, AMBER, AMBER_DARK, RED_DARK, RED_MID, RED_LIGHT, CORAL, NAVY, GRAY
+    global GRAY_LIGHT
+    BLUE_DARK = ext["BLUE_DARK"]
+    BLUE_HOVER = ext["BLUE_HOVER"]
+    BLUE_MID = ext["BLUE_MID"]
+    BLUE_DEEP = ext["BLUE_DEEP"]
+    PURPLE = ext["PURPLE"]
+    PURPLE_DARK = ext["PURPLE_DARK"]
+    PURPLE_LIGHT = ext["PURPLE_LIGHT"]
+    PINK = ext["PINK"]
+    TEAL = ext["TEAL"]
+    TEAL_DARK = ext["TEAL_DARK"]
+    CYAN = ext["CYAN"]
+    CYAN_BRIGHT = ext["CYAN_BRIGHT"]
+    GREEN_DARK = ext["GREEN_DARK"]
+    GREEN_MID = ext["GREEN_MID"]
+    ORANGE_DARK = ext["ORANGE_DARK"]
+    ORANGE_DEEP = ext["ORANGE_DEEP"]
+    AMBER = ext["AMBER"]
+    AMBER_DARK = ext["AMBER_DARK"]
+    RED_DARK = ext["RED_DARK"]
+    RED_MID = ext["RED_MID"]
+    RED_LIGHT = ext["RED_LIGHT"]
+    CORAL = ext["CORAL"]
+    NAVY = ext["NAVY"]
+    GRAY = ext["GRAY"]
+    GRAY_LIGHT = ext["GRAY_LIGHT"]
 
 
 _EXT = _apply_extended_palette(THEME.is_dark)
@@ -682,7 +700,7 @@ def apply_theme_config(tc: "ThemeConfig") -> None:
 
     ctk.set_appearance_mode("dark" if tc.is_dark else "light")
 
-    globals().update(_build_fonts(tc))
+    _set_fonts(_build_fonts(tc))
 
     _sync_to_submodules()
 
@@ -781,7 +799,34 @@ FONT_SIDEBAR_HDR: "tuple[str, int, str]"; FONT_MICRO: "tuple[str, int, str]"
 FONT_HINT: "tuple[str, int, str]"; FONT_BADGE: "tuple[str, int, str]"
 FONT_SUBSECTION: "tuple[str, int, str]"; FONT_CARD_TITLE: "tuple[str, int, str]"
 FONT_DIALOG_TITLE: "tuple[str, int, str]"
-globals().update(_build_fonts(THEME))
+def _set_fonts(fonts: "dict") -> None:
+    """The FONT_* names, one assignment each (was globals().update)."""
+    global FONT_TITLE, FONT_SECTION_HDR, FONT_LABEL, FONT_SMALL, FONT_BODY, FONT_KPI_VALUE
+    global FONT_KPI_LABEL, FONT_KPI_HERO, FONT_SCORE, FONT_BTN_PRIMARY, FONT_BTN_SEC
+    global FONT_SIDEBAR_HDR, FONT_MICRO, FONT_HINT, FONT_BADGE, FONT_SUBSECTION
+    global FONT_CARD_TITLE, FONT_DIALOG_TITLE, FONT_MONO
+    FONT_TITLE = fonts["FONT_TITLE"]
+    FONT_SECTION_HDR = fonts["FONT_SECTION_HDR"]
+    FONT_LABEL = fonts["FONT_LABEL"]
+    FONT_SMALL = fonts["FONT_SMALL"]
+    FONT_BODY = fonts["FONT_BODY"]
+    FONT_KPI_VALUE = fonts["FONT_KPI_VALUE"]
+    FONT_KPI_LABEL = fonts["FONT_KPI_LABEL"]
+    FONT_KPI_HERO = fonts["FONT_KPI_HERO"]
+    FONT_SCORE = fonts["FONT_SCORE"]
+    FONT_BTN_PRIMARY = fonts["FONT_BTN_PRIMARY"]
+    FONT_BTN_SEC = fonts["FONT_BTN_SEC"]
+    FONT_SIDEBAR_HDR = fonts["FONT_SIDEBAR_HDR"]
+    FONT_MICRO = fonts["FONT_MICRO"]
+    FONT_HINT = fonts["FONT_HINT"]
+    FONT_BADGE = fonts["FONT_BADGE"]
+    FONT_SUBSECTION = fonts["FONT_SUBSECTION"]
+    FONT_CARD_TITLE = fonts["FONT_CARD_TITLE"]
+    FONT_DIALOG_TITLE = fonts["FONT_DIALOG_TITLE"]
+    FONT_MONO = fonts["FONT_MONO"]
+
+
+_set_fonts(_build_fonts(THEME))
 
 _SYNC_COLOUR_NAMES = (
     "BG", "PANEL", "CARD", "BORDER", "BORDER2",

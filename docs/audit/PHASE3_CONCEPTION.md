@@ -271,6 +271,30 @@ décider. L'export ne change aucun calcul de respiration.
 - `theme.py` : constantes statiques à la place de `globals().update`.
 - ruff (règles F, E9) en CI, imports inutilisés retirés par lot.
 
+**Fait (PR P2-x).** Archive `docs/archive/qt_view/` ; `theme.py` sans
+`globals().update` (affectations explicites, test des noms) ; `ruff.toml`
+(F, E9), 191 corrections automatiques + variables mortes retirées à la main,
+job « Lint (ruff) » en CI ; `CHANGELOG.md` ; `docs/TROUBLESHOOTING.md` /
+`docs/DEPANNAGE.md` (journal, auto-test, Gatekeeper, Tcl/Tk, trous, réglages) ;
+section Désinstaller des deux README ; `tools/screenshots.py` (reprend les
+captures du guide depuis la vraie application ; un test vérifie que sa liste
+couvre celles du guide). Pyright : 912 erreurs avant comme après sur `ecg` (le
+gain attendu de `theme.py` est nul, pyright n'est pas en CI).
+
+**P2-1 / P2-2 / P2-3 (PR P2-x).** États vides : un graphique vide dit
+d'abord ce qui manque (« Open a recording to start », « Find the R peaks
+first »), puis son propre bouton ; 34 messages « Click Analyze » → « Analyze
+all ». Pastille fichier : police UI, coupure au milieu mesurée en pixels,
+nom complet au survol, largeur gardée à 1280 px (la zone de progression cède
+d'abord) ; note « Detectors agree » renvoyée à la ligne ; test de mise en page
+réel à 1280 × 800. Règle de calcul : Epochs (0,5 s), Autonomic (0,2 s) et
+Sliding sans LF/HF calculés à l'affichage si manquants ou périmés
+(« Compute automatically », activé par défaut, remplace « Auto-run after
+analysis » ; jamais pendant Analyze all ni avant le core) ; chaque bouton de
+calcul est suivi de l'état de ce qu'il calcule (● ◆ ○ ◐). Compare segments
+n'a pas de suivi de fraîcheur : son bouton n'a pas d'état. Aucun résultat
+changé (golden identique).
+
 ---
 
 ## Ordre et livrables
