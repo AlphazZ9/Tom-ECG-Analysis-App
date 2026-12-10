@@ -84,7 +84,7 @@ a noisy region of its own, note *Missing samples*, 50 ms wider than the gap
 on each side, and the status line says how many gaps and how much time, in
 orange. No R peak is taken from the gap or its margins, every RR interval
 across it is left out of heart rate and HRV, and the Breathing tab looks
-for no breath there. Before 6.2.6 such a file gave no peak at all: update
+for no breath there. Before 6.3.0 such a file gave no peak at all: update
 the app. More in the [user guide](USER_GUIDE.md) (*Missing samples*).
 
 ## No peaks, or far too many
