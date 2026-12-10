@@ -111,6 +111,10 @@ jobs:
         if: runner.os == 'Windows'
         run: python -m pytest -q -p no:cacheprovider -rf
 
+      # Verbose: each test's name is printed before it runs, so a hang shows
+      # which test (with -q the line of 72 never completes and the job is
+      # cancelled at 30 min without a trace). faulthandler_timeout dumps the
+      # stacks of the pytest process itself, even when it is blocked in C.
       - name: Run the tests (macOS)
         if: runner.os == 'macOS'
-        run: python -m pytest -q -p no:cacheprovider -rf
+        run: python -m pytest -v -p no:cacheprovider -rfE -o faulthandler_timeout=300
