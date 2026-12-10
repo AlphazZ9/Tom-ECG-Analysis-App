@@ -1671,6 +1671,16 @@ recording* analysis compares them between the groups.
   macOS `~/Library/Logs/TomECG`, Windows `%LOCALAPPDATA%\TomECG\Logs`,
   Linux `~/.local/state/tomecg/logs`; five files of 1 MB at most are kept.
   The log holds file paths and messages, no signal data.
+- **The standalone app does not start** — run its self-test: it checks the
+  libraries, a peak detection, the worker processes and the main window,
+  and writes OK / FAIL for each (Windows, in PowerShell in the extracted
+  folder: `& ".\Tom ECG Analysis.exe" --self-test --report self_test.txt`;
+  macOS: `"/Applications/Tom ECG Analysis.app/Contents/MacOS/Tom ECG Analysis" --self-test`;
+  from the code: `python -m ecg --self-test`). On Windows, "Failed to load
+  Python DLL … python312.dll" means the extracted folder is incomplete or
+  an antivirus removed a file: see the troubleshooting section of
+  [packaging/README_BUILD.md](../packaging/README_BUILD.md#dépannage)
+  (in French).
 - **The trace looks flipped/upside-down where you didn't expect it** —
   the detection pipeline includes an automatic polarity-correction vote
   when filtering is enabled, so it can re-orient the signal for

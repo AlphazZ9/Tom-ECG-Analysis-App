@@ -219,3 +219,12 @@ GitHub Actions from `packaging/ecg.spec` (PyInstaller) and published on the
 How to publish a new version, and the first-launch warnings of these unsigned
 apps, are explained in [`packaging/README_BUILD.md`](../packaging/README_BUILD.md)
 (in French).
+
+`--self-test` (`ecg/selftest.py`) starts the app without the user: libraries,
+a detection on a synthetic ECG, `spawn` worker processes (each re-runs the
+frozen executable) and the main window, then exits 0 or 1 with a report
+(`--report PATH`, else `self_test.txt` in the log folder). `build-apps.yml`
+runs it on all three builds, also on pull requests that touch the packaging,
+the entry point or the dependencies. `tests.yml` runs the suite on Windows,
+macOS (Apple Silicon) and Linux, with `pytest-timeout` (`PYTEST_TIMEOUT=600`
+s per test) so a hanging test fails instead of freezing the job.
