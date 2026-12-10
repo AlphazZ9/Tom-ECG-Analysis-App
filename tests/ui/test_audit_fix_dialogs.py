@@ -19,13 +19,14 @@ class _FakeTheme:
     def __init__(self):
         self.preset_name = "Light"
         self.font_scale = 1.00
+        self.chart_palette = "Classic"
         self.saved = None
 
     def apply_preset(self, name):
         self.preset_name = name
 
     def save(self):
-        self.saved = (self.preset_name, self.font_scale)
+        self.saved = (self.preset_name, self.font_scale, self.chart_palette)
 
 
 def test_save_default_persists_working_theme(monkeypatch):
@@ -33,12 +34,13 @@ def test_save_default_persists_working_theme(monkeypatch):
     monkeypatch.setattr(dialogs, "THEME", fake)
     applied = []
     dlg = SimpleNamespace(
-        _working=SimpleNamespace(preset_name="Dark", font_scale=1.20),
+        _working=SimpleNamespace(preset_name="Dark", font_scale=1.20,
+                                 chart_palette="Okabe-Ito"),
         _saved=False,
         _apply=lambda: applied.append(True),
     )
     dialogs.ThemeDialog._save_default(dlg)
-    assert fake.saved == ("Dark", 1.20)
+    assert fake.saved == ("Dark", 1.20, "Okabe-Ito")
     assert dlg._saved is True
     assert applied == [True]
 

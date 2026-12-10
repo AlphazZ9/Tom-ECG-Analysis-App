@@ -63,6 +63,19 @@ shortcuts (F1), reset to mouse defaults and clear session cache) stays visible
 no matter which tab you're on — everything downstream of loading a file
 starts from there.
 
+**⋯ → Theme…** chooses Light or Dark for the whole window and, apart from
+it, the **chart colours**: 20 palettes (Classic, the app's original colours,
+by default; Okabe-Ito and three Paul Tol palettes safe for colour-blind
+readers; Viridis, Plasma, Graphite for black-and-white printing…), each
+shown with its trace, R-peak and filtered colours and its six series. A
+palette colours the traces, the metrics and the segments and groups of
+every chart, on screen and in exported figures (always on white, in the
+palette's light variant). It never changes the colours that mean something:
+the red threshold, rejected peaks, artefact types, noise zones, arrhythmia
+types and wave identities. Every palette colour keeps a contrast of at
+least 3:1 with the plot (darkened or lightened a little where needed).
+**Apply** tries it; **Save as Default** keeps it for the next launch.
+
 Before a recording is open, every empty figure says so (*Open a recording
 to start*); once it is open but before the R peaks are found, *Find the R
 peaks first*; after that, each figure names the button that fills it.

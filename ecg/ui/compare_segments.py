@@ -25,7 +25,7 @@ from ecg.core.models import MouseECG
 from ecg.ui.widgets import autohide_scrollbar
 from ecg.ui.theme import (
     BG, CARD, BORDER, BORDER2, TEXT, MUTED, PLOT, RED, BLUE,
-    GREEN, ORANGE, PURPLE, TEAL, ORANGE_DARK, SPACE_XS, SPACE_S,
+    GREEN, ORANGE, TEAL, SPACE_XS, SPACE_S,
     SPACE_M, SPACE_L, FONT_LABEL, FONT_SMALL, FONT_MICRO,
 )
 from ecg.ui.theme import combo_style, input_style
@@ -34,7 +34,7 @@ from ecg.ui.theme import (
     card_style,
 )
 import tkinter as tk
-from ecg.ui.theme import button_style, disabled_style, publication_style, toggle_style
+from ecg.ui.theme import CHART, button_style, disabled_style, publication_style, toggle_style
 from ecg.ui.poincare_figure import draw_poincare_set
 from ecg.io.group_table import append_group_row, group_row
 from ecg.io.subject_name import normalise_sex
@@ -430,9 +430,9 @@ def segment_choices(seg: "pd.DataFrame") -> "list[tuple[str, str]]":
 def segment_color(i: int) -> str:
     """The colour of the *i*-th segment of a comparison (the first, the
     reference, blue): the tachograms, the table and the group Poincaré. Read
-    at call time, so a theme change re-synced into this module applies."""
-    seq = (BLUE, ORANGE_DARK, GREEN, PURPLE, TEAL, RED)
-    return seq[i % len(seq)]
+    at call time from the chart palette (theme.CHART: Classic is blue,
+    orange, green, purple, teal, red), so a theme change applies."""
+    return CHART[f"seg{i % 6}"]
 
 
 def group_poincare_data(sheets: "dict", a: str, b: str, leave_out: bool = True,
@@ -2176,8 +2176,9 @@ class CompareSegmentsMixin:
             ui["plot"].pack(fill="x", pady=(SPACE_S, 0))
         shown = dict(choices)
         names = tuple(shown[t].split(" · ", 1)[-1] for t in (a, b))
-        colors = self._compare_group_colors(res, a, b)
-        ui["shown"] = (rows, a, b, names, path, colors)
+        idx = self._compare_group_color_index(res, a, b)
+        colors = tuple(segment_color(i) for i in idx)
+        ui["shown"] = (rows, a, b, names, path, colors, idx)
         sig = (got["key"], a, b, leave_out, by, colors, tuple(map(str, rows.index)))
         if sig != ui["drawn"]:
             ui["drawn"] = sig
@@ -2188,9 +2189,15 @@ class CompareSegmentsMixin:
         """A and B in the colours this comparison gives them above (Pre blue,
         Post orange...: a segment keeps its colour down the page); a segment
         it does not hold, in the colour of its place (A blue, B orange)."""
+        idx = CompareSegmentsMixin._compare_group_color_index(res, a, b)
+        return tuple(segment_color(i) for i in idx)
+
+    @staticmethod
+    def _compare_group_color_index(res: "Any", a: str, b: str) -> "tuple[int, int]":
+        """The places of _compare_group_colors (segment_color's index): an
+        export draws them again in the palette's colours on white."""
         tags = list(getattr(res, "tags", None) or [])
-        return tuple(segment_color(tags.index(t) if t in tags else k)
-                     for k, t in enumerate((a, b)))
+        return tuple(tags.index(t) if t in tags else k for k, t in enumerate((a, b)))
 
     def _save_compare_group_figure(self: ECGApp) -> None:
         """The group Poincaré shown, 300 dpi PNG or vector PDF / SVG."""
@@ -2198,7 +2205,7 @@ class CompareSegmentsMixin:
         if ui is None or ui["shown"] is None:
             return
         from ecg.ui.group_figure import draw_group_figure
-        rows, a, b, names, table, colors = ui["shown"]
+        rows, a, b, names, table, _colors, idx = ui["shown"]
         parent = ui["lbl"].winfo_toplevel()
         out = filedialog.asksaveasfilename(
             parent=parent, title="Save the group Poincaré",
@@ -2212,6 +2219,7 @@ class CompareSegmentsMixin:
         try:
             # On white whatever the theme on screen.
             with publication_style():
+                colors = tuple(segment_color(i) for i in idx)
                 draw_group_figure(fig, rows, a, b, names, colors)
                 fig.savefig(out, dpi=300, facecolor="white", bbox_inches="tight")
         except Exception as exc:

@@ -615,23 +615,23 @@ def draw_autonomic(fig: Any, res: AutonomicResult,
                 label=label, zorder=3)
 
     # ── panels ──
-    _line(axes[0], res.hr_bpm, _theme.ORANGE_DARK)
+    _line(axes[0], res.hr_bpm, _theme.CHART["ORANGE_DARK"])
     axes[0].set_ylabel("HR (bpm)", fontsize=8)
     axes[0].set_title(head, loc="left", fontsize=8)
 
-    _line(axes[1], res.d, _theme.NAVY)
+    _line(axes[1], res.d, _theme.CHART["NAVY"])
     axes[1].set_ylabel("CCD (ms)", fontsize=8)
     axes[1].set_title(f"CCD — Poincaré centre distance D, re-centred on D0 = "
                       f"{_fmt(res.d0, 1, 'ms')}", loc="left", fontsize=8)
 
-    _line(axes[2], res.sd1, _theme.CORAL, "SD1")
-    _line(axes[2], res.sd2, _theme.BLUE_DARK, "SD2")
+    _line(axes[2], res.sd1, _theme.CHART["CORAL"], "SD1")
+    _line(axes[2], res.sd2, _theme.CHART["BLUE_DARK"], "SD2")
     axes[2].set_ylabel("SD1 / SD2\n(ms)", fontsize=8)
     axes[2].set_title(f"SD1 / SD2 — re-centred on SD01 = {_fmt(res.sd01, 2, 'ms')}, "
                       f"SD02 = {_fmt(res.sd02, 2, 'ms')}", loc="left", fontsize=8)
 
     _line(axes[3], res.csi, _theme.RED_MID, "CSI")
-    _line(axes[3], res.cpi, _theme.GREEN_DARK, "CPI")
+    _line(axes[3], res.cpi, _theme.CHART["GREEN_DARK"], "CPI")
     axes[3].set_ylabel("CSI / CPI\n(a.u.)", fontsize=8)
     axes[3].set_title(f"CSI = D̃ + {ks:g}·SD2  ·  CPI = D + {kp:g}·SD1   "
                       f"(D̃ = D mirrored about its mean)", loc="left", fontsize=8)
@@ -642,9 +642,9 @@ def draw_autonomic(fig: Any, res: AutonomicResult,
         ks2 = _stride(len(st), max_points)
         sp = spwvd.get("params", {})                           # type: ignore[union-attr]
         axes[4].plot(st[::ks2], np.asarray(spwvd["lf"], dtype=np.float64)[::ks2],  # type: ignore[index]
-                     color=_theme.PURPLE, lw=1.0, label="LF", zorder=3)
+                     color=_theme.CHART["PURPLE"], lw=1.0, label="LF", zorder=3)
         axes[4].plot(st[::ks2], np.asarray(spwvd["hf"], dtype=np.float64)[::ks2],  # type: ignore[index]
-                     color=_theme.TEAL, lw=1.0, label="HF", zorder=3)
+                     color=_theme.CHART["TEAL"], lw=1.0, label="HF", zorder=3)
         axes[4].set_ylabel("LF / HF\n(a.u.)", fontsize=8)
         axes[4].set_title(f"SPWVD power — LF {_band_text(sp.get('lf_band'))} Hz, "
                           f"HF {_band_text(sp.get('hf_band'))} Hz (unnormalised)",

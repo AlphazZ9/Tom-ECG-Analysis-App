@@ -54,8 +54,7 @@ from ecg.ui.plots import (
     ellipsize_fig_text, fig_text_width_in, style_axes, wrap_fig_text,
 )
 from ecg.ui.theme import (
-    PLOT, GREEN, ORANGE, RED, ORANGE_DARK,
-    GREEN_MID, AMBER, RED_MID, NAVY, GRAY_LIGHT, CYAN_BRIGHT, FIG_W_2COL, publication_style,
+    PLOT, CHART, GREEN, ORANGE, RED, GREEN_MID, AMBER, RED_MID, NAVY, GRAY_LIGHT, CYAN_BRIGHT, FIG_W_2COL, publication_style,
 )
 
 if TYPE_CHECKING:
@@ -535,8 +534,8 @@ class ExportController:
             axes[0].set_title(
                 f"RR Intervals  ·  mean {rr_mean:.1f} ms  ·  SD {rr_sd:.1f} ms",
                 loc="left", fontsize=9)
-            axes[1].plot(t_ds_hr, hr_ds, color=ORANGE_DARK, lw=0.9, zorder=2)
-            axes[1].axhline(hr_mean, color=ORANGE_DARK, ls="--", lw=0.9, alpha=0.5)
+            axes[1].plot(t_ds_hr, hr_ds, color=CHART["ORANGE_DARK"], lw=0.9, zorder=2)
+            axes[1].axhline(hr_mean, color=CHART["ORANGE_DARK"], ls="--", lw=0.9, alpha=0.5)
             if len(t_ex):
                 axes[1].plot(t_ex, np.clip(60_000.0 / np.clip(rr_ex, 1.0, None), *hr_lim),
                              "o", ls="none", ms=4.0, mfc="none", mec=RED, mew=1.0, zorder=4)
