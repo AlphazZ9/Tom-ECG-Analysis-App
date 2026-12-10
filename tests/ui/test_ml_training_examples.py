@@ -483,3 +483,61 @@ def test_dialog_fits_a_768_px_screen(cache, monkeypatch):
         dlg.destroy()
     finally:
         root.destroy()
+
+
+# ── heart-rate range of the training examples ────────────────────────────
+
+def _ecg_at(rr_ms: float, seed: int, n_beats: int = 60):
+    rng = np.random.default_rng(seed)
+    rp = rpeaks_from_rr(list(rr_ms + rng.normal(0, 2, n_beats)), FS, start=200)
+    sig = rng.normal(0, 0.02, rp[-1] + 400)
+    for c in rp:
+        add_qrs_pulse(sig, int(c), FS)
+    return sig, rp
+
+
+def test_training_keeps_the_heart_rates_it_saw(tmp_path, cache):
+    # 120 ms (500 bpm), 100 ms (600 bpm), 150 ms (400 bpm)
+    for seed, rr in enumerate((120.0, 100.0, 150.0)):
+        sig, rp = _ecg_at(rr, seed)
+        path = _recording(tmp_path, f"r{seed}.mat")
+        ml_detector.save_training_sample(_fp(path), sig, FS, rp, source_path=path)
+    result = ml_detector.train_model(min_samples=10)
+    assert result["ok"], result
+    meta = ml_detector.MLPeakModel.load().meta
+    lo, hi = meta["training_rate_range_bpm"]
+    assert 390 < lo < 410 and 590 < hi < 610
+    assert ml_detector.training_rate_range(meta) == (lo, hi)
+    assert result["rate_range_bpm"] == [lo, hi]
+    _s, full, _t = ml_examples.status_text(ml_detector.list_training_files(), meta)
+    assert f"on recordings at {round(lo)}–{round(hi)} bpm" in full
+    assert "Training examples' heart rates" in ml_examples.train_result_text(result)
+
+
+def test_rate_range_of_an_older_model_comes_from_its_examples():
+    meta = {"training_fingerprints": ["a", "b"]}
+    examples = [{"fingerprint": "a", "rate_bpm": 450.0},
+                {"fingerprint": "b", "rate_bpm": 520.0},
+                {"fingerprint": "c", "rate_bpm": 900.0},   # not trained on
+                {"fingerprint": "b2", "rate_bpm": None}]
+    assert ml_detector.training_rate_range(meta, examples) == (450.0, 520.0)
+    assert ml_detector.training_rate_range(meta) is None
+    assert ml_detector.training_rate_range(None, examples) is None
+    assert ml_detector.training_rate_range({"training_rate_range_bpm": ["x", 3]}) is None
+
+
+def test_a_rate_outside_the_training_range_is_flagged():
+    rng = (400.0, 600.0)
+    assert not ml_detector.rate_outside_training(500.0, rng)
+    assert not ml_detector.rate_outside_training(650.0, rng)       # within 10 %
+    assert ml_detector.rate_outside_training(700.0, rng)
+    assert ml_detector.rate_outside_training(300.0, rng)
+    assert not ml_detector.rate_outside_training(None, rng)
+    assert not ml_detector.rate_outside_training(300.0, None)
+    peaks = np.arange(0, 20 * 100, 100)          # every 100 ms at 1 kHz
+    peaks = np.insert(peaks, 5, 450)             # one extra peak: median holds
+    assert abs(ml_detector.recording_rate_bpm(peaks, 1000.0) - 600.0) < 1e-6
+    assert ml_detector.recording_rate_bpm(np.array([1, 2]), 1000.0) is None
+    msg = ml_examples.out_of_range_status(720.0, rng)
+    assert "~720 bpm" in msg and "400–600 bpm" in msg
+    assert ml_examples.rate_range_text((480.2, 479.8)) == "480 bpm"

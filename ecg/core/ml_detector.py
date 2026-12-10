@@ -576,6 +576,7 @@ def train_model(min_samples: int = 50) -> dict:
     X_parts: "list[np.ndarray]" = []
     y_parts: "list[np.ndarray]" = []
     group_parts: "list[np.ndarray]" = []
+    rates: "list[float]" = []
     for f in files:
         try:
             with np.load(f) as data:
@@ -586,6 +587,10 @@ def train_model(min_samples: int = 50) -> dict:
                 X_parts.append(features)
                 y_parts.append(labels)
                 group_parts.append(np.full(len(labels), f.stem))
+                if "rpeaks" in data.files and "fs" in data.files:
+                    rate = _rate_bpm(data["rpeaks"], float(data["fs"]))
+                    if rate is not None:
+                        rates.append(rate)
         except Exception as exc:
             log.warning("train_model: skipping unreadable %s: %s", f, exc)
     if not X_parts:
@@ -666,6 +671,11 @@ def train_model(min_samples: int = 50) -> dict:
         "holdout_confusion_matrix": cm,
         "holdout_n_test": int(len(y_test)),
     }
+    if rates:
+        # The heart rates the model has seen: a recording far outside them
+        # gets a warning after detection (rate_outside_training).
+        meta["training_rate_range_bpm"] = [round(min(rates), 1), round(max(rates), 1)]
+        meta["training_rate_known_files"] = len(rates)
     MLPeakModel(clf_final, meta).save()
 
     result = {
@@ -676,8 +686,70 @@ def train_model(min_samples: int = 50) -> dict:
         "accuracy": accuracy, "f1": f1,
         "precision": precision, "recall": recall,
         "confusion_matrix": cm, "n_test": int(len(y_test)),
+        "rate_range_bpm": meta.get("training_rate_range_bpm"),
     }
     if prev_accuracy is not None:
         result["previous_accuracy"] = prev_accuracy
         result["previous_f1"] = prev_f1
     return result
+
+
+# ════════════════════════════════════════════════════════════
+#  HEART-RATE RANGE OF THE TRAINING EXAMPLES
+# ════════════════════════════════════════════════════════════
+
+# A recording whose rate is this far (relative) outside the training range
+# gets a warning: the model has seen nothing like it.
+RATE_RANGE_MARGIN = 0.10
+
+
+def training_rate_range(
+    meta: "Optional[dict]", examples: "Optional[list[dict]]" = None,
+) -> "Optional[tuple[float, float]]":
+    """(min, max) mean heart rate (bpm) of the recordings the model was
+    trained on; None when unknown.
+
+    Models trained since this key keep it in their metadata. For older ones
+    it is rebuilt from *examples* (list_training_files()) whose fingerprint
+    is in the model's training_fingerprints, when they still exist and kept
+    their peaks."""
+    if not meta:
+        return None
+    stored = meta.get("training_rate_range_bpm")
+    if isinstance(stored, (list, tuple)) and len(stored) == 2:
+        try:
+            lo, hi = float(stored[0]), float(stored[1])
+            if np.isfinite(lo) and np.isfinite(hi) and 0 < lo <= hi:
+                return lo, hi
+        except (TypeError, ValueError):
+            pass
+    seen = meta.get("training_fingerprints")
+    if not isinstance(seen, list) or not examples:
+        return None
+    seen_set = set(seen)
+    rates = [float(e["rate_bpm"]) for e in examples
+             if e.get("fingerprint") in seen_set
+             and isinstance(e.get("rate_bpm"), (int, float))]
+    return (min(rates), max(rates)) if rates else None
+
+
+def recording_rate_bpm(peaks: "Optional[np.ndarray]", fs: float) -> "Optional[float]":
+    """Heart rate of a detection, from the median RR (robust to a few missed
+    or extra peaks); None with fewer than 3 peaks."""
+    if peaks is None or len(peaks) < 3 or not fs:
+        return None
+    rr = np.diff(np.sort(np.asarray(peaks, dtype=float))) / float(fs) * 1000.0
+    rr = rr[rr > 0]
+    return float(60000.0 / np.median(rr)) if len(rr) else None
+
+
+def rate_outside_training(
+    rate_bpm: "Optional[float]", rate_range: "Optional[tuple[float, float]]",
+    margin: float = RATE_RANGE_MARGIN,
+) -> bool:
+    """True when *rate_bpm* is more than *margin* (relative) below the
+    lowest or above the highest training rate."""
+    if rate_bpm is None or rate_range is None:
+        return False
+    lo, hi = rate_range
+    return rate_bpm < lo * (1.0 - margin) or rate_bpm > hi * (1.0 + margin)
