@@ -35,13 +35,15 @@ from __future__ import annotations
 import argparse
 import contextlib
 import csv
+import hashlib
+import json
 import math
 import os
 import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterator, Optional
+from typing import Any, Iterator, Optional, Sequence
 
 import numpy as np
 
@@ -117,7 +119,8 @@ class Reference:
     signal: Optional[np.ndarray] = None
     params: dict = field(default_factory=dict)
     excluded: "list[tuple[int, int]]" = field(default_factory=list)
-    note: str = ""
+    note: str = ""          # why it is not benchmarked
+    warning: str = ""       # benchmarked, but worth a look
 
 
 def remap_path(path: str, remaps: "list[tuple[str, str]]") -> str:
@@ -185,13 +188,31 @@ def training_references(folder: Optional[Path] = None) -> "list[Reference]":
     return out
 
 
+def saved_session(ref: Reference) -> Optional[dict]:
+    """The app's saved session of the recording, read-only: the one saved
+    under the name and fingerprint the example was added with (the
+    fingerprint names the example), wherever the file is now. Never
+    ecg.io.session.load_session, which looks the session up by the file's
+    current path and moves aside a session it finds stale."""
+    from ecg.core.models import SESSION_DIR, SESSION_SUFFIX
+    from ecg.io.session import _session_decode_hook
+
+    stem = Path(ref.source_path.replace("\\", "/")).stem
+    sp = SESSION_DIR / f"{stem}_{ref.fingerprint}{SESSION_SUFFIX}"
+    if not sp.is_file():
+        return None
+    with open(sp, encoding="utf-8") as fh:
+        payload = json.load(fh, object_hook=_session_decode_hook)
+    state = payload.get("state") if isinstance(payload, dict) else None
+    return state if isinstance(state, dict) else None
+
+
 def load_reference_signal(ref: Reference, remaps: "list[tuple[str, str]]",
                           index: "Optional[dict[str, list[str]]]" = None) -> bool:
     """Read the recording of *ref* as the app did when its peaks were
     corrected (channel, crop, fs, polarity of its saved session). False,
     with ref.note set, when it cannot be read."""
     from ecg.io.loaders import load_mat_signal
-    from ecg.io.session import load_session
 
     path = remap_path(ref.source_path, remaps)
     if index and not os.path.exists(path):
@@ -202,9 +223,12 @@ def load_reference_signal(ref: Reference, remaps: "list[tuple[str, str]]",
         return False
     state = None
     try:
-        state = load_session(path)
+        state = saved_session(ref)
+        if state is None:
+            ref.warning = ("no saved session found: default channel, crop and polarity, "
+                           "no noisy regions left out")
     except Exception as exc:
-        ref.note = f"session unreadable ({exc}); defaults used"
+        ref.warning = f"session unreadable ({exc}): default channel, crop and polarity"
     prep_raw = (state or {}).get("prepare_params") or (state or {}).get("filter_params") or {}
     saved = FilterParams.from_dict(prep_raw) if prep_raw else FilterParams()
     try:
@@ -349,7 +373,8 @@ def _ms(v: float) -> str:
 
 
 def summary_markdown(rows: "list[Row]", methods: "list[str]", tol_ms: float,
-                     skipped: "list[Reference]") -> str:
+                     skipped: "list[Reference]",
+                     warned: "Sequence[Reference]" = ()) -> str:
     n_rec = len({r.name for r in rows})
     lines = [
         "# R-peak detection benchmark",
@@ -362,7 +387,7 @@ def summary_markdown(rows: "list[Row]", methods: "list[str]", tol_ms: float,
         "## All recordings",
         "",
         "| Detector | Se | PPV | F1 | Missed | Extra | Timing error (ms, mean) "
-        "| \\|error\\| median (ms) | Worst recording (F1) |",
+        "| \\|error\\| median (ms, mean of the recordings') | Worst recording (F1) |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
     for m in methods:
@@ -393,8 +418,10 @@ def summary_markdown(rows: "list[Row]", methods: "list[str]", tol_ms: float,
             cells.append(_pct(p.f1).strip() if p else "–")
         lines.append(f"| {b} | {n_b} | " + " | ".join(cells) + " |")
     notes = [r for r in rows if r.note]
-    if notes or skipped:
+    if notes or skipped or warned:
         lines += ["", "## To check", ""]
+        for ref in warned:
+            lines.append(f"- {Path(ref.path or ref.source_path).name}: {ref.warning}")
         for r in notes:
             lines.append(f"- {r.name} · {METHODS[r.method]}: {r.note}")
         for ref in skipped:
@@ -454,9 +481,10 @@ def main(argv: "Optional[list[str]]" = None) -> int:
         if not load_reference_signal(ref, remaps, index):
             skipped.append(ref)
             continue
-        # The same recording added twice (two paths): scored once.
-        key = (os.path.basename(ref.path).lower(), len(ref.rpeaks), int(ref.rpeaks[0])
-               if len(ref.rpeaks) else -1)
+        # The same recording added twice (two paths): scored once. Same
+        # file name and the very same corrected peaks at the same fs.
+        key = (os.path.basename(ref.path).lower(), ref.fs,
+               hashlib.sha256(np.asarray(ref.rpeaks, dtype=np.int64).tobytes()).hexdigest())
         if key in seen:
             ref.note = f"same recording and peaks as {seen[key]} (added twice)"
             skipped.append(ref)
@@ -473,7 +501,8 @@ def main(argv: "Optional[list[str]]" = None) -> int:
         ml_detector.TRAINING_DATA_DIR = a.examples
     ml_models = ml_fold_models(ok, a.ml_folds) if "ml" in a.methods else {}
     rows = run(ok, a.methods, a.tolerance_ms, ml_models)
-    md = summary_markdown(rows, a.methods, a.tolerance_ms, skipped)
+    md = summary_markdown(rows, a.methods, a.tolerance_ms, skipped,
+                          [r for r in ok if r.warning])
     print(md)
     if a.out:
         a.out.mkdir(parents=True, exist_ok=True)

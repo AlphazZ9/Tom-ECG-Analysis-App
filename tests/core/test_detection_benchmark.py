@@ -152,3 +152,48 @@ def test_moved_recordings_are_found_by_name_and_duplicates_scored_once(
     assert rc == 0
     assert sorted(r.fingerprint for r in seen) == ["fp0", "fp1", "fp2", "fp3"] or \
         sorted(r.fingerprint for r in seen) == ["fp0", "fp1", "fp2bis", "fp3"]
+
+
+def test_saved_session_is_read_by_the_example_s_fingerprint_without_touching_it(
+        tmp_path, examples, monkeypatch):
+    import json
+
+    import ecg.core.models as models
+    sessions = tmp_path / "sessions"
+    sessions.mkdir()
+    monkeypatch.setattr(models, "SESSION_DIR", sessions)
+    # The recording moved; its session keeps the name it was saved under.
+    moved = tmp_path / "moved"
+    moved.mkdir()
+    (tmp_path / "mouse2.mat").rename(moved / "mouse2.mat")
+    sp = sessions / "mouse2_fp2.ecgsession"
+    state = {"fs": FS, "prepare_params": {"channel": "ECG", "t_start": 0.0, "t_end": 0.0},
+             "noise_regions": [{"t_start": 10.0, "t_end": 12.0}]}
+    sp.write_text(json.dumps({"version": 6, "fingerprint": "fp2", "state": state}))
+    before = sp.read_bytes()
+    refs = {r.fingerprint: r for r in bench.training_references(examples)}
+    idx = bench.index_recordings([str(moved)])
+    assert bench.load_reference_signal(refs["fp2"], [], idx)
+    assert refs["fp2"].excluded == [(int(10 * FS), int(12 * FS))]
+    assert refs["fp2"].warning == ""
+    assert sp.read_bytes() == before and sp.exists()          # read only
+    assert bench.load_reference_signal(refs["fp1"], [])
+    assert refs["fp1"].warning.startswith("no saved session found")
+
+
+def test_distinct_recordings_with_the_same_name_are_both_scored(tmp_path, examples, monkeypatch):
+    import shutil
+    other = tmp_path / "other"
+    other.mkdir()
+    shutil.copy(tmp_path / "mouse1.mat", other / "mouse1.mat")
+    with np.load(examples / "fp1.npz") as d:
+        data = dict(d)
+    data["rpeaks"] = data["rpeaks"].copy()
+    data["rpeaks"][-1] -= 1                                 # same count, same first peak
+    data["source_path"] = np.str_(str(other / "mouse1.mat"))
+    np.savez(examples / "fp1other.npz", **data)
+    seen = []
+    real = bench.run
+    monkeypatch.setattr(bench, "run", lambda refs, *a, **k: seen.extend(refs) or real(refs, *a, **k))
+    assert bench.main(["--examples", str(examples), "--methods", "envelope_max"]) == 0
+    assert len(seen) == 5
