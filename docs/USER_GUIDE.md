@@ -152,7 +152,7 @@ detection without re-running the whole pipeline. **Min / Max RR** sit beside
 it; **?** at the end of the bar explains the methods and shows the
 threshold's current normalised amplitude.
 The threshold is a fraction of the typical beat's prominence in the
-surrounding 30 s, so the same value works from ~250 to 800 bpm (before 6.2.6,
+surrounding 30 s, so the same value works from ~250 to 800 bpm (before 6.3.0,
 recordings below ~450 bpm could get a peak on the noise between beats).
 
 <img src="screenshots/02_detection_zoom_normal.png" width="800" alt="Signal &amp; Detection tab zoomed on a normal-rhythm window">
@@ -186,7 +186,7 @@ much time ("1 gap of missing samples (1 s), marked as noise"), in orange. The
 filters need a continuous trace, so the gap is bridged by a straight line, but
 only for them: no R peak is taken from the bridge or its margins, every RR
 interval across it is left out of heart rate and HRV, and the Breathing tab
-looks for no breath there. Before 6.2.6 such a file gave no peak at all. The
+looks for no breath there. Before 6.3.0 such a file gave no peak at all. The
 automatic regions can be removed like any other (at your own risk); they are
 renewed at each Detect Peaks, the ones marked by hand stay.
 

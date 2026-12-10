@@ -53,7 +53,7 @@ strain and experimental conditions.
   windows (the whole recording when it is shorter). The reference is the
   median prominence of the beats' population: the candidates that are the
   largest within ± 200 ms say how tall a beat is, and the reference is the
-  median of the candidates at least half that tall. Before 6.2.6 it was the
+  median of the candidates at least half that tall. Before 6.3.0 it was the
   median of every candidate; below ~450 bpm the search also finds a noise
   bump in most RR intervals, noise candidates were the majority and the
   median fell to the noise level (synthetic 250–400 bpm: 1.2–2.7× too many
@@ -76,7 +76,7 @@ strain and experimental conditions.
 
 #### Signal quality score
 
-Since 6.2.6 the score is independent of the heart rate (`ecg/core/quality.py`).
+Since 6.3.0 the score is independent of the heart rate (`ecg/core/quality.py`).
 On the trace of duration *D*, with noisy regions and gaps of missing samples
 of total length *N*:
 
@@ -114,7 +114,7 @@ threshold 0.50; old → new score):
 | Real recording, 327 bpm | 98 (old 64) | | | |
 
 (300 bpm rows and the real 300 / 327 bpm recordings with the detection
-threshold of 6.2.6, see *Detection threshold* above; with the previous
+threshold of 6.3.0, see *Detection threshold* above; with the previous
 detector, which took a noise bump in most RR intervals, they read 45–65.)
 
 ### Tabs

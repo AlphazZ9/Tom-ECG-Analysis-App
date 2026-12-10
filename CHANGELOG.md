@@ -11,12 +11,6 @@ recordings concerned before comparing them with older exports.
 ## Unreleased
 
 ### Added
-- **Chart colour palettes**: **⋯ → Theme…** offers 20 palettes for the
-  charts only (Classic by default, colour-blind safe Okabe-Ito and Paul Tol
-  palettes, Viridis, Plasma, Graphite…), with either Light or Dark. Exported
-  figures use the palette on white. Colours with a meaning (threshold,
-  rejected peaks, artefacts, noise, arrhythmia types, waves) do not change.
-  Results unchanged.
 - **ML Detector: heart rates of its training examples**: training keeps the
   lowest and highest mean heart rate of the recordings the model learnt
   from; the ML DETECTOR status, the training dialog and the training result
@@ -25,10 +19,7 @@ recordings concerned before comparing them with older exports.
   recording at that rate and retrain). Models trained before take the range
   from their training examples still on disk. Results unchanged.
 
-## 6.2.6 — not yet tagged
-
-The version in the code is 6.2.6; the date is the day its tag `v6.2.6` is
-pushed (see [packaging/README_BUILD.md](packaging/README_BUILD.md)).
+## 6.3.0 — 2026-12-10
 
 ### Results
 - **R-peak detection below ~450 bpm** (#48): the threshold's reference is the
@@ -45,6 +36,12 @@ pushed (see [packaging/README_BUILD.md](packaging/README_BUILD.md)).
   file gave no peak at all.
 
 ### Added
+- **Chart colour palettes**: **⋯ → Theme…** offers 20 palettes for the
+  charts only (Classic by default, colour-blind safe Okabe-Ito and Paul Tol
+  palettes, Viridis, Plasma, Graphite…), with either Light or Dark. Exported
+  figures use the palette on white. Colours with a meaning (threshold,
+  rejected peaks, artefacts, noise, arrhythmia types, waves) do not change.
+  Results unchanged.
 - **Analyze all** (#47) computes every module in one click (core, epochs,
   autonomic, intervals, events, breathing; Intervals and Breathing optional in
   Parameters); a second click stops it.
