@@ -358,10 +358,15 @@ def test_poincare_redrawn_when_the_card_width_changes_its_columns(root, monkeypa
     frame.update()
     narrow = calls[-1]
     root.geometry("2400x900")
-    for _ in range(20):
+    t0 = time.time()
+    while time.time() - t0 < 3.0 and not calls[-1] > narrow:
         root.update()
         time.sleep(0.02)
-    assert calls[-1] != narrow and calls[-1] > narrow
+    # The window is capped at the screen's width (macOS): the sizes say
+    # whether the card got wide enough for more columns.
+    assert calls[-1] > narrow, (
+        f"columns {narrow} -> {calls}; window {root.winfo_width()} px, "
+        f"screen {root.winfo_screenwidth()} px, scaling {root._get_window_scaling()}")
 
 
 def test_exported_poincare_has_two_panels_a_row(root, monkeypatch, tmp_path):
