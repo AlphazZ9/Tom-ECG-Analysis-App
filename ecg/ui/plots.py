@@ -666,13 +666,14 @@ class CanvasSlot:
         resize and draws the figure waiting (_ShownCanvas.draw)."""
         if self._pending is None:
             return
-        if self._collapsed:
-            if self._pending != "draw":
-                self.flush()           # an empty state: no canvas to render
-                return
-            self._set_collapsed(False)  # the plot back first, then laid out
+        if self._collapsed and self._pending != "draw":
+            self.flush()               # an empty state: no canvas to render
+            return
+        # The figure is drawn now (what reads .fig sees it at once), its
+        # render waits for the layout to settle.
         self._settle_since = time.monotonic()
         self._settle()
+        self.flush()
 
     # A tab shown is laid out in several passes, each resizing the canvases
     # of its plots: their figure waits until no resize came for SETTLE_MS
@@ -702,11 +703,17 @@ class CanvasSlot:
 
     def _settled(self) -> None:
         self._settle_id = None
-        if self._pending is not None or getattr(self.canvas, "_stale_hidden", False):
-            try:
-                self.canvas.draw_idle()    # draws the figure waiting (_ShownCanvas.draw)
-            except tk.TclError:
-                pass
+        try:
+            drawn = getattr(self, "_drawn_px", None)
+            w, h = self._cv_frame.winfo_width(), self._cv_frame.winfo_height()
+            if (self._draw_fn is not None and not self._is_placeholder and drawn is not None
+                    and not self._hidden() and w >= 80 and h >= 50
+                    and (abs(drawn[0] - w) >= 3 or abs(drawn[1] - h) >= 3)):
+                self._redraw()             # the size changed since: laid out again
+            elif self._pending is not None or getattr(self.canvas, "_stale_hidden", False):
+                self.canvas.draw_idle()    # the render held back (_ShownCanvas.draw)
+        except tk.TclError:
+            pass
 
     def flush(self) -> None:
         """Draw what was deferred, if anything (before reading .fig)."""
