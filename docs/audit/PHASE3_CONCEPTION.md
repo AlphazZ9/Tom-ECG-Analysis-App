@@ -240,6 +240,23 @@ sur 40 000 candidats (une fois par jeu de candidats, mis en cache).
 - Via `export.py build_and_write` existant ; tests sur la présence/absence de la
   feuille et le contenu.
 
+**Implémenté (PR P3-2), format à valider.** `ecg/io/breathing_export.py` construit
+une seule fois ce qui sort (réglages, résumé, une ligne par respiration — les
+colonnes du CSV de l'onglet, partagées) ; lu par :
+- Excel : feuille « Breathing (experimental) » (avertissement, État, Réglages,
+  Résumé valeur/unité, puis le tableau par respiration) et une ligne « Breathing »
+  sur la Cover ;
+- `metric_table` : lignes `breathing.*` (module `breathing`, Note
+  « experimental… », état de l'onglet Breathing) → feuille Metrics, Prism ;
+- rapport texte : bloc « BREATHING — EXPERIMENTAL [état] » ;
+- ZIP : figure `10_breathing_experimental` (la vue de l'onglet telle qu'affichée) ;
+- onglet Report : la ligne Breathing a sa case Include (cochée par défaut si
+  trouvée sur les pics actuels ; décochée, « Breathing (experimental) (…) » dans
+  « left out »).
+Pas dans le PDF d'une page (pas de place sans refaire sa mise en page) : à
+décider. L'export ne change aucun calcul de respiration.
+
+
 ---
 
 ## Hygiène et refactor (décisions 5 et 6)

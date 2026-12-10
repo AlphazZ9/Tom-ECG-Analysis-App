@@ -534,6 +534,35 @@ def _autonomic_rows(result: Any) -> "list[MetricRow]":
                                    ("D0_ms", "d0", "D0 (whole-recording CCD)"))]
 
 
+BREATHING_GROUP = "Breathing (experimental)"
+BREATHING_NOTE = "experimental: breaths found from the ECG trace, see the Breathing tab"
+_BREATH_COUNTS = ("br_n", "br_excluded")
+# decimals on screen and in the text report (exports keep full precision)
+_BREATH_DECIMALS = {"br_rate": 1, "br_rate_mean": 1, "br_iv_mean": 0, "br_iv_sd": 0,
+                    "br_iv_cv": 1, "br_iv_rmssd": 0, "br_burst_ms": 0, "br_amp": 4,
+                    "rsa_bpm": 2, "rsa_pct": 2, "hr_lag_s": 1, "hr_lag_r": 2}
+
+
+def _breathing_rows(breathing: Any) -> "list[MetricRow]":
+    """The Breathing tab's summary (ecg.io.breathing_export.BreathingExport),
+    each row marked experimental; none without breaths."""
+    if breathing is None:
+        return []
+    n = breathing.summary.get("br_n")
+    n = int(n) if n is not None and n == n else None
+    out = []
+    for key, label, unit, value in breathing.metric_rows():
+        count = key in _BREATH_COUNTS
+        if count and value == value:
+            value = int(value)
+        out.append(MetricRow(f"breathing.{key}", "breathing", BREATHING_GROUP, label, value,
+                             unit, None if count else n, None,
+                             "" if count or n is None else f"{n} breaths",
+                             decimals=0 if count else _BREATH_DECIMALS.get(key, 2),
+                             note=BREATHING_NOTE))
+    return out
+
+
 def _status_rows(r: dict, rep: dict, epoch_df: Any, rolling_df: Any, autonomic: Any,
                  event_params: "Optional[dict]", events: "Optional[list]",
                  premature: "Optional[dict]") -> "list[MetricRow]":
@@ -604,12 +633,14 @@ def build_metric_table(
     events:          "Optional[list]" = None,
     premature:       "Optional[dict]" = None,
     quality_coverage: "Optional[float]" = None,
+    breathing:       Any = None,
 ) -> MetricTable:
     """Every metric row of the current results. *states* maps a module (MODULES)
     to its state; *asymmetry* is an rr_asymmetry_indices() dict, or None for no
     asymmetry rows (default: worked out from *results*). *events* / *premature*
     are the classification the caller may show: a caller passes None for a stale
-    one, as the exports do."""
+    one, as the exports do. *breathing*: the Breathing tab's export
+    (ecg.io.breathing_export.BreathingExport), module "breathing"."""
     r = results or {}
     rep = rr_exclusion_report(r)
     rows: "list[MetricRow]" = []
@@ -648,6 +679,7 @@ def build_metric_table(
     rows += _artifact_rows(artifact_report)
     rows += _event_rows(events, premature)
     rows += _autonomic_rows(autonomic)
+    rows += _breathing_rows(breathing)
     if states:
         rows = [_with_state(row, states.get(row.module, "")) for row in rows]
     return MetricTable(rows)
@@ -673,6 +705,10 @@ REPORT_TIME_COURSE = "time_course"
 REPORT_AUTONOMIC = "autonomic"
 REPORT_INTERVALS = "intervals"
 REPORT_EVENTS = "events"
+# The Breathing tab (experimental): a line of its own in the Report tab, with
+# its own state (not a freshness module), not in REPORT_MODULES.
+REPORT_BREATHING = "breathing"
+REPORT_BREATHING_LABEL = "Breathing (experimental)"
 REPORT_MODULES = (
     ReportModule(REPORT_QUALITY, "Signal quality", ("core",)),
     ReportModule(REPORT_RHYTHM, "Rhythm & HRV", ("core", "frequency", "nonlinear")),
@@ -685,7 +721,8 @@ REPORT_MODULES = (
 _MODULE_REPORT = {"core": REPORT_RHYTHM, "frequency": REPORT_RHYTHM, "nonlinear": REPORT_RHYTHM,
                   "epochs": REPORT_TIME_COURSE, "rolling": REPORT_TIME_COURSE,
                   "autonomic": REPORT_AUTONOMIC, "event_locked": REPORT_AUTONOMIC,
-                  "intervals": REPORT_INTERVALS, "events": REPORT_EVENTS}
+                  "intervals": REPORT_INTERVALS, "events": REPORT_EVENTS,
+                  "breathing": REPORT_BREATHING}
 # What the results hold for a Report line; ``hr`` stays, the Cover and the
 # provenance read its counts.
 _RESULT_KEYS = {

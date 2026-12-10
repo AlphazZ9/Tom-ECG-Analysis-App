@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 import customtkinter as ctk  # type: ignore[import-untyped]
 
-from ecg.core.metric_table import REPORT_MODULES
+from ecg.core.metric_table import REPORT_BREATHING, REPORT_BREATHING_LABEL, REPORT_MODULES
 from ecg.core.models import QT_REPORTED
 from ecg.ui.freshness import NOT_COMPUTED
 from ecg.ui.popover import Popover, menu_button
@@ -154,12 +154,12 @@ class TabReportMixin:
             self._report_include_ticks[m.key] = tick
         table.bind("<Configure>", lambda e: self._wrap_report_labels(
             self._report_result_vals.values(), e.width, 330))
-        # The Breathing tab (still experimental): its state and result here,
-        # not in the exports yet.
+        # The Breathing tab (experimental): its state and result here, and
+        # its Include (a line of its own: its state is the Breathing tab's).
         n = len(REPORT_MODULES)
         ctk.CTkFrame(table, height=1, fg_color=HAIRLINE).grid(
             row=2 * n + 1, column=0, columnspan=4, sticky="ew", pady=SPACE_XS)
-        ctk.CTkLabel(table, text="Breathing", font=FONT_CARD_TITLE, text_color=TEXT,
+        ctk.CTkLabel(table, text=REPORT_BREATHING_LABEL, font=FONT_CARD_TITLE, text_color=TEXT,
                      anchor="nw", height=20).grid(row=2 * n + 2, column=0, sticky="nw",
                                                    padx=(0, SPACE_M))
         self._report_br_state = ctk.CTkLabel(table, text="", font=FONT_SMALL, text_color=MUTED,
@@ -167,8 +167,13 @@ class TabReportMixin:
         self._report_br_state.grid(row=2 * n + 2, column=1, sticky="nw", padx=(0, SPACE_M))
         self._report_br_result = ctk.CTkLabel(table, text="—", font=FONT_SMALL, text_color=TEXT,
                                               anchor="nw", justify="left", height=20)
-        self._report_br_result.grid(row=2 * n + 2, column=2, columnspan=2, sticky="ew",
-                                    padx=(0, SPACE_M))
+        self._report_br_result.grid(row=2 * n + 2, column=2, sticky="ew", padx=(0, SPACE_M))
+        tick = ctk.CTkCheckBox(table, text="", width=24, height=20, checkbox_width=18,
+                               checkbox_height=18, fg_color=BLUE, hover_color=BLUE_HOVER,
+                               command=lambda: self._on_report_include(REPORT_BREATHING))
+        tick.grid(row=2 * n + 2, column=3, sticky="n")
+        tick._ecg_border = tick.cget("border_color")
+        self._report_include_ticks[REPORT_BREATHING] = tick
 
         bar = ctk.CTkFrame(card, fg_color="transparent")
         bar.pack(fill="x", padx=CARD_PAD, pady=(CARD_PAD, SPACE_S))
@@ -259,7 +264,7 @@ class TabReportMixin:
     # ── Refresh ──────────────────────────────────────────────
 
     def _refresh_report_breathing(self: ECGApp) -> None:
-        """The Breathing line: experimental, shown but not exported yet."""
+        """The Breathing line: experimental, in the exports when ticked."""
         lbl = getattr(self, "_report_br_result", None)
         if lbl is None:
             return
@@ -274,12 +279,26 @@ class TabReportMixin:
             n_kept = m.get("br_n", float("nan"))
             n_txt = f"{n_kept:.0f}" if n_kept == n_kept else str(res.n)   # nan: the count
             text = f"{n_txt} breaths · {m['br_rate']:.0f} /min"
-        text += "  ·  experimental: not in the exports yet"
+        choices = self.export_ctrl.report_choices()
+        included = choices.get(REPORT_BREATHING, False)
+        text += ("  ·  experimental: in the exports" if included
+                 else "  ·  experimental: left out of the exports" if state != NOT_COMPUTED
+                 else "  ·  experimental")
         shown = f"{STATE_GLYPHS[state]} {state}"
         if self._report_br_state.cget("text") != shown:
             self._report_br_state.configure(text=shown, text_color=state_color(state))
         if lbl.cget("text") != text:
             lbl.configure(text=text, text_color=MUTED)
+        tick = self._report_include_ticks.get(REPORT_BREATHING)
+        if tick is not None:
+            can = state != NOT_COMPUTED
+            tick.configure(state="normal" if can else "disabled",
+                           border_color=(getattr(tick, "_ecg_border", BORDER2) if can
+                                         else HAIRLINE))
+            if included and can:
+                tick.select()
+            else:
+                tick.deselect()
 
     def _refresh_report(self: ECGApp, force: bool = False) -> None:
         """Bring the tab up to date when it is the one on screen (*force*: in
