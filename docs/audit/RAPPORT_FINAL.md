@@ -134,11 +134,27 @@ Linux (Python 3.12, bibliothèques livrées `packaging/constraints.txt`, Xvfb).
 | Imports tiers vs dépendances déclarées | `pywt` non déclaré | tous déclarés |
 | Environnement propre (venv neuf, install depuis requirements + constraints, hors dépôt) : `python -m ecg --self-test` | — | PASSED |
 | Build PyInstaller dans l'environnement propre, `--self-test` de l'exécutable gelé, HOME vide | — | PASSED (293 Mo, `pywt` et `customtkinter` inclus) |
-| CI manuelle sur `feature/p2-hygiene-docs` : ruff, Windows, Linux livrées, Linux récentes | — | 4 succès |
-| CI macOS (même exécution) | — | **annulée** à 30 min (voir section 8) |
+| CI `tests.yml`, run 48533432984 sur `feature/release-prep` : ruff | — | succès |
+| — Windows, bibliothèques livrées | — | 1950 passés, 83 ignorés, 0 échec |
+| — Linux, bibliothèques livrées | — | 1950 passés, 83 ignorés, 0 échec |
+| — Linux, bibliothèques les plus récentes | — | 1949 passés, 82 ignorés, 2 xfail (écarts golden attendus), 0 échec |
+| — **macOS (Apple Silicon), bibliothèques livrées** | aucun job | **1949 passés, 84 ignorés, 0 échec** — premier passage vert |
 
 Modules les moins couverts : `dialogs.py` 12 %, `navigation_controller.py`
 17 %, `app_async.py` 28 %, `plot_controller.py` 36 %.
+
+**CI macOS : de « annulée sans trace » à verte.** Les deux premiers passages
+s'arrêtaient à 42 % et étaient annulés à 30 min sans sortie. En mode verbeux
+avec vidage des piles, la cause est apparue : sous Tk aqua, `update()` sur une
+fenêtre racine de test **masquée** (`withdraw()`) ne rend jamais la main, dans
+le code C de Tk, hors d'atteinte du timeout par signal. L'application ne masque
+jamais sa fenêtre principale : ce sont les tests. Corrections (tests et CI
+uniquement) : sur macOS, `tests/conftest.py` neutralise `withdraw()` pour la
+suite (vérifié sous Linux en forçant le même correctif : 1891 passés, 0 échec) ;
+pytest-timeout en mode `thread` (300 s) sur macOS, qui arrête un test bloqué
+en C avec ses piles au lieu d'un job vide. Le test des colonnes Poincaré
+demande un écran de 1540 px ; celui du runner macOS fait 1024 px : il y est
+ignoré avec cette raison affichée (vérifié sur un Xvfb 1024 × 768).
 
 Un test de chronométrage préexistant (`test_fast_dfa::test_faster`) échouait
 environ 1 fois sur 3. Il compare maintenant le meilleur de 3 exécutions (même
@@ -146,12 +162,9 @@ critère, 6/6 vert ensuite).
 
 ## 8. Problèmes non résolus et limitations
 
-1. **CI macOS jamais verte.** Le premier passage s'est arrêté à 42 % : au
-   golden master, qui lance l'application dans un sous-processus (le premier
-   test à le faire ; les tests Tk dans le processus passent sur macOS). Cause
-   non identifiée sans Mac. Le golden vide maintenant la pile de chaque thread
-   avant le délai : le prochain passage macOS dira où il bloque.
-   **Tant que ce job n'est pas vert, rien n'est vérifié sur macOS.**
+1. **macOS, ce que la CI ne couvre pas** : la suite passe sur macOS Apple
+   Silicon, mais avec des fenêtres de test visibles et un écran de 1024 px ;
+   le test des colonnes Poincaré n'y tourne pas. Aucun essai sur macOS Intel.
 2. **Lanceur macOS et contrôle Tk ≥ 9** testés seulement avec des `uv` /
    `python` simulés, pas sur un Mac.
 3. **Applications construites (`build-apps.yml`)** : ne se lance que sur PR ou
@@ -168,7 +181,6 @@ critère, 6/6 vert ensuite).
 
 **Décisions qui te reviennent :**
 - format de la feuille *Breathing (experimental)* et son inclusion dans le PDF (P3-2) ;
-- autoriser le push de `feature/release-prep` ;
 - ouvrir les PR dans l'ordre de la section 9, puis pousser le tag `v6.2.6` ;
 - refaire les captures sur ton enregistrement.
 
@@ -215,7 +227,7 @@ Ordre des PR vers `sync-local-work` :
 | Résultats scientifiques sous contrôle (golden, changements validés) | ✔ |
 | Suite complète verte sous Linux | ✔ (section 7) |
 | Windows (CI) | ✔ |
-| macOS (CI) | ✘ bloqué, diagnostic instrumenté |
+| macOS (CI) | ✔ depuis le run 48533432984 (Apple Silicon) |
 | Application gelée qui démarre et calcule (Linux, env propre) | ✔ |
 | Dépendances déclarées, épinglées, documentées | ✔ |
 | Version cohérente (6.2.6 dans le code, la spec, les README, le CHANGELOG) | ✔, tag à pousser |
@@ -224,6 +236,6 @@ Ordre des PR vers `sync-local-work` :
 
 **Statut : EN COURS DE VALIDATION.**
 
-Pour passer à **PRÊT POUR BÊTA** : CI macOS verte (ou blocage compris et
-assumé), self-test des applications construites par `build-apps.yml` sur les
-trois plateformes, lanceur macOS essayé une fois sur ton Mac.
+Pour passer à **PRÊT POUR BÊTA** : self-test des applications construites par
+`build-apps.yml` sur les trois plateformes (il tourne à l'ouverture des PR),
+lanceur macOS essayé une fois sur ton Mac, décision sur le format P3-2.
