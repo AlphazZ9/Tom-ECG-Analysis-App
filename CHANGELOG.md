@@ -20,6 +20,15 @@ recordings concerned before comparing them with older exports.
   now checks each detector on synthetic recordings whose beats are known
   (300–700 bpm, with premature beats). Results unchanged.
 
+### Added
+- **ML Detector: heart rates of its training examples**: training keeps the
+  lowest and highest mean heart rate of the recordings the model learnt
+  from; the ML DETECTOR status, the training dialog and the training result
+  show them, and an ML detection on a recording more than 10 % outside them
+  ends with a warning in the status bar (check the peaks, or add a corrected
+  recording at that rate and retrain). Models trained before take the range
+  from their training examples still on disk. Results unchanged.
+
 ## 6.3.0 — 2026-12-10
 
 ### Results

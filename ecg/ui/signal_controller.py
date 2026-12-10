@@ -26,8 +26,11 @@ from ecg.core.detection import (
     fix_polarity, apply_threshold,
     detect_peaks_sg_derivative, detect_peaks_wavelet, detect_peaks_envelope_max,
 )
-from ecg.core.ml_detector import detect_peaks_ml, MLPeakModel, NoModelError
-from ecg.ui.ml_examples import NO_MODEL_STATUS
+from ecg.core.ml_detector import (
+    detect_peaks_ml, list_training_files, MLPeakModel, NoModelError,
+    rate_outside_training, recording_rate_bpm, training_rate_range,
+)
+from ecg.ui.ml_examples import NO_MODEL_STATUS, out_of_range_status
 from ecg.io.loaders import load_mat_signal, read_spike2_marker_codes, read_spike2_markers
 from ecg.io.db import _DB_AVAILABLE, get_notes
 from ecg.io.subject_name import (
@@ -308,6 +311,14 @@ class SignalController:
             try:
                 model = MLPeakModel.load()
                 peaks_ml, proms_ml, _t_amp_ml = detect_peaks_ml(sig, fs, model, progress_cb=_ml_prog)
+                # A rate the model never saw in training: its peaks deserve a look.
+                if model is not None:
+                    rate_range = (training_rate_range(model.meta)
+                                  or training_rate_range(model.meta, list_training_files()))
+                    rate = recording_rate_bpm(peaks_ml, fs)
+                    if rate is not None and rate_range is not None \
+                            and rate_outside_training(rate, rate_range):
+                        detector_warning = out_of_range_status(rate, rate_range)
             except NoModelError as exc:
                 # No trained model yet: the status bar points at the panel's
                 # ML section, which opens and says what to do (the whole
