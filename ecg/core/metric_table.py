@@ -30,7 +30,7 @@ import pandas as pd
 from ecg.core.analysis import (
     HR_RANGE_PCTL, _NL_ENTROPY_PREFIXES, analysed_duration_s, hrv_freq_is_legacy,
     hrv_freq_withheld_reason, intervals_use_legacy_definitions, mean_hr_bpm,
-    spectrum_segments_text,
+    recorded_rr_max, spectrum_segments_text,
     ensemble_short_text, noisy_time_pct, nonlinear_subset_text, qt_beat_variability,
     rr_asymmetry_indices, rr_exclusion_report, rr_valid_mask,
     successive_valid_pairs, LEGACY_SPECTRAL_TEXT,
@@ -229,7 +229,7 @@ def results_rr_valid(r: dict) -> np.ndarray:
             return valid
     hr = r.get("hr") or {}
     return rr_valid_mask(rr, float(hr.get("rr_min_ms", MouseECG.RR_MIN_MS)),
-                         float(hr.get("rr_max_ms", MouseECG.RR_MAX_MS)))
+                         recorded_rr_max(hr))
 
 
 def results_asymmetry(r: dict) -> "Optional[dict]":

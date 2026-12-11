@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 
 import customtkinter as ctk  # type: ignore[import-untyped]
 
-from ecg.core.models import MouseECG
+from ecg.core.models import MouseECG, max_rr_entry_text
 from ecg.ui.popover import Popover
 
 log = logging.getLogger("ecg")
@@ -46,8 +46,9 @@ _HINT_W = 250        # wraplength of the popovers' hints
 _DEFAULT_THR_HINT = ("Fraction of the typical (median) R-peak height — 0.50 "
                      "keeps peaks ≥ 50% as tall. Lower = more peaks.")
 _MIN_RR_TIP = "Min RR: peaks closer together than this are merged into one beat"
-_MAX_RR_TIP = ("Max RR: HRV uses only RR intervals between Min and Max — "
-               "widen Max for anaesthetised mice (< 180 bpm)")
+_MAX_RR_TIP = ("Max RR: empty = no upper bound (default), every long interval "
+               "is kept in HR and HRV. Set a value to exclude longer RR "
+               "intervals (e.g. 333 ms = 180 bpm for an awake mouse)")
 _METHOD_HELP = ("SG + Derivative: downsample → Savitzky-Golay derivative "
                 "(its options: Filters chip)\n"
                 "Wavelet: CWT separates noise / QRS / J-wave (needs PyWavelets)\n"
@@ -121,14 +122,17 @@ class DetectionBarMixin:
 
         # ── Min / Max RR ─────────────────────────────────────────
         # With Min RR, the RR range accepted for HRV: intervals outside it
-        # are excluded (never bridged) by every HRV computation. The default
-        # Max (≈ 333 ms = 180 bpm) assumes an awake mouse.
+        # are excluded (never bridged) by every HRV computation. Max is empty
+        # by default: no upper bound (MouseECG.HRV_RR_MAX_DEFAULT_MS).
         for col, label, attr, default, tip in (
                 (2, "Min RR (ms)", "minrr", f"{MouseECG.MIN_RR_MS:g}", _MIN_RR_TIP),
-                (3, "Max RR (ms)", "maxrr", f"{MouseECG.RR_MAX_MS:g}", _MAX_RR_TIP)):
+                (3, "Max RR (ms)", "maxrr",
+                 max_rr_entry_text(MouseECG.HRV_RR_MAX_DEFAULT_MS), _MAX_RR_TIP)):
             caption(col, label)
-            ent = ctk.CTkEntry(g, width=72, **input_style())
-            ent.insert(0, default)
+            ent = ctk.CTkEntry(g, width=72, **({"placeholder_text": "none"} if attr == "maxrr" else {}),
+                               **input_style())
+            if default:
+                ent.insert(0, default)
             ent.grid(row=1, column=col, sticky="w", padx=(0, SPACE_M))
             setattr(self, f"ent_{attr}", ent)
             self._bind_hover_tip(ent, tip)

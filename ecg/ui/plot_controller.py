@@ -27,7 +27,7 @@ import pandas as pd
 
 from ecg.core.models import MouseECG
 from ecg.core.models import QT_REPORTED, reported_interval_columns
-from ecg.core.analysis import interval_definitions_text
+from ecg.core.analysis import interval_definitions_text, recorded_rr_max
 from ecg.core.filtering import downsample_xy_for_display
 from ecg.core.wave_template import WaveTemplate
 from ecg.core.analysis import (
@@ -1443,7 +1443,7 @@ class PlotController:
         rr_clipped = np.clip(
             rr_v,
             float(_hr_b.get("rr_min_ms", MouseECG.RR_MIN_MS)),
-            float(_hr_b.get("rr_max_ms", MouseECG.RR_MAX_MS)))
+            recorded_rr_max(_hr_b))
         hist_title = ("RR Distribution" if not n_excl else
                       f"RR Distribution  ·  valid only — {n_excl} excluded")
 

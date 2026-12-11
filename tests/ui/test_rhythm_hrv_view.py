@@ -20,6 +20,7 @@ import pytest
 from matplotlib.figure import Figure
 from matplotlib.text import Text
 
+from ecg.core.models import MouseECG
 from ecg.core.analysis import analyse_core, analyse_hrv_freq, analyse_hrv_nonlinear
 from ecg.core.metric_table import (
     MISSING, MetricTable, build_metric_table, format_metric, metric_text, rhythm_cards,
@@ -80,7 +81,8 @@ def recording():
     sig = np.zeros(int(rp[-1]) + int(fs))
     for p in rp:
         add_qrs_pulse(sig, int(p), fs, amp=1.0)
-    r = analyse_core(sig, rp, fs)
+    # The app's default RR bounds (no Max RR), as Analyze would use them.
+    r = analyse_core(sig, rp, fs, rr_max_ms=MouseECG.HRV_RR_MAX_DEFAULT_MS)
     r["hrv_freq"] = analyse_hrv_freq(rp, fs)
     r["hrv_nonlin"] = analyse_hrv_nonlinear(rp, fs)
     return sig, fs, rp, r

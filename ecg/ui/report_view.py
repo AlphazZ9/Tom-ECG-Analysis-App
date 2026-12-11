@@ -18,6 +18,7 @@ from typing import Any, Iterable, Mapping, Optional
 import numpy as np
 
 from ecg.core.analysis import (
+    rr_bounds_text,
     LEGACY_SPECTRAL_TEXT, analysis_provenance_rows, hrv_freq_is_legacy,
     ensemble_short_text,
     hrv_freq_withheld_reason, intervals_use_legacy_definitions, nonlinear_subset_text,
@@ -139,7 +140,7 @@ def provenance_rows(t: MetricTable, results: "Optional[dict]", filepath: "Option
     n = t.value("hr.n_beats", None)
     current = results is None and current_rr is not None
     span = window_text(window, signal_end_s) if results is not None or current else MISSING
-    lo, hi = t.finite("rr.rr_min_ms"), t.finite("rr.rr_max_ms")
+    lo, hi = t.finite("rr.rr_min_ms"), t.value("rr.rr_max_ms", None)
     if current:
         lo, hi = current_rr
         n = n_peaks
@@ -149,7 +150,7 @@ def provenance_rows(t: MetricTable, results: "Optional[dict]", filepath: "Option
         ("Subject", subject or MISSING),
         ("Analysis window", span + (f" · {n} beats" if n is not None else "")),
         ("Filters", filter_text if results is not None or current else MISSING),
-        ("RR bounds", f"{lo:.1f}–{hi:.1f} ms" if lo is not None and hi is not None else MISSING),
+        ("RR bounds", rr_bounds_text(lo, hi, 1) if lo is not None and hi is not None else MISSING),
         ("Excluded RR", excluded.removeprefix("RR excluded: ")),
         ("Artifact correction", artifact_field(t).text.removeprefix("Artifact correction: ")),
         ("HRV bands", hrv_bands_text(results)),
