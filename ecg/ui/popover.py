@@ -169,13 +169,53 @@ def close_all(root) -> None:
         p.close()
 
 
-def menu_button(parent, text: str, command: Callable[[], None]) -> ctk.CTkButton:
-    """A full-width flat row of a popover used as a menu."""
-    btn = ctk.CTkButton(parent, text=text, anchor="w", height=30, font=FONT_BTN_SEC,
-                        fg_color="transparent", hover_color=BORDER, text_color=TEXT,
+def menu_button(parent, text: str, command: Callable[[], None], *,
+                shortcut: str = "", danger: bool = False) -> ctk.CTkButton:
+    """A full-width flat row of a popover used as a menu.
+
+    *shortcut* is shown muted at the row's right end (clicks on it still run
+    *command*); *danger* paints the text red, for an action that throws
+    something away. Colours are read from ecg.ui.theme at call time, so a
+    menu rebuilt after Light / dark follows the new theme.
+    """
+    from ecg.ui import theme as th
+    btn = ctk.CTkButton(parent, text=text, anchor="w", height=30, font=th.FONT_BTN_SEC,
+                        fg_color="transparent", hover_color=th.BORDER,
+                        text_color=th.RED if danger else th.TEXT,
                         corner_radius=6, command=command)
     btn.pack(fill="x", pady=(0, SPACE_XS))
+    if shortcut:
+        hint = ctk.CTkLabel(btn, text=shortcut, font=th.FONT_SMALL, text_color=th.MUTED,
+                            fg_color="transparent", height=20)
+        hint.place(relx=1.0, rely=0.5, x=-SPACE_M, anchor="e")
+        # The label sits over the button: pass clicks and hover through.
+        hint.bind("<Button-1>", lambda _e: btn.invoke())
+        for seq, name in (("<Enter>", "_on_enter"), ("<Leave>", "_on_leave")):
+            handler = getattr(btn, name, None)
+            if handler is not None:
+                hint.bind(seq, lambda _e, h=handler: h())
+        btn.shortcut_label = hint
     return btn
+
+
+def menu_section(parent, title: str, *, first: bool = False) -> ctk.CTkLabel:
+    """A small muted uppercase heading over a group of menu rows, with a
+    hairline above it unless it opens the menu (*first*)."""
+    from ecg.ui import theme as th
+    if not first:
+        menu_separator(parent)
+    lbl = ctk.CTkLabel(parent, text=title.upper(), font=th.FONT_MICRO, text_color=th.MUTED,
+                       anchor="w", height=18)
+    lbl.pack(fill="x", padx=(SPACE_S + 2, 0), pady=(0, SPACE_XS))
+    return lbl
+
+
+def menu_separator(parent) -> ctk.CTkFrame:
+    """A hairline between two groups of menu rows."""
+    from ecg.ui import theme as th
+    line = ctk.CTkFrame(parent, height=1, fg_color=th.BORDER2, corner_radius=0)
+    line.pack(fill="x", pady=(SPACE_S, SPACE_S))
+    return line
 
 
 def help_button(parent, title: str, text: str, *, side: "str | None" = "right",
