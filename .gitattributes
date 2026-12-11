@@ -1,3 +1,8 @@
 *.bat text eol=crlf
 *.command text eol=lf
 *.sh text eol=lf
+
+# Every pull request adds its lines at the top of "Unreleased": keep both
+# sides instead of stopping on a conflict. Applies to merges made with git
+# (local clones, cloud sessions); GitHub's merge button ignores it.
+CHANGELOG.md merge=union
