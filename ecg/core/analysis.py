@@ -836,7 +836,8 @@ def slow_rhythm_beyond_max_rr(
     slowest = float(rr_in.max())
     p95 = float(np.percentile(rr_in, 95))
     suggested = float(np.ceil(1.25 * p95 / 50.0) * 50.0)
-    suggested = max(suggested, float(np.ceil(slowest / 50.0) * 50.0))
+    # No floor at the slowest interval: one missed beat or pause inside a run
+    # would then set the suggestion and be let into HR and HRV with it.
     return {
         "n_runs":           int(keep.sum()),
         "n_intervals":      int(in_runs.sum()),

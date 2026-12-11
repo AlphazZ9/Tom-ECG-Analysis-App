@@ -41,3 +41,12 @@ def test_short_run_below_min_run_is_ignored():
     rr = [120] * 50 + [500, 520] + [120] * 50
     assert slow_rhythm_beyond_max_rr(_peaks(rr), FS, 333.3) is None
     assert slow_rhythm_beyond_max_rr(_peaks(rr), FS, 333.3, min_run=2) is not None
+
+
+def test_one_outlier_inside_a_run_does_not_set_the_suggestion():
+    brady = [550] * 40
+    brady[20] = 1100                               # a missed beat in the run
+    rr = [120] * 100 + brady + [120] * 100
+    hint = slow_rhythm_beyond_max_rr(_peaks(rr), FS, 333.3)
+    assert hint["slowest_rr_ms"] == 1100
+    assert 550 <= hint["suggested_max_ms"] < 1100
