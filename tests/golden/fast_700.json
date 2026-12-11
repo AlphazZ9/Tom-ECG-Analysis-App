@@ -1,18 +1,18 @@
 {
  "breathing": {
   "metrics": {
-   "br_amp": 0.013787266711602977,
-   "br_burst_ms": 141.00604363522962,
+   "br_amp": 0.011071076703674285,
+   "br_burst_ms": 170.32725209499233,
    "br_excluded": 0.0,
-   "br_iv_cv": 36.738833156638435,
-   "br_iv_mean": 2632.2222222222226,
-   "br_iv_rmssd": 985.429071291007,
-   "br_iv_sd": 967.047730534183,
-   "br_n": 46.0,
-   "br_rate": 25.86206896551716,
-   "br_rate_mean": 22.794428028704093
+   "br_iv_cv": 31.268378841728122,
+   "br_iv_mean": 2820.714285714286,
+   "br_iv_rmssd": 1103.772908775325,
+   "br_iv_sd": 881.9916288998883,
+   "br_n": 43.0,
+   "br_rate": 21.62162162162163,
+   "br_rate_mean": 21.271207900734364
   },
-  "n": 46
+  "n": 43
  },
  "epochs": {
   "mean": {
@@ -91,16 +91,16 @@
    "value": "nan"
   },
   "breathing.br_amp": {
-   "basis_n": 46,
+   "basis_n": 43,
    "basis_total": "None",
    "state": "up to date",
-   "value": 0.013787266711602977
+   "value": 0.011071076703674285
   },
   "breathing.br_burst_ms": {
-   "basis_n": 46,
+   "basis_n": 43,
    "basis_total": "None",
    "state": "up to date",
-   "value": 141.00604363522962
+   "value": 170.32725209499233
   },
   "breathing.br_excluded": {
    "basis_n": "None",
@@ -109,70 +109,70 @@
    "value": 0
   },
   "breathing.br_iv_cv": {
-   "basis_n": 46,
+   "basis_n": 43,
    "basis_total": "None",
    "state": "up to date",
-   "value": 36.738833156638435
+   "value": 31.268378841728122
   },
   "breathing.br_iv_mean": {
-   "basis_n": 46,
+   "basis_n": 43,
    "basis_total": "None",
    "state": "up to date",
-   "value": 2632.2222222222226
+   "value": 2820.714285714286
   },
   "breathing.br_iv_rmssd": {
-   "basis_n": 46,
+   "basis_n": 43,
    "basis_total": "None",
    "state": "up to date",
-   "value": 985.429071291007
+   "value": 1103.772908775325
   },
   "breathing.br_iv_sd": {
-   "basis_n": 46,
+   "basis_n": 43,
    "basis_total": "None",
    "state": "up to date",
-   "value": 967.047730534183
+   "value": 881.9916288998883
   },
   "breathing.br_n": {
    "basis_n": "None",
    "basis_total": "None",
    "state": "up to date",
-   "value": 46
+   "value": 43
   },
   "breathing.br_rate": {
-   "basis_n": 46,
+   "basis_n": 43,
    "basis_total": "None",
    "state": "up to date",
-   "value": 25.86206896551716
+   "value": 21.62162162162163
   },
   "breathing.br_rate_mean": {
-   "basis_n": 46,
+   "basis_n": 43,
    "basis_total": "None",
    "state": "up to date",
-   "value": 22.794428028704093
+   "value": 21.271207900734364
   },
   "breathing.hr_lag_r": {
-   "basis_n": 46,
+   "basis_n": 43,
    "basis_total": "None",
    "state": "up to date",
    "value": "nan"
   },
   "breathing.hr_lag_s": {
-   "basis_n": 46,
+   "basis_n": 43,
    "basis_total": "None",
    "state": "up to date",
    "value": "nan"
   },
   "breathing.rsa_bpm": {
-   "basis_n": 46,
+   "basis_n": 43,
    "basis_total": "None",
    "state": "up to date",
-   "value": 90.65934065934061
+   "value": 93.16770186335407
   },
   "breathing.rsa_pct": {
-   "basis_n": 46,
+   "basis_n": 43,
    "basis_total": "None",
    "state": "up to date",
-   "value": 12.93093618066446
+   "value": 13.266461968051495
   },
   "core.duration_s": {
    "basis_n": "None",
