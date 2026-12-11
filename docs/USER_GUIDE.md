@@ -1605,9 +1605,13 @@ Noise**) works on the Trace:
   click on a noise stretch removes it. A moment after you mark or remove one,
   the breaths are found again (same settings) with the noise left out: none
   is looked for there, and the breathing rhythm and the thresholds come from
-  the rest of the trace. A movement of a second or two, left in, can make the
-  rhythm read several times too slow and most breaths go missing; marked as
-  noise, it no longer counts.
+  the rest of the trace. A movement of a second or two (activity far above
+  its usual level for longer than a breath: its running median over 0.5 s
+  above 4× the usual one for at least 0.3 s) is **left out automatically**,
+  0.2 s wider on each side: left in, it made the rhythm read several times
+  too slow and most breaths go missing. The status line says how many
+  stretches were left out (and the notes of the export when they were);
+  mark them as noise to see them and to keep them out of the other results.
 
 **Undo** takes back the last annotation. The annotations are kept by time:
 they apply again when the breaths are found with other settings (**Find
@@ -1669,7 +1673,10 @@ to four 60 s windows spread over the recording it picks
   on the R peaks (where it stands above 3× its level between the beats);
 - the **band**, among 50 / 100 / 150 / 250 Hz × 400 / 600 / 900 / 1500 Hz
   (below 0.45 × the sampling rate), whose activity has the clearest breathing
-  rhythm (*rhythm clarity*: the share of its power at the breathing rhythm);
+  rhythm (*rhythm clarity*: the share of its power at the breathing rhythm),
+  among the bands that agree (within 15 %) on the rhythm most of them find —
+  a band starting at 50 Hz can let in the ECG's own energy and show a clear
+  but slow "rhythm" (~0.2 Hz) that is not the breathing;
 - the **sensitivity k** giving one burst per cycle, as regularly as possible
   (*regularity*: the share of intervals within 0.6–1.6× the local median).
 
@@ -1688,8 +1695,13 @@ to change). On synthetic mouse recordings whose breaths are known
 breaths, two movements marked as noise, R peaks jittered by up to 3
 samples), it found more of the breaths at every burst size — F1 0.94 vs
 0.93 for clear bursts, 0.79 vs 0.54 for medium ones, 0.43 vs 0.24 for faint
-ones — and placed them 2–3× closer to the true time; without the movements
-marked, the blanking found 13 % of them.
+ones — and placed them 2–3× closer to the true time. Since movement is left
+out automatically and the band must agree with the rhythm most bands find
+(the cause of the breathing found at ~40 instead of ~300 on the synthetic
+reference recording), the benchmark gives, with the beat subtracted,
+F1 0.94 / 0.89 / 0.88 for clear / medium / faint bursts (before: 0.94 /
+0.79 / 0.49), and with no movement marked, 0.93 for clear bursts (before:
+0.23).
 
 The sampling rate must be at least ~400 Hz (the bursts are above 150 Hz).
 Still being developed: check the shaded bursts on your recordings.

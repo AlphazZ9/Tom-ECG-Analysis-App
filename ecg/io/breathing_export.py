@@ -125,10 +125,14 @@ def build(res: "Optional[resp.Breaths]", review: "Sequence[dict]", settings: "Op
         notes.append("Found on earlier R peaks: run the Breathing tab again for the "
                      "current peaks.")
     rows = breath_rows(res, review, t0)
+    settings_rows = _settings_rows(settings, edits, review,
+                                   len(rpeaks) if rpeaks is not None else 0)
+    mv = list(getattr(res, "movement", None) or [])
+    settings_rows.append(("Movement left out (automatic)",
+                          f"{len(mv)} ({sum(b - a for a, b in mv):.1f} s)" if mv else "none"))
     return BreathingExport(
         state=state,
-        settings=_settings_rows(settings, edits, review,
-                                len(rpeaks) if rpeaks is not None else 0),
+        settings=settings_rows,
         summary=summary, breaths=pd.DataFrame(rows), n_breaths=len(rows), notes=notes)
 
 

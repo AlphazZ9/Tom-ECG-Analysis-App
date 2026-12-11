@@ -9,7 +9,9 @@ EMG). The bursts are found from that activity only, not from the beats:
    or (*subtract*) take off the average beat (subtract_beats: the median of
    the beats around each, aligned and scaled to it) and blank only ±3–5 ms;
    the *noise* stretches the user marked are left out (the envelope bridged
-   over them, no breath found there);
+   over them, no breath found there), and so are the stretches of movement
+   found automatically (movement_spans: the activity far above its usual
+   level for longer than a breath);
 2. take off what every beat leaves in the power of that band beyond the
    blanking (its median over the beats, locked on the R peak: the breaths
    are not locked on the beats), then the RMS on 10 ms bins (an envelope at
@@ -64,6 +66,9 @@ class Breaths:
     amplitude: np.ndarray = field(default_factory=lambda: np.array([]))
     # True for a breath the user added (apply_edits); empty: none added
     manual: np.ndarray = field(default_factory=lambda: np.array([], dtype=bool))
+    # Stretches of large activity found automatically (movement: movement_spans),
+    # left out like the noise the user marks; s from the start
+    movement: "list[tuple[float, float]]" = field(default_factory=list)
 
     @property
     def n(self) -> int:
@@ -458,20 +463,95 @@ def _find(tt: np.ndarray, smooth: np.ndarray, fastest_hz: "float | np.ndarray", 
     return pk, prom
 
 
+# ── movement: large activity that is not breathing ──────────────────────
+
+MOVEMENT_X = 4.0        # the activity's running median above 4× its usual level …
+MOVEMENT_WIN_S = 0.5    # … (median over 0.5 s: a breath's burst, ≤ 0.15 s, does not lift it)
+MOVEMENT_MIN_S = 0.3    # … for at least 0.3 s
+MOVEMENT_PAD_S = 0.2    # each stretch widened by 0.2 s on both sides
+
+
+def movement_spans(signal: np.ndarray, fs: float, rpeaks: "Optional[Sequence[int]]",
+                   blank_ms: "tuple[float, float]" = QRS_BLANK_MS,
+                   noise: "Optional[Sequence[tuple[float, float]]]" = None
+                   ) -> "list[tuple[float, float]]":
+    """Stretches (s from the start) where the fast activity between the
+    beats stays far above its usual level for longer than a breath: a
+    movement, a scratch, a struggle. Its power (spread over every
+    frequency, and lasting) swamps the breathing rhythm: left in, the
+    rhythm found was the slow come-and-go of these bursts (~0.2 Hz) and
+    the envelope, smoothed to that rhythm, lost the breaths (41 of ~300 on
+    the golden recording). Found on the default EMG band, the large
+    samples kept (emg_envelope's amplitude envelope); the *noise* the user
+    marked is already left out."""
+    from scipy.ndimage import median_filter
+
+    tt, _env, amp = emg_envelope(signal, fs, rpeaks, band=EMG_BAND_HZ, blank_ms=blank_ms,
+                                 with_amplitude=True, noise=noise)
+    rm = median_filter(amp, size=int(MOVEMENT_WIN_S * ENV_FS) | 1, mode="nearest")
+    base = float(np.median(rm))
+    if not np.isfinite(base) or base <= 0:
+        return []
+    hot = rm > MOVEMENT_X * base
+    if noise:
+        hot &= ~_span_mask(len(tt), ENV_FS, noise)
+    out: "list[tuple[float, float]]" = []
+    edges = np.flatnonzero(np.diff(np.r_[0, hot.astype(np.int8), 0]))
+    end = float(len(signal)) / float(fs)
+    for i, j in zip(edges[::2], edges[1::2]):
+        if (j - i) / ENV_FS >= MOVEMENT_MIN_S:
+            a = max(0.0, float(tt[i]) - MOVEMENT_PAD_S)
+            b = min(end, float(tt[j - 1]) + MOVEMENT_PAD_S)
+            if out and a <= out[-1][1]:
+                out[-1] = (out[-1][0], b)
+            else:
+                out.append((a, b))
+    return out
+
+
+def movement_note(spans: "Sequence[tuple[float, float]]") -> str:
+    """The note that says which stretches movement_spans left out."""
+    if not spans:
+        return ""
+    total = sum(b - a for a, b in spans)
+    where = ", ".join(f"{a:.1f}–{b:.1f} s" for a, b in spans[:4])
+    more = f" and {len(spans) - 4} more" if len(spans) > 4 else ""
+    return (f"{len(spans)} stretch{'es' if len(spans) > 1 else ''} of large activity "
+            f"(movement?) left out, {total:.1f} s: {where}{more}. Mark them as noise to "
+            "keep them out of the other results too.")
+
+
+def _with_movement(signal: np.ndarray, fs: float, rpeaks: "Optional[Sequence[int]]",
+                   blank_ms: "tuple[float, float]",
+                   noise: "Optional[Sequence[tuple[float, float]]]", auto_movement: bool
+                   ) -> "tuple[Optional[list[tuple[float, float]]], list[tuple[float, float]]]":
+    """(*noise* with the movement stretches added, the movement stretches)."""
+    if not auto_movement:
+        return (list(noise) if noise else None), []
+    try:
+        mv = movement_spans(signal, fs, rpeaks, blank_ms=blank_ms, noise=noise)
+    except ValueError:      # too short / fs too low: the detection says why
+        mv = []
+    merged = sorted(list(noise or []) + mv)
+    return (merged or None), mv
+
+
 def detect_breaths(signal: np.ndarray, fs: float, rpeaks: "Optional[Sequence[int]]",
                    band: "tuple[float, float]" = EMG_BAND_HZ,
                    rate_range_hz: "tuple[float, float]" = RATE_RANGE_HZ,
                    k_prominence: float = 0.5,
                    blank_ms: "tuple[float, float]" = QRS_BLANK_MS,
                    noise: "Optional[Sequence[tuple[float, float]]]" = None,
-                   subtract: bool = False) -> Breaths:
+                   subtract: bool = False, auto_movement: bool = True) -> Breaths:
     """The breathing bursts of *signal* (see the module docstring); none
     inside the *noise* stretches (s from the start), which are left out of
     the envelope, its rhythm and its thresholds; *subtract*: the average
-    beat taken off instead of the blanking (emg_envelope)."""
+    beat taken off instead of the blanking (emg_envelope); *auto_movement*:
+    the stretches of movement (movement_spans) left out the same way."""
+    noise, mv = _with_movement(signal, fs, rpeaks, blank_ms, noise, auto_movement)
     tt, env, env_amp = emg_envelope(signal, fs, rpeaks, band=band, blank_ms=blank_ms,
                                     with_amplitude=True, noise=noise, subtract=subtract)
-    notes: "list[str]" = []
+    notes: "list[str]" = [movement_note(mv)] if mv else []
     smooth, _d = _smoothed(env, rpeaks, fs, rate_range_hz)
     dom, _r = _dominant(smooth, rate_range_hz)
     pk, prom = _find(tt, smooth, _local_rhythm(smooth, rate_range_hz), k_prominence)
@@ -500,12 +580,14 @@ def detect_breaths(signal: np.ndarray, fs: float, rpeaks: "Optional[Sequence[int
         notes.append("No breathing burst found.")
     return Breaths(t_peak=tt[pk], t_on=np.asarray(t_on), t_off=np.asarray(t_off),
                    prominence=np.asarray(prom, dtype=float), env_t=tt, envelope=env,
-                   smooth=smooth, dominant_hz=dom, notes=notes, amplitude=amp)
+                   smooth=smooth, dominant_hz=dom, notes=notes, amplitude=amp,
+                   movement=mv)
 
 
 # ── per-recording settings ──────────────────────────────────────────────
 
 BAND_LOWS = (50.0, 100.0, 150.0, 250.0)
+RHYTHM_AGREE = 0.15     # two bands' rhythms agree within 15 %
 BAND_HIGHS = (400.0, 600.0, 900.0, 1500.0)
 K_GRID = (0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.3)
 
@@ -583,25 +665,27 @@ def _regularity(pk: np.ndarray) -> float:
 def auto_tune(signal: np.ndarray, fs: float, rpeaks: "Sequence[int]",
               rate_range_hz: "tuple[float, float]" = RATE_RANGE_HZ,
               noise: "Optional[Sequence[tuple[float, float]]]" = None,
-              subtract: bool = False) -> Tuning:
+              subtract: bool = False, auto_movement: bool = True) -> Tuning:
     """The settings for this recording, tried on up to four 60 s windows
     spread over it:
 
     * blanking window: blanking_window();
     * band: of BAND_LOWS × BAND_HIGHS (high ≥ 2× low, below 0.45 fs), the
       one whose envelope has the clearest breathing rhythm (rhythmicity,
-      averaged over the windows);
+      averaged over the windows), among the bands whose rhythm agrees with
+      the one most bands find (RHYTHM_AGREE);
     * k: of K_GRID, the one whose bursts are most regular and closest to
       one per cycle of the dominant rhythm (score = regularity − |found −
       expected| / expected); on a tie, the one nearest 0.5.
 
-    The *noise* stretches (s from the start) are left out; *subtract*: as
-    detect_breaths.
+    The *noise* stretches (s from the start) are left out; *subtract* and
+    *auto_movement*: as detect_breaths.
     """
     x = np.asarray(signal, dtype=np.float64)
     pk_all = np.asarray(rpeaks, dtype=np.int64)
     fs = float(fs)
     blank = blanking_window(x, fs, pk_all)
+    noise, _mv = _with_movement(x, fs, pk_all, blank, noise, auto_movement)
     wins = _windows(len(x), fs)
     parts = []
     for s0, s1 in wins:
@@ -610,7 +694,7 @@ def auto_tune(signal: np.ndarray, fs: float, rpeaks: "Sequence[int]",
         nz = [(max(a, t0) - t0, min(b, t1) - t0) for a, b in (noise or ()) if b > t0 and a < t1]
         parts.append((x[s0:s1], rp, nz))
     tried: "list[dict]" = []
-    best: "Optional[tuple]" = None
+    found: "list[tuple[float, float, tuple[float, float], list]]" = []
     bands = sorted({(lo, min(hi, 0.45 * fs)) for lo in BAND_LOWS for hi in BAND_HIGHS
                     if min(hi, 0.45 * fs) >= 2 * lo})
     for lo, hi_c in bands:
@@ -619,15 +703,28 @@ def auto_tune(signal: np.ndarray, fs: float, rpeaks: "Sequence[int]",
                                            noise=nz, subtract=subtract)[1],
                               rp, fs, rate_range_hz)[0]
                     for seg, rp, nz in parts]
-            rh = float(np.mean([_dominant(e, rate_range_hz)[1] for e in envs]))
+            doms = [_dominant(e, rate_range_hz) for e in envs]
+            rh = float(np.mean([r for _d, r in doms]))
+            dom = float(np.median([d for d, _r in doms]))
         except ValueError:
             continue
-        tried.append({"band": (lo, hi_c), "rhythmicity": round(rh, 3)})
-        if best is None or rh > best[0]:
-            best = (rh, (lo, hi_c), envs)
-    if best is None:
+        tried.append({"band": (lo, hi_c), "rhythmicity": round(rh, 3),
+                      "rhythm_hz": round(dom, 3)})
+        found.append((rh, dom, (lo, hi_c), envs))
+    if not found:
         raise ValueError(f"No band fits a sampling rate of {fs:g} Hz.")
-    rh, band, envs = best
+    # The rhythm most bands agree on (within RHYTHM_AGREE): a band whose low
+    # edge lets in the ECG's own energy, or a slow drift, can show a clear
+    # but slow "rhythm" (~0.2 Hz, where the harmonics' windows hold all the
+    # low frequencies) that is not the breathing. The clearest band among
+    # those that agree is kept.
+    def _agree(a: float, b: float) -> bool:
+        return abs(a - b) <= RHYTHM_AGREE * max(a, b)
+    support = [(sum(1 for f in found if _agree(f[1], g[1])),
+                sum(f[0] for f in found if _agree(f[1], g[1]))) for g in found]
+    ref_dom = found[max(range(len(found)), key=lambda i: support[i])][1]
+    rh, _dom, band, envs = max((f for f in found if _agree(f[1], ref_dom)),
+                               key=lambda f: f[0])
     best_k: "Optional[tuple]" = None
     for k in K_GRID:
         scores, regs = [], []
