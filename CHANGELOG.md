@@ -23,6 +23,16 @@ recordings concerned before comparing them with older exports.
 - When a Max RR is set and runs of consecutive intervals exceed it (a slow
   rhythm, not isolated missed beats), Analyze says how many and how slow,
   and offers a Max RR that keeps them.
+- **Wavelet (CWT) detection finds the beats it missed.** It lost 6–20 % of
+  the beats of the synthetic benchmark recordings: a P wave (or a T wave, or
+  a breathing burst) a few tens of ms from an R was sometimes kept in its
+  place, and its final score cut always dropped the weakest ~10 % of the
+  candidates, true beats included. Among peaks closer than a minimal RR only
+  the strongest is now kept, and a candidate under the score cut is kept
+  when it has the shape and energy of the average beat. Synthetic recordings
+  (250–750 bpm, fs 1 000–10 000 Hz, breathing bursts): F1 0.92 → 0.99, level
+  with Envelope Max. Auto stays the default. **Re-detect** recordings whose
+  peaks were found with Wavelet.
 - **Breathing (experimental): movement no longer erases the breaths.** A
   movement of a second or two that was not marked as noise made the
   breathing rhythm read ~0.2 Hz; the envelope, smoothed to that rhythm, lost
