@@ -783,6 +783,70 @@ def rr_exclusion_text(src: "Optional[dict]") -> str:
     return f"{n} RR excluded ({why})"
 
 
+# A sustained slow rhythm (bradycardia) longer than Max RR shows up as RUNS
+# of consecutive too-long intervals. An isolated too-long interval is a missed
+# beat or a pause and rightly stays excluded; a run of at least this many is
+# taken as a genuine slow rhythm the user may want to keep.
+SLOW_RUN_MIN_INTERVALS: int = 3
+
+
+def slow_rhythm_beyond_max_rr(
+    rpeaks:    np.ndarray,
+    fs:        float,
+    rr_max_ms: float,
+    min_run:   int = SLOW_RUN_MIN_INTERVALS,
+) -> "Optional[dict]":
+    """Sustained slow rhythm that Max RR would exclude, or None.
+
+    Looks for runs of at least *min_run* CONSECUTIVE intervals longer than
+    *rr_max_ms* (an awake-mouse default of 333 ms = 180 bpm silently drops a
+    whole bradycardia episode from HR stats and HRV). Isolated long
+    intervals (missed beats, pauses) are ignored.
+
+    Returns a dict with:
+        n_runs           : number of such runs
+        n_intervals      : intervals inside them
+        duration_s       : their summed duration, s
+        slowest_rr_ms    : longest interval inside them
+        slowest_bpm      : 60000 / slowest_rr_ms
+        suggested_max_ms : a Max RR that keeps them -- 1.25 x their 95th
+                           percentile, rounded up to 50 ms (head-room for
+                           beat-to-beat variability, not for missed beats,
+                           which roughly double the interval)
+    """
+    _validate_sampling_rate(fs)
+    peaks = np.sort(np.asarray(rpeaks, dtype=np.int64).flatten())
+    if len(peaks) < min_run + 1 or not np.isfinite(rr_max_ms) or rr_max_ms <= 0:
+        return None
+    rr = np.diff(peaks).astype(np.float64) / fs * 1000.0
+    long = np.isfinite(rr) & (rr > rr_max_ms)
+    if not long.any():
+        return None
+    # Runs of consecutive True in `long`
+    padded = np.concatenate(([False], long, [False])).astype(np.int8)
+    edges = np.flatnonzero(np.diff(padded))
+    starts, ends = edges[0::2], edges[1::2]
+    keep = (ends - starts) >= int(min_run)
+    if not keep.any():
+        return None
+    in_runs = np.zeros(len(rr), dtype=bool)
+    for a, b in zip(starts[keep], ends[keep]):
+        in_runs[a:b] = True
+    rr_in = rr[in_runs]
+    slowest = float(rr_in.max())
+    p95 = float(np.percentile(rr_in, 95))
+    suggested = float(np.ceil(1.25 * p95 / 50.0) * 50.0)
+    suggested = max(suggested, float(np.ceil(slowest / 50.0) * 50.0))
+    return {
+        "n_runs":           int(keep.sum()),
+        "n_intervals":      int(in_runs.sum()),
+        "duration_s":       float(rr_in.sum() / 1000.0),
+        "slowest_rr_ms":    slowest,
+        "slowest_bpm":      float(60_000.0 / slowest),
+        "suggested_max_ms": suggested,
+    }
+
+
 def _rebuild_rr_times(rr: np.ndarray, valid: np.ndarray,
                       rr_df: "Optional[pd.DataFrame]") -> np.ndarray:
     """End time (s) of every interval in *rr* for results lacking ``rr_t_s``

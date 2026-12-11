@@ -37,7 +37,8 @@ from ecg.core.analysis import (
     normalize_ensemble_beats,
     mean_hr_bpm, poincare_sd1_sd2,
     recompute_qtc_column, rr_bounds_label, rr_exclusion_text,
-    noise_breaks, rr_interval_series, spectrum_segments_text, successive_valid_pairs,
+    noise_breaks, rr_interval_series, slow_rhythm_beyond_max_rr, spectrum_segments_text,
+    successive_valid_pairs,
     dfa_seconds_estimate, window_dfa,
 )
 from ecg.core.autonomic import COV_METHODS, METHOD_NOTES, compute_autonomic_indices
@@ -1994,6 +1995,10 @@ class AnalysisController:
                 f"Only {len(self.app.detection.rpeaks_ok)} peaks detected.\n"
                 "Adjust threshold / detection settings.")
             return
+        # A bradycardia slower than Max RR would be excluded in full from HR
+        # stats and HRV: say so, and offer a Max RR that keeps it, BEFORE
+        # anything is computed (the entry is then what the run snapshots).
+        self.offer_max_rr_for_slow_rhythm()
         # Snapshot ALL widget values on the main thread before spawning the worker.
         # The background thread must never call .get() on any Tkinter widget --
         # doing so races with the event loop and causes freezes / crashes.
@@ -2017,6 +2022,67 @@ class AnalysisController:
             lambda bundle: self.on_analysis_done(bundle, gen=gen, start_peaks=start_peaks),
             pass_result=True,
         )
+
+    def offer_max_rr_for_slow_rhythm(self) -> bool:
+        """Before Analyze: when the peaks of the analysis window hold runs of
+        consecutive RR intervals longer than Max RR (a slow rhythm, not
+        isolated missed beats -- see core.analysis.slow_rhythm_beyond_max_rr),
+        ask whether to widen Max RR to a value that keeps them. Those
+        intervals would otherwise be excluded from HR (mean / min) and HRV
+        without the user ever having asked for it. A "No" is remembered for
+        this recording and this Max RR, so the question is not repeated on
+        every Analyze. Returns True when Max RR was changed. Main thread."""
+        rp = self.app.detection.rpeaks_ok
+        fs = self.app.signal.fs
+        w = getattr(self.app, "ent_maxrr", None)
+        if rp is None or not fs or w is None:
+            return False
+        _, hi = self.hrv_rr_bounds(quiet=True)
+        t0 = float(getattr(self.app.analysis, "t_start", 0.0) or 0.0)
+        t1 = float(getattr(self.app.analysis, "t_end", 0.0) or 0.0)
+        rp = np.asarray(rp)
+        if t0 > 0 or t1 > 0:
+            mask = rp / fs >= t0
+            if t1 > 0:
+                mask &= rp / fs <= t1
+            rp = rp[mask]
+        try:
+            hint = slow_rhythm_beyond_max_rr(rp, fs, hi)
+        except ValueError:
+            return False
+        if hint is None:
+            return False
+        key = (getattr(self.app, "_generation", 0), float(hi))
+        declined = getattr(self, "_slow_rhythm_declined", None)
+        if declined is None:
+            declined = self._slow_rhythm_declined = set()
+        if key in declined:
+            return False
+        new_hi = hint["suggested_max_ms"]
+        log.info("Slow rhythm beyond Max RR %.0f ms: %s", hi, hint)
+        msg = (
+            f"{hint['n_intervals']} RR intervals ({hint['duration_s']:.1f} s, in "
+            f"{hint['n_runs']} run{'s' if hint['n_runs'] > 1 else ''} of consecutive "
+            f"beats) are longer than Max RR = {hi:g} ms ({60_000.0 / hi:.0f} bpm). "
+            f"Slowest: {hint['slowest_rr_ms']:.0f} ms ({hint['slowest_bpm']:.0f} bpm).\n\n"
+            "This looks like a slow rhythm (e.g. bradycardia), not missed beats. "
+            "With the current Max RR these intervals are EXCLUDED from the heart "
+            "rate (mean, min) and from HRV.\n\n"
+            f"Set Max RR to {new_hi:g} ms ({60_000.0 / new_hi:.0f} bpm) to keep them?\n"
+            f"(No: keep {hi:g} ms -- not asked again for this recording.)")
+        if not messagebox.askyesno("Slow rhythm beyond Max RR", msg,
+                                   **({"parent": self.app} if isinstance(self.app, tk.Misc) else {})):
+            declined.add(key)
+            return False
+        try:
+            w.configure(state="normal")
+            w.delete(0, "end")
+            w.insert(0, f"{new_hi:g}")
+        except Exception as exc:
+            log.warning("offer_max_rr_for_slow_rhythm: could not set Max RR: %s", exc)
+            return False
+        self.app._set_status(f"Max RR set to {new_hi:g} ms to keep the slow rhythm", ORANGE)
+        return True
 
     def analysis_worker(self, params: dict,
                         prev_report: "dict | None" = None) -> dict:

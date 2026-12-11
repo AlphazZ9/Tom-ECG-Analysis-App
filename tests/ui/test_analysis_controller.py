@@ -89,3 +89,75 @@ def test_exclusion_status_note(hr, expected):
 def test_exclusion_status_note_without_results():
     app, _ = _stub_app(results=None)
     assert AnalysisController(app).exclusion_status_note() == ""
+
+
+# ── Slow rhythm beyond Max RR: offer a wider Max RR before Analyze ─────────
+
+class _Entry:
+    def __init__(self, value: str) -> None:
+        self.value = value
+
+    def get(self) -> str:
+        return self.value
+
+    def configure(self, **kw) -> None:
+        pass
+
+    def delete(self, a, b) -> None:
+        self.value = ""
+
+    def insert(self, i, text: str) -> None:
+        self.value = text
+
+
+def _brady_app(max_rr="333.3"):
+    rr = [120] * 100 + [600] * 20 + [120] * 100
+    peaks = np.concatenate(([0], np.cumsum(rr))).astype(int) * 2   # fs 2000
+    statuses = []
+    app = SimpleNamespace(
+        analysis=AnalysisState(),
+        detection=SimpleNamespace(rpeaks_ok=peaks),
+        signal=SimpleNamespace(fs=2000.0),
+        ent_minrr=_Entry("66.7"),
+        ent_maxrr=_Entry(max_rr),
+        _generation=1,
+        _safe_float=lambda w, d: float(w.get()) if w is not None else d,
+        _set_status=lambda text, color=None: statuses.append((text, color)),
+    )
+    return app, statuses
+
+
+def test_slow_rhythm_yes_widens_max_rr(monkeypatch):
+    import ecg.ui.analysis_controller as ac
+    asked = []
+    monkeypatch.setattr(ac.messagebox, "askyesno",
+                        lambda title, msg, **kw: asked.append(msg) or True)
+    app, statuses = _brady_app()
+    ctrl = AnalysisController(app)
+    assert ctrl.offer_max_rr_for_slow_rhythm() is True
+    assert float(app.ent_maxrr.get()) >= 600
+    assert "EXCLUDED" in asked[0]
+    # Now kept: no second question.
+    assert ctrl.offer_max_rr_for_slow_rhythm() is False
+    assert len(asked) == 1
+
+
+def test_slow_rhythm_no_is_remembered(monkeypatch):
+    import ecg.ui.analysis_controller as ac
+    asked = []
+    monkeypatch.setattr(ac.messagebox, "askyesno",
+                        lambda title, msg, **kw: asked.append(msg) or False)
+    app, _ = _brady_app()
+    ctrl = AnalysisController(app)
+    assert ctrl.offer_max_rr_for_slow_rhythm() is False
+    assert ctrl.offer_max_rr_for_slow_rhythm() is False
+    assert len(asked) == 1
+    assert app.ent_maxrr.get() == "333.3"
+
+
+def test_no_question_without_slow_rhythm(monkeypatch):
+    import ecg.ui.analysis_controller as ac
+    monkeypatch.setattr(ac.messagebox, "askyesno",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("asked")))
+    app, _ = _brady_app(max_rr="1000")
+    assert AnalysisController(app).offer_max_rr_for_slow_rhythm() is False
