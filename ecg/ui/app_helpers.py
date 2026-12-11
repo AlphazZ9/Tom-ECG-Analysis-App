@@ -13,7 +13,7 @@ import customtkinter as ctk  # type: ignore[import-untyped]
 import tkinter as tk
 import numpy as np
 import pandas as pd
-from ecg.core.models import MouseECG, FilterParams
+from ecg.core.models import MouseECG, FilterParams, max_rr_entry_text
 from ecg.ui.theme import (
     THEME, BG, BORDER, BORDER2, TEXT, MUTED, BLUE, GREEN, SPACE_XS, SPACE_S, SPACE_M, FONT_LABEL, FONT_BODY, FONT_KPI_LABEL, CARD, button_style,
     input_style,
@@ -117,7 +117,7 @@ class HelpersMixin:
             ("ent_lp",      str(fp.lp)),
             ("ent_hp",      str(int(fp.hp))),
             ("ent_minrr",   f"{fp.min_rr_ms:g}"),     # physiological floor (≈ 66.7 ms)
-            ("ent_maxrr",   f"{fp.max_rr_ms:g}"),     # HRV RR ceiling (awake mouse)
+            ("ent_maxrr",   max_rr_entry_text(fp.max_rr_ms)),  # HRV RR ceiling: none by default
             # peak_distance_ms stored on self._peak_distance_ms (no dedicated widget)
             ("ent_sg_target_fs", str(fp.sg_target_fs)),
             ("ent_sg_window_ms", "20"),

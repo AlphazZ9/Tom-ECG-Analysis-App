@@ -52,6 +52,12 @@ class MouseECG:
     # distance (see PEAK_DISTANCE_MS below).
     RR_MIN_MS:    float = round(60_000.0 / HR_MAX_BPM, 1)  # ≈ 67 ms @ 900 bpm
     RR_MAX_MS:    float = round(60_000.0 / 180.0, 1)        # ≈ 333 ms @ 180 bpm
+    # Default upper RR bound for HR and HRV: none. RR_MAX_MS (an awake-mouse
+    # ceiling) used to be the default and silently dropped every interval
+    # of a bradycardia below 180 bpm from mean / min HR and HRV. RR_MAX_MS
+    # stays the bound of results saved before (they do not record theirs)
+    # and a detection-side constant; a Max RR can still be set by hand.
+    HRV_RR_MAX_DEFAULT_MS: float = float("inf")
 
     # ── Signal acquisition ──────────────────────────────────
     FS_DEFAULT:   int   = 2000    # Hz  — Spike2 standard for mouse ECG
@@ -264,6 +270,22 @@ def normalize_qtc_formula(value: object) -> str:
 # unchanged.
 
 
+def max_rr_entry_text(v: float) -> str:
+    """The Max RR entry's text for *v*: empty (no upper bound) when not
+    finite, else the value."""
+    return f"{v:g}" if np.isfinite(v) else ""
+
+
+def _max_rr_from(v: Any) -> float:
+    """A stored Max RR (session, database): missing, None (strict JSON has no
+    Infinity), unreadable or not positive means no upper bound."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return MouseECG.HRV_RR_MAX_DEFAULT_MS
+    return f if f > 0 and f == f else MouseECG.HRV_RR_MAX_DEFAULT_MS
+
+
 @dataclasses.dataclass
 class FilterParams:
     """Canonical schema for all parameters that _prepare_signal consumes.
@@ -289,9 +311,9 @@ class FilterParams:
     no_filter:    bool  = True
     min_rr_ms:        float = MouseECG.MIN_RR_MS
     # Upper RR bound for HRV: intervals longer than this are excluded (not
-    # bridged). The default (≈ 333 ms, 180 bpm) assumes an awake mouse --
-    # widen it for anaesthetised animals. min_rr_ms is the lower bound.
-    max_rr_ms:        float = MouseECG.RR_MAX_MS
+    # bridged). Default: none (inf); set by hand to exclude long intervals.
+    # min_rr_ms is the lower bound.
+    max_rr_ms:        float = MouseECG.HRV_RR_MAX_DEFAULT_MS
     peak_distance_ms: float = MouseECG.PEAK_DISTANCE_MS
     thresh:           float = 0.5
     artifact_correction: bool = False   # OFF by default — use manual review instead
@@ -344,7 +366,7 @@ class FilterParams:
             clean_method = str(  d.get("clean_method",  "neurokit")),
             no_filter    = bool( d.get("no_filter",     True)),
             min_rr_ms        = float(d.get("min_rr_ms",         MouseECG.MIN_RR_MS)),
-            max_rr_ms        = float(d.get("max_rr_ms",         MouseECG.RR_MAX_MS)),
+            max_rr_ms        = _max_rr_from(d.get("max_rr_ms")),
             peak_distance_ms = float(d.get("peak_distance_ms",  MouseECG.PEAK_DISTANCE_MS)),
             thresh           = float(d.get("thresh",            0.5)),
             artifact_correction = bool(d.get("artifact_correction", False)),
@@ -372,7 +394,8 @@ class FilterParams:
             clean_method = app.cb_clean.get(),  # type: ignore[union-attr]
             no_filter    = no_filter,
             min_rr_ms        = app._safe_float(app.ent_minrr, MouseECG.MIN_RR_MS),
-            max_rr_ms        = app._safe_float(getattr(app, "ent_maxrr", None), MouseECG.RR_MAX_MS),
+            max_rr_ms        = app._safe_float(getattr(app, "ent_maxrr", None),
+                                               MouseECG.HRV_RR_MAX_DEFAULT_MS),
             peak_distance_ms = float(getattr(app, '_peak_distance_ms', MouseECG.PEAK_DISTANCE_MS)),
             thresh           = float(app.sl_thr.get()),  # type: ignore[union-attr]
             artifact_correction = bool(app.sw_artifact.get()),

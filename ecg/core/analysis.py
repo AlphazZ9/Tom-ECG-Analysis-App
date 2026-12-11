@@ -686,7 +686,8 @@ def rr_interval_series(
         rr_min_ms, rr_max_ms : the bounds used
     """
     _validate_sampling_rate(fs)
-    if not (np.isfinite(rr_min_ms) and np.isfinite(rr_max_ms)
+    # rr_max_ms may be +inf: no upper bound (the default).
+    if not (np.isfinite(rr_min_ms) and not np.isnan(rr_max_ms)
             and 0.0 <= rr_min_ms < rr_max_ms):
         raise ValueError(
             f"RR bounds must satisfy 0 ≤ min < max, got {rr_min_ms!r}–{rr_max_ms!r} ms.")
@@ -752,14 +753,36 @@ def rr_exclusion_summary(series: dict) -> dict:
     }
 
 
+def recorded_rr_max(src: "Optional[Mapping]") -> float:
+    """The upper RR bound recorded in *src* (``hr`` dict, HRV attrs): None
+    (strict JSON for +inf) means no bound; a missing key means results from
+    before the bound was recorded, computed with RR_MAX_MS."""
+    src = src or {}
+    if "rr_max_ms" not in src:
+        return MouseECG.RR_MAX_MS
+    v = src["rr_max_ms"]
+    return float("inf") if v is None else float(v)
+
+
+def rr_bounds_text(lo: float, hi: float, decimals: int = 0) -> str:
+    """'67–333 ms', or '≥ 67 ms (no max)' when *hi* is not finite -- no
+    upper RR bound, the default."""
+    lo, hi = float(lo), float(hi)
+    if not np.isfinite(hi):
+        return f"≥ {lo:.{decimals}f} ms (no max)"
+    return f"{lo:.{decimals}f}–{hi:.{decimals}f} ms"
+
+
 def rr_bounds_label(src: "Optional[dict]" = None) -> str:
     """'67–333 ms' -- the RR bounds recorded in *src* (an ``hr`` dict, HRV
     ``attrs`` or ``rr_exclusion_summary()``), the MouseECG defaults for keys
-    it lacks (e.g. results restored from an older session)."""
+    it lacks (e.g. results restored from an older session, computed with
+    the then-default 333 ms ceiling). A missing or None upper bound in a
+    result that records its lower one is no upper bound (strict JSON
+    stores +inf as None)."""
     src = src or {}
     lo = float(src.get("rr_min_ms", MouseECG.RR_MIN_MS))
-    hi = float(src.get("rr_max_ms", MouseECG.RR_MAX_MS))
-    return f"{lo:.0f}–{hi:.0f} ms"
+    return rr_bounds_text(lo, recorded_rr_max(src))
 
 
 def rr_exclusion_text(src: "Optional[dict]") -> str:
@@ -773,13 +796,16 @@ def rr_exclusion_text(src: "Optional[dict]") -> str:
         return ""
     n_span   = int(src.get("n_spanning_removed", 0) or 0)
     n_bounds = n - n_span
-    bounds   = rr_bounds_label(src)
+    if np.isfinite(recorded_rr_max(src)):
+        out = f"outside {rr_bounds_label(src)}"
+    else:   # no upper bound: only too-short intervals are out of bounds
+        out = f"below {float(src.get('rr_min_ms', MouseECG.RR_MIN_MS)):.0f} ms"
     if n_span and n_bounds:
-        why = f"{n_bounds} outside {bounds}, {n_span} spanning removed beats"
+        why = f"{n_bounds} {out}, {n_span} spanning removed beats"
     elif n_span:
         why = "spanning removed beats"
     else:
-        why = f"outside {bounds}"
+        why = out
     return f"{n} RR excluded ({why})"
 
 
@@ -895,7 +921,7 @@ def rr_timeseries(results: "Optional[dict]") -> "pd.DataFrame":
     else:
         hr = r.get("hr") or {}
         valid = rr_valid_mask(rr, float(hr.get("rr_min_ms", MouseECG.RR_MIN_MS)),
-                              float(hr.get("rr_max_ms", MouseECG.RR_MAX_MS)))
+                              recorded_rr_max(hr))
     t_raw = r.get("rr_t_s")
     t = np.asarray(t_raw, dtype=np.float64).flatten() if t_raw is not None else None
     if t is None or len(t) != len(rr):
@@ -920,7 +946,7 @@ def rr_exclusion_report(results: "Optional[dict]") -> dict:
     r  = results or {}
     hr = r.get("hr") or {}
     lo = float(hr.get("rr_min_ms", MouseECG.RR_MIN_MS))
-    hi = float(hr.get("rr_max_ms", MouseECG.RR_MAX_MS))
+    hi = recorded_rr_max(hr)
     out: dict = {"n_intervals": None, "n_valid": None, "n_excluded": None,
                  "n_too_short": None, "n_too_long": None,
                  "n_spanning_removed": None, "excluded_pct": None,
@@ -1664,7 +1690,7 @@ def rebuild_beat_corr_times(
         return True
     _, valid_rp = _scored_beats(int(n_samples), rp, float(fs),
                                 float(hr.get("rr_min_ms", MouseECG.RR_MIN_MS)),
-                                float(hr.get("rr_max_ms", MouseECG.RR_MAX_MS)))
+                                recorded_rr_max(hr))
     if len(valid_rp) != len(bc):
         return False
     r["beat_corr_t_s"] = valid_rp.astype(float) / float(fs)

@@ -10,17 +10,19 @@ recordings concerned before comparing them with older exports.
 
 ## Unreleased
 
-### Heart rate and HRV
-- **A bradycardia slower than Max RR is no longer dropped without a word.**
-  Max RR (333 ms = 180 bpm by default, for an awake mouse) excludes every
-  longer RR interval from the heart rate (mean, min) and from HRV, so a
-  severe bradycardia vanished from the results. Analyze now spots runs of
-  consecutive intervals beyond Max RR (a slow rhythm, not isolated missed
-  beats), says how many and how slow, and offers a Max RR that keeps them.
-  "No" keeps the current value and is not asked again for that recording.
-  The default Max RR is unchanged.
-
 ### Results
+- **No Max RR by default: a bradycardia stays in the heart rate and HRV.**
+  Max RR used to default to 333 ms (180 bpm, an awake mouse): every longer
+  RR interval was excluded from the heart rate (mean, min) and from HRV,
+  so a severe bradycardia vanished from the results without being asked.
+  The Max RR field is now empty by default, meaning no upper bound; type a
+  value to exclude longer intervals as before. Min RR is unchanged (it also
+  merges double detections). Re-analyse recordings with slow episodes
+  before comparing them with older exports. Sessions saved with a Max RR
+  keep it.
+- When a Max RR is set and runs of consecutive intervals exceed it (a slow
+  rhythm, not isolated missed beats), Analyze says how many and how slow,
+  and offers a Max RR that keeps them.
 - **Breathing (experimental): movement no longer erases the breaths.** A
   movement of a second or two that was not marked as noise made the
   breathing rhythm read ~0.2 Hz; the envelope, smoothed to that rhythm, lost

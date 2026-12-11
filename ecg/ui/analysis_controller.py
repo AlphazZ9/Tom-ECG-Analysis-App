@@ -36,7 +36,7 @@ from ecg.core.analysis import (
     compute_poincare_metrics, ensemble_beats_used, hrv_freq_withheld_reason, hrv_time_domain,
     normalize_ensemble_beats,
     mean_hr_bpm, poincare_sd1_sd2,
-    recompute_qtc_column, rr_bounds_label, rr_exclusion_text,
+    recompute_qtc_column, rr_bounds_label, rr_bounds_text, rr_exclusion_text,
     noise_breaks, rr_interval_series, slow_rhythm_beyond_max_rr, spectrum_segments_text,
     successive_valid_pairs,
     dfa_seconds_estimate, window_dfa,
@@ -209,16 +209,21 @@ class AnalysisController:
         (min ≥ max) falls back to the MouseECG defaults, with a status note
         (unless *quiet*, for redraws that must not touch the status bar)."""
         lo = self.app._safe_float(getattr(self.app, "ent_minrr", None), MouseECG.RR_MIN_MS)
-        hi = self.app._safe_float(getattr(self.app, "ent_maxrr", None), MouseECG.RR_MAX_MS)
+        # Max RR: empty (or 0) = no upper bound, the default.
+        hi = self.app._safe_float(getattr(self.app, "ent_maxrr", None),
+                                  MouseECG.HRV_RR_MAX_DEFAULT_MS)
+        if hi <= 0:
+            hi = MouseECG.HRV_RR_MAX_DEFAULT_MS
         if 0.0 <= lo < hi:
             return float(lo), float(hi)
+        default = (MouseECG.RR_MIN_MS, MouseECG.HRV_RR_MAX_DEFAULT_MS)
         if quiet:
-            return MouseECG.RR_MIN_MS, MouseECG.RR_MAX_MS
+            return default
         log.warning("hrv_rr_bounds: invalid RR bounds %.1f–%.1f ms — using defaults", lo, hi)
         self.app._set_status(
             f"Invalid RR bounds ({lo:g}–{hi:g} ms, need Min < Max) — using "
-            f"{MouseECG.RR_MIN_MS:.0f}–{MouseECG.RR_MAX_MS:.0f} ms", ORANGE)
-        return MouseECG.RR_MIN_MS, MouseECG.RR_MAX_MS
+            f"{rr_bounds_text(*default)}", ORANGE)
+        return default
 
     def results_rr_bounds(self) -> "tuple[float, float]":
         """The RR bounds the current core results were computed with --
@@ -2109,7 +2114,7 @@ class AnalysisController:
             self.app.after(0, lambda p=pct, m=msg: self.app._set_progress(p, m))
 
         rr_lo, rr_hi = params.get("hrv_rr_bounds",
-                                  (MouseECG.RR_MIN_MS, MouseECG.RR_MAX_MS))
+                                  (MouseECG.RR_MIN_MS, MouseECG.HRV_RR_MAX_DEFAULT_MS))
         pass_report = None
         if params["artifact_correction"]:
             _prog(2, "Artifact correction (auto)…")

@@ -50,3 +50,19 @@ def test_one_outlier_inside_a_run_does_not_set_the_suggestion():
     hint = slow_rhythm_beyond_max_rr(_peaks(rr), FS, 333.3)
     assert hint["slowest_rr_ms"] == 1100
     assert 550 <= hint["suggested_max_ms"] < 1100
+
+
+def test_no_max_rr_by_default_keeps_a_bradycardia():
+    from ecg.core.analysis import rr_bounds_label, rr_bounds_text
+    from ecg.core.models import FilterParams, MouseECG, max_rr_entry_text
+    hi = FilterParams().max_rr_ms
+    assert hi == MouseECG.HRV_RR_MAX_DEFAULT_MS == float("inf")
+    rr = [120] * 100 + [600] * 30 + [120] * 100
+    s = rr_interval_series(_peaks(rr), FS, 66.7, hi)
+    assert s["n_excluded"] == 0 and s["n_total"] == 230
+    assert slow_rhythm_beyond_max_rr(_peaks(rr), FS, hi) is None
+    assert rr_bounds_text(66.7, hi) == "≥ 67 ms (no max)"
+    assert rr_bounds_label({"rr_min_ms": 66.7, "rr_max_ms": None}) == "≥ 67 ms (no max)"
+    # Results saved before the bound was recorded used the 333 ms ceiling.
+    assert rr_bounds_label({}) == "67–333 ms"
+    assert max_rr_entry_text(hi) == "" and max_rr_entry_text(500.0) == "500"
