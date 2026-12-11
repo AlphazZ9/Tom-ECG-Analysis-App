@@ -3,8 +3,9 @@
 ecg.ui.app_header_menus
 -----------------------
 What the header opens: the Recording sheet (file chip), the recent files
-(▾ beside Open) and the ⋯ menu (Parameters, Theme, light / dark, shortcuts,
-reset to mouse defaults, clear session cache, open the log folder).
+(▾ beside Open) and the ⋯ menu, in groups: Analysis (Parameters, reset to
+mouse defaults), Appearance (Theme, light / dark), Help (shortcuts, log
+folder), then Clear session cache set apart in red.
 
 The sheet's entries are the ones the left sidebar used to hold, under the same
 attribute names (ent_channel, ent_fs, ent_subject, ent_project_name,
@@ -22,12 +23,12 @@ import customtkinter as ctk  # type: ignore[import-untyped]
 
 from ecg.core.models import MouseECG
 from ecg.io.subject_name import normalise_sex
-from ecg.ui.popover import Popover, menu_button
+from ecg.ui.popover import Popover, menu_button, menu_section, menu_separator
 from ecg.ui.theme import (
     BORDER, MUTED, LIGHT, BLUE, RED, SPACE_XS, SPACE_S, SPACE_M,
     FONT_SMALL, FONT_KPI_LABEL, FONT_HINT, FONT_CARD_TITLE,
 )
-from ecg.ui.theme import input_style
+from ecg.ui.theme import input_style, THEME
 from ecg.ui.theme import button_style
 
 # Mixin of ECGApp: `self: ECGApp` shows pyright the whole app surface, so a
@@ -48,19 +49,25 @@ class HeaderMenusMixin:
         self._build_recording_sheet()
         self.more_menu = Popover(self)
         b = self.more_menu.body
-        for text, command in (
-                ("Parameters…", self._open_params_dialog),
-                ("Theme…", self._open_theme_dialog),
-                ("Light / dark mode", self._toggle_dark_live)):
-            menu_button(b, text, self._menu_command(self.more_menu, command))
-        ctk.CTkFrame(b, height=1, fg_color=BORDER).pack(fill="x", pady=SPACE_XS)
-        for text, command in (
-                ("⌨  Keyboard shortcuts  (F1)", self._show_shortcuts_help),
-                ("↺  Reset to mouse ECG defaults", self._reset_params),
-                ("Clear session cache", self._delete_session)):
-            menu_button(b, text, self._menu_command(self.more_menu, command))
-        ctk.CTkFrame(b, height=1, fg_color=BORDER).pack(fill="x", pady=SPACE_XS)
-        menu_button(b, "Open log folder", self._menu_command(self.more_menu, self._open_log_folder))
+        run = lambda command: self._menu_command(self.more_menu, command)  # noqa: E731
+        dark = bool(getattr(THEME, "is_dark", False))
+
+        menu_section(b, "Analysis", first=True)
+        menu_button(b, "Parameters…", run(self._open_params_dialog))
+        menu_button(b, "Reset to mouse ECG defaults", run(self._reset_params))
+
+        menu_section(b, "Appearance")
+        menu_button(b, "Theme…", run(self._open_theme_dialog))
+        menu_button(b, "Switch to light mode" if dark else "Switch to dark mode",
+                    run(self._toggle_dark_live))
+
+        menu_section(b, "Help")
+        menu_button(b, "Keyboard shortcuts", run(self._show_shortcuts_help), shortcut="F1")
+        menu_button(b, "Open log folder", run(self._open_log_folder))
+
+        # Apart and in red: the one entry that throws something away.
+        menu_separator(b)
+        menu_button(b, "Clear session cache…", run(self._confirm_clear_session), danger=True)
 
         self.recent_menu = Popover(self, on_open=self._fill_recent_menu)
 
@@ -76,6 +83,22 @@ class HeaderMenusMixin:
         where = log_path()
         self._set_status(f"Log folder opened: {folder}" if where else
                          f"Log folder opened: {folder} (no log file this session)", MUTED)
+
+    def _confirm_clear_session(self: ECGApp) -> None:
+        """Ask before deleting the open recording's session cache (peak
+        edits, exclusions, segments): it cannot be undone."""
+        if getattr(self.signal, "filepath", None) is None:
+            self._set_status("No recording open: no session cache to clear.", MUTED)
+            return
+        from tkinter import messagebox
+        name = os.path.basename(str(self.signal.filepath))
+        if messagebox.askyesno(
+                "Clear session cache",
+                f"Delete the saved session of {name}?\n\n"
+                "Its parameters, peak edits and results "
+                "are lost. This cannot be undone.",
+                icon="warning", default="no", parent=self):
+            self._delete_session()
 
     @staticmethod
     def _menu_command(popover: Popover, command):
