@@ -65,14 +65,14 @@ def test_pool_weighs_every_beat_and_bands():
 # ── the detectors on known beats ─────────────────────────────────────────
 
 # Floors: what each detector gives today on these signals, a little below.
-# Wavelet (CWT) misses 6-20 % of the beats of these synthetic recordings in
-# its candidate search (found with this benchmark); its floor is set where
-# it is so that it does not get worse, until that is fixed.
+# Wavelet (CWT) used to miss 6-20 % of these beats (P waves kept in place of
+# the R, a score floor that always dropped its low tail); it is held to the
+# others' floor since that was fixed.
 FLOORS = {
     "auto": (0.995, 0.995),
     "sg_derivative": (0.995, 0.995),
     "envelope_max": (0.995, 0.995),
-    "wavelet": (0.75, 0.995),
+    "wavelet": (0.995, 0.995),
 }
 
 

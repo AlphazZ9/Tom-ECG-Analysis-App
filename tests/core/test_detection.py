@@ -187,15 +187,32 @@ class TestDetectPeaksWavelet:
         peaks, proms, thresh_amp = detect_peaks_wavelet(sig, fs)
         tol = int(0.005 * fs)
         matched = match_recall(peaks, true_peaks, tol)
-        # The composite-score detector is deliberately conservative (needs
-        # >=8 "confident" beats to even build its template descriptor) and
-        # is measurably pickier than SG-derivative/envelope-max on a crude
-        # synthetic pulse -- 90%+ recall with zero false positives is the
-        # realistic bar here, not 100%.
-        assert matched >= 0.8 * len(true_peaks)
+        # Its composite-score floor used to drop the low tail of a population
+        # of true beats (~10 % of them); a beat-shaped candidate is now kept.
+        assert matched == len(true_peaks)
         assert len(peaks) == matched, "no false-positive peaks expected on a clean signal"
         assert len(proms) == len(peaks)
         assert isinstance(thresh_amp, float)
+
+    def test_p_wave_never_replaces_the_r_peak(self):
+        # A P wave 40 ms before each R (less than a minimal RR) is an energy
+        # peak too; it used to be kept in place of the R it precedes.
+        sig, fs, true_peaks = make_synth_ecg(n_beats=60, rr_ms=200.0, p_amp=0.2,
+                                             noise_sd=0.05, seed=3)
+        peaks, _, _ = detect_peaks_wavelet(sig, fs)
+        tol = int(0.005 * fs)
+        assert match_recall(peaks, true_peaks, tol) == len(true_peaks)
+        assert len(peaks) == len(true_peaks)
+
+    def test_dominant_energy_peaks_drops_the_weak_neighbour_only(self):
+        from ecg.core.detection import _dominant_energy_peaks
+        energy = np.zeros(2000)
+        energy[[130, 180, 500, 560, 900]] = [5.0, 100.0, 90.0, 80.0, 1.0]
+        kept = _dominant_energy_peaks(np.array([130, 180, 500, 560, 900]), energy,
+                                      fs=1000.0, min_rr_ms=67.0, ratio=0.5)
+        # 130 is crushed by 180; 500 and 560 are comparable (a doublet left
+        # to resolve_r_vs_j_peaks); 900 has no neighbour.
+        assert kept.tolist() == [180, 500, 560, 900]
 
     def test_empty_signal_returns_empty(self):
         peaks, proms, thresh_amp = detect_peaks_wavelet(np.array([]), 2000.0)
