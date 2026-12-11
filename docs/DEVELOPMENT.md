@@ -159,6 +159,12 @@ launching the GUI.
   before and after a change to detection. `tests/core/test_detection_benchmark.py`
   does the same in CI on synthetic recordings whose beats are known, with a
   floor per detector.
+- **Changelog**: a pull request adds its own file in `changelog.d/`
+  (`### Section` headings, then the entries as they will read) and never
+  edits `CHANGELOG.md`, so pull requests open together don't conflict.
+  `python -m tools.changelog` previews the result; before a release,
+  `--collect --version X.Y.Z` writes it into `CHANGELOG.md` and deletes the
+  fragments. See `changelog.d/README.md`.
 - `python tools/perf_baseline.py --minutes 30` times each step on a synthetic
   recording; paste its table before and after a change touching the pipeline.
 - `python tools/screenshots.py RECORDING` retakes the user guide's pictures

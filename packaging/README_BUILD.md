@@ -20,6 +20,9 @@ Sur Mac : menu Pomme > « À propos de ce Mac ». « Puce Apple M... » = arm64,
 
 1. Le numéro de version est changé dans `ecg/__init__.py`, `setup.py`,
    `packaging/ecg.spec` (et ce fichier), et cette PR est **fusionnée**.
+   Dans la même PR, `python -m tools.changelog --collect --version 6.2.5`
+   a regroupé les fichiers de `changelog.d/` dans `CHANGELOG.md`, sous le
+   titre de la version (et les a supprimés).
 2. Sur <https://github.com/AlphazZ9/Tom-ECG-Analysis-App/commits/sync-local-work>,
    le commit le plus récent est bien cette fusion.
 
