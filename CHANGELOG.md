@@ -24,6 +24,16 @@ recordings concerned before comparing them with older exports.
   subtracted 0.49 → 0.88. **Re-run the Breathing tab** on recordings whose
   breaths were found before.
 
+### Faster
+- **Tabs and scrolling**: a tab opened after Analyze all renders each
+  figure once, when the tab's layout has settled (it was rendered two or
+  three times); the Breathing tab no longer redraws its figure each time it
+  is opened; a wheel notch runs one handler instead of one per plot (about
+  45); a page being scrolled with the wheel keeps scrolling when a plot
+  comes under the pointer (the plot zooms once the wheel has rested 0.4 s);
+  the twice-a-second status refresh no longer redraws the Report tab's
+  Breathing box. Results unchanged.
+
 ### Tools
 - **Detection benchmark** (`python -m tools.detection_benchmark`): scores
   every R-peak detector against the peaks you corrected by hand (the ML

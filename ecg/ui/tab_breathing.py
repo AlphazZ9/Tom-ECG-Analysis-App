@@ -127,6 +127,48 @@ def recording_inputs(app: "Any") -> "tuple[np.ndarray, float, np.ndarray, float]
     return np.asarray(x, dtype=np.float64), float(app.signal.fs), np.asarray(rp), t0
 
 
+class _Same:
+    """Equal only to a wrapper of the very same object (kept alive, so its
+    id cannot be taken by another one meanwhile)."""
+    __slots__ = ("obj",)
+
+    def __init__(self, obj: Any) -> None:
+        self.obj = obj
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _Same) and other.obj is self.obj
+
+    __hash__ = None  # type: ignore[assignment]
+
+
+def _figure_key(*args: Any) -> tuple:
+    """What a figure is drawn from, in a form compared later: values copied
+    (an object changed in place does not compare equal to what it was),
+    a long array (the trace) by identity."""
+    def key(a: Any, depth: int = 0) -> Any:
+        if a is None or isinstance(a, (str, int, float, bool, complex)):
+            return a
+        if isinstance(a, np.generic):
+            return a.item()
+        if isinstance(a, np.ndarray):
+            if a.size > 200_000 or a.dtype == object:
+                return ("nd", _Same(a), a.shape)
+            return ("nd", a.shape, a.dtype.str, a.tobytes())
+        if depth > 6:
+            return _Same(a)
+        if isinstance(a, (list, tuple)):
+            return (type(a).__name__, tuple(key(v, depth + 1) for v in a))
+        if isinstance(a, dict):
+            return ("dict", tuple((key(k, depth + 1), key(v, depth + 1)) for k, v in a.items()))
+        fields = getattr(a, "__dict__", None)
+        if fields is None and hasattr(a, "__slots__"):
+            fields = {n: getattr(a, n, None) for n in a.__slots__}
+        if isinstance(fields, dict):
+            return (type(a).__qualname__, key(fields, depth + 1))
+        return _Same(a)
+    return tuple(key(a) for a in args)
+
+
 def _events(app: "Any") -> "dict[str, Any]":
     """The annotations of the recording, in the trace's time (the stand-in
     apps of the tests may have none). Only them: the Spike2 marker channels
@@ -918,7 +960,9 @@ class BreathingTabMixin:
             else:
                 self._run_breathing(tune=True)
         else:
-            self._refresh_breathing_tab()
+            # Opening the tab: the figure is drawn again only if what it
+            # shows changed while the tab was away.
+            self._refresh_breathing_tab(reuse=True)
 
     def _breathing_coupling(self: ECGApp, res: "Optional[resp.Breaths]",
                             review: "Sequence[dict]", later: bool
@@ -973,9 +1017,11 @@ class BreathingTabMixin:
                 text=unit + (f"\nHR lags {lag:+.0f} s (r {cp.lag_r:.2f})"
                              if cp is not None and np.isfinite(lag) else ""))
 
-    def _refresh_breathing_tab(self: ECGApp, quick: bool = False) -> None:
+    def _refresh_breathing_tab(self: ECGApp, quick: bool = False,
+                               reuse: bool = False) -> None:
         """The tiles, the review bar and the figure. *quick* (after an edit
-        or a decision): the coupling tile follows a moment later."""
+        or a decision): the coupling tile follows a moment later. *reuse*:
+        the figure is kept when it already shows the same (see _draw_breathing)."""
         if not hasattr(self, "lbl_br_status"):
             return
         state = self._breathing_state()
@@ -1039,7 +1085,7 @@ class BreathingTabMixin:
                   + ("  ·  ⚠ found on earlier peaks: Find breaths again" if stale else "")
                   if res.n else "; ".join(res.notes) or "No breath found."),
             text_color=ORANGE if stale or not res.n else MUTED)
-        self._draw_breathing()
+        self._draw_breathing(reuse=reuse)
 
     # ── the views ─────────────────────────────────────────────────
 
@@ -1049,7 +1095,10 @@ class BreathingTabMixin:
             self.br_views.set(which)
         self._draw_breathing()
 
-    def _draw_breathing(self: ECGApp) -> None:
+    def _draw_breathing(self: ECGApp, reuse: bool = False) -> None:
+        """Draw the view. *reuse* (the tab opened): not drawn again when the
+        figure already shows the same thing, the whole figure was otherwise
+        laid out and rendered again at each visit of the tab."""
         res = self._breathing_current()
         x = self.signal.raw
         if res is None or x is None:
@@ -1093,10 +1142,18 @@ class BreathingTabMixin:
         cur = self._breathing_cand()
         ev = _events(self)
         edits = list(self._breathing_edits())
-        self._slots["breathing"].update(
-            lambda fig: draw_breathing(fig, res, np.asarray(x), fs, t0, view, rp, which,
-                                       review, cur, ev, edits, rate_span, show_median,
-                                       er, er_msg, width))
+        slot = self._slots["breathing"]
+        key = _figure_key(res, x, fs, t0, view, rp, which, review, cur, ev, edits,
+                          rate_span, show_median, er, er_msg, width, th.PLOT)
+        last = getattr(self, "_br_drawn", None)
+        if (reuse and last is not None and last[0] is slot
+                and slot._draw_fn is last[1] and last[2] == key):
+            return
+        fn = (lambda fig: draw_breathing(fig, res, np.asarray(x), fs, t0, view, rp, which,
+                                         review, cur, ev, edits, rate_span, show_median,
+                                         er, er_msg, width))
+        self._br_drawn = (slot, fn, key)
+        slot.update(fn)
 
     # ── Around events ─────────────────────────────────────────────
 

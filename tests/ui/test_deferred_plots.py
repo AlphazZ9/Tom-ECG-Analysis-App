@@ -1,6 +1,7 @@
 """A plot on a hidden tab draws when its tab is shown, or when flushed."""
 from __future__ import annotations
 
+import time
 import tkinter as tk
 
 import pytest
@@ -41,7 +42,10 @@ def test_a_hidden_slot_draws_when_shown(shown_root):
     shown_root.update()
     assert calls == []                      # nobody can see it: not drawn yet
     page.pack(fill="both", expand=True)     # its tab is shown
-    shown_root.update()
+    end = time.monotonic() + 0.4            # drawn once its layout has settled
+    while time.monotonic() < end and not calls:
+        shown_root.update()
+        time.sleep(0.01)
     assert len(calls) >= 1
     n = len(calls)
     slot.flush()                            # nothing left to draw
@@ -61,3 +65,67 @@ def test_a_shown_slot_draws_at_once(shown_root):
     calls = []
     slot.update(lambda fig: calls.append(fig.add_subplot(111)))
     assert len(calls) == 1
+
+
+def test_a_tab_shown_again_renders_its_new_figure_once(shown_root, monkeypatch):
+    """A slot on a page shown again was drawn at once on <Map>, rendered,
+    then resized and rendered again (and its figure laid out twice): each
+    figure of a tab opened after Analyze all was rendered twice."""
+    from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+    page, slot = _slot_in(shown_root, shown=True)
+    page.pack_forget()                        # its tab hidden
+    shown_root.geometry("460x340")            # and the window resized meanwhile
+    shown_root.update()
+    calls, renders = [], []
+    real = FigureCanvasTkAgg.draw
+
+    def counted(canvas):
+        if canvas is slot.canvas:
+            renders.append(1)
+        return real(canvas)
+    monkeypatch.setattr(FigureCanvasTkAgg, "draw", counted)
+    slot.update(lambda fig: calls.append(fig.add_subplot(111)))
+    shown_root.update()
+    assert calls == [] and renders == []      # hidden: nothing drawn yet
+    page.pack(fill="both", expand=True)       # shown again
+    end = time.monotonic() + 0.8              # the slot's own fits (80 ms) included
+    while time.monotonic() < end:
+        shown_root.update()
+        time.sleep(0.01)
+    assert len(calls) == 1                    # laid out once...
+    assert len(renders) == 1                  # ... and rendered once
+    w = slot.canvas.get_tk_widget()
+    fw, fh = slot.fig.get_size_inches() * slot.fig.dpi
+    assert abs(fw - w.winfo_width()) < 3 and abs(fh - w.winfo_height()) < 3
+    shown_root.geometry("400x300")
+
+
+def test_one_wheel_handler_per_window_whatever_the_canvases(shown_root):
+    """Matplotlib added a <MouseWheel> and a <Destroy> handler on the window
+    for each canvas: every wheel notch ran one per canvas (45 in the app)."""
+    page, _slot = _slot_in(shown_root, shown=True)
+    for _ in range(5):
+        CanvasSlot(page, 2, 1, toolbar=False)
+    shown_root.update()
+    assert len(shown_root.bind("<MouseWheel>").strip().splitlines()) == 1
+    assert len(shown_root.bind("<Destroy>").strip().splitlines()) == 1
+
+
+def test_the_wheel_still_reaches_matplotlib_on_the_canvas_under_it(shown_root):
+    page, slot = _slot_in(shown_root, shown=True)
+    other = CanvasSlot(page, 2, 1, toolbar=False)
+    shown_root.update()
+    seen = []
+    slot.canvas.mpl_connect("scroll_event", lambda e: seen.append(("slot", e.step)))
+    other.canvas.mpl_connect("scroll_event", lambda e: seen.append(("other", e.step)))
+    w = slot.canvas.get_tk_widget()
+    x = w.winfo_rootx() + w.winfo_width() // 2
+    y = w.winfo_rooty() + w.winfo_height() // 2
+    shown_root.event_generate("<Motion>", warp=True, x=x - shown_root.winfo_rootx(),
+                              y=y - shown_root.winfo_rooty())
+    shown_root.update()
+    if w.winfo_containing(x, y) is not w:
+        pytest.skip("pointer not over the canvas (window off screen)")
+    w.event_generate("<MouseWheel>", delta=120, x=5, y=5, rootx=x, rooty=y)
+    shown_root.update()
+    assert seen == [("slot", 1.0)]

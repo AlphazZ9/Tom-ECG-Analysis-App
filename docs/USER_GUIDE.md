@@ -502,7 +502,9 @@ and **Figures…** follows the same layout. The Y range is fitted to 99 % of the
 values (a missed beat or an artifact no longer squashes the rest): points
 beyond it are counted in the corner ("1 point off scale"), and the Y-scale
 bar's **Auto** shows every point. Zooming (wheel or Y-scale bar) keeps the
-panels' size. The Poincaré view draws the
+panels' size. While you scroll a page with the wheel, a plot that comes under
+the pointer does not stop the scroll: it zooms once the wheel has rested
+(0.4 s). The Poincaré view draws the
 segments side by side on the same square axes (identity line, centre, SD1 / SD2
 ellipse; only successive valid pairs; at 1 kHz the points are jittered ± half a
 sample for display only). **Export** (the Results card, once ▶ Compare has run): **Excel…** writes a

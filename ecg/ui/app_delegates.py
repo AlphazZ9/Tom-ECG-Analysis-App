@@ -217,9 +217,18 @@ class DelegatesMixin:
         # subject are never clipped; the whole name is in the hover tip.
         # Measured in the font the label really draws with (CTk gives Tk
         # its size in pixels, scaled), not the theme's tuple (points).
-        font = tkfont.Font(font=self.lbl_topbar_file._label.cget("font"))  # type: ignore[union-attr]
-        room = int(FILE_CHIP_TEXT_W * THEME.font_scale) - font.measure(suffix)
-        text = middle_ellipsis(text, lambda t: font.measure(t) <= room) + suffix
+        # Runs twice a second (the shell tick): the cut name is kept for its
+        # inputs, a Tk font and some twenty measures were made each time.
+        spec = self.lbl_topbar_file._label.cget("font")  # type: ignore[union-attr]
+        key = (str(spec), text, suffix, THEME.font_scale)
+        cached = getattr(self, "_topbar_file_fit", None)
+        if cached is not None and cached[0] == key:
+            text = cached[1]
+        else:
+            font = tkfont.Font(font=spec)
+            room = int(FILE_CHIP_TEXT_W * THEME.font_scale) - font.measure(suffix)
+            text = middle_ellipsis(text, lambda t: font.measure(t) <= room) + suffix
+            self._topbar_file_fit = (key, text)
         if self.lbl_topbar_file.cget("text") != text:  # type: ignore[union-attr]
             self.lbl_topbar_file.configure(text=text)  # type: ignore[union-attr]
 

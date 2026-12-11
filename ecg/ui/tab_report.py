@@ -290,13 +290,19 @@ class TabReportMixin:
         tick = self._report_include_ticks.get(REPORT_BREATHING)
         if tick is not None:
             can = state != NOT_COMPUTED
-            tick.configure(state="normal" if can else "disabled",
-                           border_color=(getattr(tick, "_ecg_border", BORDER2) if can
-                                         else HAIRLINE))
-            if included and can:
-                tick.select()
-            else:
-                tick.deselect()
+            # Only what changed: this runs twice a second, and each configure
+            # or select redraws the box (a hitch in a scroll on Windows).
+            look = ("normal" if can else "disabled",
+                    getattr(tick, "_ecg_border", BORDER2) if can else HAIRLINE)
+            if getattr(tick, "_ecg_look", None) != look:
+                tick.configure(state=look[0], border_color=look[1])
+                tick._ecg_look = look
+            on = bool(included and can)
+            if bool(tick.get()) != on:
+                if on:
+                    tick.select()
+                else:
+                    tick.deselect()
 
     def _refresh_report(self: ECGApp, force: bool = False) -> None:
         """Bring the tab up to date when it is the one on screen (*force*: in
