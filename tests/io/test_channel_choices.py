@@ -53,3 +53,8 @@ def test_matlab_variables_are_listed_without_the_time_vector(tmp_path):
     assert names[0] == "ECG_lead"
     by = {c["name"]: c for c in out}
     assert by["Resp"]["analysable"] and not by["Empty"]["analysable"]
+
+
+def test_a_channel_that_cannot_be_read_is_greyed_out_not_fatal():
+    e = loaders._channel_entry("Broken", 2000.0, 2000 * 60, [])
+    assert not e["analysable"] and e["reason"] == "could not be read"

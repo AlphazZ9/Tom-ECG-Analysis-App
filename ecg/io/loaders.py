@@ -737,6 +737,8 @@ def _channel_entry(name: str, fs: "Optional[float]", n: int,
         reason = f"too short ({dur:.1f} s)"
     elif dur is None and n < 200:
         reason = "too short"
+    elif not probes:
+        reason = "could not be read"
     else:
         reasons = [_probe_reason(x) for x in probes]
         if all(reasons):
