@@ -108,7 +108,10 @@ the one that looks like an ECG is marked and ticked first, or the channel
 chosen last when the file has it); the others are greyed out with the
 reason (an empty input that only shows a few ADC steps of noise, a flat
 channel, under 5 s). A file with a single analysable channel takes it
-without asking, and a restored session keeps its own channel. The
+without asking, and a restored session keeps its own channel. To skip the
+question, turn on **Open the most ECG-like channel directly** in
+Parameters (File & Subject): the channel that looks like an ECG then opens
+at once (the list is still shown when none does). The
 **Recording sheet** (click the file chip in the header) shows the channel
 and sampling rate (editable if auto-detection guesses wrong; it opens by
 itself when the rate is not found in the file); **Choose…** beside Channel

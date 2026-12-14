@@ -27,5 +27,6 @@ if sys.platform == "darwin":
 def _analyze_all_prefs_in_tmp(tmp_path, monkeypatch):
     """What Analyze all includes (a preference file in the home folder):
     never read from or written to the real one by a test."""
-    from ecg.io import analyze_all_prefs
+    from ecg.io import analyze_all_prefs, channel_prefs
     monkeypatch.setattr(analyze_all_prefs, "PREFS_PATH", tmp_path / "analyze_all.json")
+    monkeypatch.setattr(channel_prefs, "PREFS_PATH", tmp_path / "channel_choice.json")

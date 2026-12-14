@@ -34,11 +34,13 @@ from ecg.ui.ml_examples import NO_MODEL_STATUS, out_of_range_status
 from ecg.io.loaders import (
     list_channel_choices, load_mat_signal, read_spike2_marker_codes, read_spike2_markers,
 )
+from ecg.io import channel_prefs
 from ecg.io.db import _DB_AVAILABLE, get_notes
 from ecg.io.subject_name import (
     DEFAULT_SUBJECT, is_default_subject, subject_from_filename,
 )
 from ecg.ui.app_async import recording_changed
+from ecg.ui.channel_dialog import ECG_LIKE_SCORE
 from ecg.ui.session_controller import pending_template_info_text
 from ecg.ui.theme import BLUE, GREEN, LIGHT, MUTED, ORANGE, RED, nk
 from ecg.ui.tab_keys import TAB_DETECTION
@@ -55,6 +57,9 @@ class SignalController:
         # The file whose channel the user chose (ChannelChoiceDialog): no
         # channel name is assumed, the first load of a file asks for one.
         self._channel_chosen_for: Optional[str] = None
+        # Shown on the status line once the raw signal of a channel opened
+        # without asking (channel_prefs) is loaded.
+        self._auto_channel_note: str = ""
 
     # ── Channel choice ───────────────────────────────────────────────────
 
@@ -75,12 +80,15 @@ class SignalController:
         except Exception as exc:
             log.debug("Could not update channel entry: %s", exc)
 
-    def choose_channel(self, on_chosen: "Callable[[str], None]") -> None:
+    def choose_channel(self, on_chosen: "Callable[[str], None]",
+                       always_ask: bool = False) -> None:
         """List the open file's channels in the background, then let the
         user pick the one to analyse; *on_chosen(name)* once picked (the
         Channel field then holds it). A file with a single analysable
         channel takes it without asking; with none, nothing is loaded and
-        the reason is shown."""
+        the reason is shown. With "Open the most ECG-like channel directly"
+        (Parameters) the top channel is taken when it looks like an ECG;
+        *always_ask* (Choose…) shows the list anyway."""
         path = self.app.signal.filepath
         if not path:
             return
@@ -108,8 +116,17 @@ class SignalController:
                     f"No channel of {name} can be analysed.\n\n{lines or '  (no signal channel)'}",
                     parent=self.app)
                 return
-            if len(ok) == 1:
+            if len(ok) == 1 and not always_ask:
                 log.info("%s: only analysable channel %r taken", name, ok[0]["name"])
+                _take(ok[0]["name"])
+                return
+            if not always_ask and channel_prefs.open_most_ecg_like() \
+                    and ok[0].get("ecg_score", 0.0) >= ECG_LIKE_SCORE:
+                log.info("%s: most ECG-like channel %r opened (preference)",
+                         name, ok[0]["name"])
+                self._auto_channel_note = (
+                    f"Channel {ok[0]['name']} opened (looks most like an ECG) — "
+                    "Choose… beside Channel to change")
                 _take(ok[0]["name"])
                 return
 
@@ -158,7 +175,7 @@ class SignalController:
                 return
             self.load_path(path, channel=ch)
 
-        self.choose_channel(_chosen)
+        self.choose_channel(_chosen, always_ask=True)
 
     @staticmethod
     def compute_preview_bundle(
@@ -710,8 +727,10 @@ class SignalController:
             gap_note = (f"{gap_note}, marked as noise: no peak or result is taken "
                         "from them  ·  ")
             log.warning("%s: %s", self.app.signal.filepath, gap_note)
+        auto_note, self._auto_channel_note = self._auto_channel_note, ""
+        auto_note = f"{auto_note}  ·  " if auto_note else ""
         self.app._set_status(
-            f"{gap_note}{kept}Raw signal loaded — {dur:.0f} s  |  {fs} Hz  "
+            f"{gap_note}{kept}{auto_note}Raw signal loaded — {dur:.0f} s  |  {fs} Hz  "
             "→ click Detect Peaks to filter and find R-peaks.",
             ORANGE if (kept or gap_note) else BLUE)
         self.app.tabs.set(TAB_DETECTION)
