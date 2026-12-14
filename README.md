@@ -101,7 +101,7 @@ Security > Open Anyway*. Step-by-step help:
 
 1. [Launch the app](docs/USER_GUIDE.md#launching-the-app) and
    [load a recording](docs/USER_GUIDE.md#loading-a-recording) (`.smr` or `.mat`
-   file, choose the ECG channel).
+   file, then choose the channel to analyse).
 2. [Detect the R peaks](docs/USER_GUIDE.md#r-peak-detection) and
    [check the detection](docs/USER_GUIDE.md#reading-the-detection-view):
    correct missed or extra beats, review artifacts, mark the stretches too

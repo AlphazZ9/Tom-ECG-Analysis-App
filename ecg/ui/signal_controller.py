@@ -31,7 +31,9 @@ from ecg.core.ml_detector import (
     rate_outside_training, recording_rate_bpm, training_rate_range,
 )
 from ecg.ui.ml_examples import NO_MODEL_STATUS, out_of_range_status
-from ecg.io.loaders import load_mat_signal, read_spike2_marker_codes, read_spike2_markers
+from ecg.io.loaders import (
+    list_channel_choices, load_mat_signal, read_spike2_marker_codes, read_spike2_markers,
+)
 from ecg.io.db import _DB_AVAILABLE, get_notes
 from ecg.io.subject_name import (
     DEFAULT_SUBJECT, is_default_subject, subject_from_filename,
@@ -50,6 +52,113 @@ log = logging.getLogger("ecg")
 class SignalController:
     def __init__(self, app: "ECGApp") -> None:
         self.app = app
+        # The file whose channel the user chose (ChannelChoiceDialog): no
+        # channel name is assumed, the first load of a file asks for one.
+        self._channel_chosen_for: Optional[str] = None
+
+    # ── Channel choice ───────────────────────────────────────────────────
+
+    def needs_channel_choice(self) -> bool:
+        """True while the open file's channel has not been chosen: neither
+        picked in the dialog nor restored from a saved session."""
+        path = self.app.signal.filepath
+        return bool(path) and self.app.signal.channel is None \
+            and self._channel_chosen_for != path
+
+    def _set_channel_entry(self, name: str) -> None:
+        ent = getattr(self.app, "ent_channel", None)
+        if ent is None:
+            return
+        try:
+            ent.delete(0, "end")
+            ent.insert(0, name)
+        except Exception as exc:
+            log.debug("Could not update channel entry: %s", exc)
+
+    def choose_channel(self, on_chosen: "Callable[[str], None]") -> None:
+        """List the open file's channels in the background, then let the
+        user pick the one to analyse; *on_chosen(name)* once picked (the
+        Channel field then holds it). A file with a single analysable
+        channel takes it without asking; with none, nothing is loaded and
+        the reason is shown."""
+        path = self.app.signal.filepath
+        if not path:
+            return
+        gen = getattr(self.app, "_generation", 0)
+        name = os.path.basename(path)
+
+        def _done(choices: "list[dict]") -> None:
+            if recording_changed(self.app, gen, "Channel list") \
+                    or self.app.signal.filepath != path:
+                return
+            ok = [c for c in choices if c.get("analysable")]
+
+            def _take(ch: str) -> None:
+                if self.app.signal.filepath != path:
+                    return
+                self._channel_chosen_for = path
+                self._set_channel_entry(ch)
+                on_chosen(ch)
+
+            if not ok:
+                lines = "\n".join(f"  • {c['name']}: {c.get('reason')}" for c in choices)
+                self.app._set_status(f"{name}: no channel can be analysed", RED)
+                messagebox.showerror(
+                    "No analysable channel",
+                    f"No channel of {name} can be analysed.\n\n{lines or '  (no signal channel)'}",
+                    parent=self.app)
+                return
+            if len(ok) == 1:
+                log.info("%s: only analysable channel %r taken", name, ok[0]["name"])
+                _take(ok[0]["name"])
+                return
+
+            def _cancel() -> None:
+                self.app._set_status(
+                    f"No channel chosen for {name} — click Choose… beside Channel "
+                    "to pick one", ORANGE)
+
+            from ecg.ui.channel_dialog import ChannelChoiceDialog
+            current = ""
+            ent = getattr(self.app, "ent_channel", None)
+            if ent is not None:
+                try:
+                    current = ent.get()
+                except Exception:
+                    current = ""
+            ChannelChoiceDialog(self.app, name, choices, on_choose=_take,
+                                on_cancel=_cancel, current=current)
+
+        self.app._start_async(
+            self.app.btn_preview, "Reading…", f"Reading the channels of {name}…",
+            lambda: list_channel_choices(path), _done, pass_result=True,
+        )
+
+    def change_channel(self) -> None:
+        """Choose… beside Channel: pick another channel of the open file and
+        load it in place of the current one (its peaks and results are
+        dropped, after a confirmation when there are any)."""
+        path = self.app.signal.filepath
+        if not path:
+            messagebox.showwarning("No file", "Open a recording first.", parent=self.app)
+            return
+
+        def _chosen(ch: str) -> None:
+            if ch == self.app.signal.channel and self.app.signal.raw is not None:
+                return
+            has_work = (self.app.detection.rpeaks_ok is not None
+                        or self.app.analysis.results is not None)
+            if has_work and not messagebox.askyesno(
+                    "Change channel",
+                    f"Load channel {ch} in place of {self.app.signal.channel}?\n\n"
+                    "The peaks and results of the current channel are cleared "
+                    "(a saved session is kept until you save again).",
+                    parent=self.app):
+                self._set_channel_entry(self.app.signal.channel or "")
+                return
+            self.load_path(path, channel=ch)
+
+        self.choose_channel(_chosen)
 
     @staticmethod
     def compute_preview_bundle(
@@ -417,6 +526,9 @@ class SignalController:
         """
         if not self.app.signal.filepath:
             return
+        if self.needs_channel_choice():
+            self.choose_channel(lambda _ch: self.load_raw_only())
+            return
         params = self.app._snapshot_params()
         # The recording this load is for: a result landing on another one
         # is dropped (see recording_changed).
@@ -635,6 +747,9 @@ class SignalController:
             # the user still has to trigger detection once a file is
             # chosen, same as clicking Detect Peaks by hand.
             self.app._open_file()
+            return
+        if self.needs_channel_choice():
+            self.choose_channel(lambda _ch: self.preview(then_analyze))
             return
         # Snapshot widget values on the main thread before spawning background work.
         params = self.app._snapshot_params()
@@ -1182,7 +1297,11 @@ class SignalController:
         if self.app.ui.filter_preview_on:
             self.app._draw_detail()
 
-    def load_path(self, path: str) -> None:
+    def load_path(self, path: str, channel: "Optional[str]" = None) -> None:
+        """Open *path*: restore its saved session (asked), else load its raw
+        signal once the user has chosen the channel. *channel* (Choose…
+        beside Channel on the open file): load that channel directly, no
+        session restore and no channel question."""
         # A job is running on the current recording: refuse before resetting
         # anything. Resetting now would put this file's name on the old
         # file's data (the job's result lands afterwards), and this file's
@@ -1201,6 +1320,9 @@ class SignalController:
         # from the previous recording.
         self.reset_for_new_file()
         self.app.signal.filepath = path
+        self._channel_chosen_for = path if channel else None
+        if channel:
+            self._set_channel_entry(channel)
         self.app.session.recording_notes = get_notes(path) if _DB_AVAILABLE else ""
         # Mirrors recording_notes above: the registry is the authoritative
         # source (also backs the ML training dialog's file list), the
@@ -1215,6 +1337,9 @@ class SignalController:
         # then restores its own (apply_recording_fields).
         self.autofill_subject_from_name(path)
         self.app._add_recent(path)
+        if channel:
+            self.load_raw_only()
+            return
         # ── Try to restore a previously saved session ───────────────
         # Fully async now (including the session-file check itself) --
         # try_restore_session decides on its own, once the check completes,
