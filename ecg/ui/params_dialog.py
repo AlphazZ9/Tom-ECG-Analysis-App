@@ -18,7 +18,7 @@ from ecg.ui.theme import (
 )
 from ecg.ui.theme import combo_style, input_style
 from ecg.ui.theme import button_style
-from ecg.io import analyze_all_prefs
+from ecg.io import analyze_all_prefs, channel_prefs
 
 log = logging.getLogger("ecg")
 
@@ -88,6 +88,22 @@ class ParamsDialogMixin:
         f0 = _sec("File & Subject", BLUE_DARK)
         dlg_channel = _row_entry(f0, "Channel name",    "ent_channel")
         dlg_subject = _row_entry(f0, "Subject ID",      "ent_subject")
+        # When a file opens: ask which channel to analyse (default), or open
+        # the one that looks most like an ECG (Choose... still changes it).
+        dlg_auto_ch = ctk.CTkSwitch(f0, text="Open the most ECG-like channel directly",
+                                    font=FONT_LABEL, text_color=MUTED,
+                                    progress_color=BLUE, button_color=BORDER2)
+        if channel_prefs.open_most_ecg_like():
+            dlg_auto_ch.select()
+        dlg_auto_ch.pack(**px, anchor="w", pady=(SPACE_S, SPACE_XS))
+        ctk.CTkLabel(
+            f0,
+            text="Off: the channels are listed each time a file opens. On: the channel "
+                 "that looks like an ECG is opened without asking (asked when none does); "
+                 "Choose… beside Channel loads another one.",
+            font=FONT_KPI_LABEL, text_color=LIGHT,
+            anchor="w", wraplength=480, justify="left",
+        ).pack(**px, pady=(0, SPACE_S), fill="x")
         ctk.CTkFrame(f0, height=6, fg_color="transparent").pack()
 
         # ── SIGNAL ────────────────────────────────────────────────────────
@@ -245,6 +261,11 @@ class ParamsDialogMixin:
 
             self._on_filtering_toggle()
             self._on_show_raw_toggle()
+            if not channel_prefs.save({"open_most_ecg_like": bool(dlg_auto_ch.get())}):
+                self._set_status("Parameters applied — the channel choice could not be "
+                                 "saved (see the log)", ORANGE)
+                win.destroy()
+                return
             if not analyze_all_prefs.save({k: bool(sw.get()) for k, sw in dlg_aa.items()}):
                 self._set_status("Parameters applied — what Analyze all includes could "
                                  "not be saved (see the log)", ORANGE)

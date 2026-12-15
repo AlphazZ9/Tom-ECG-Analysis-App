@@ -1060,7 +1060,7 @@
    "basis_n": "None",
    "basis_total": "None",
    "state": "up to date",
-   "value": 333.3
+   "value": "inf"
   },
   "rr.rr_min_ms": {
    "basis_n": "None",

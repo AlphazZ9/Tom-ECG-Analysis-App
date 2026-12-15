@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 import numpy as np
 import pandas as pd
@@ -691,6 +691,132 @@ def list_channels(filepath: str) -> str:
     if not flat:
         lines.append("  (no waveform channels found — minimum 100 samples)")
     return "\n".join(lines)
+
+
+# ════════════════════════════════════════════════════════════
+#  CHANNEL CHOICE (offered when a file is opened)
+# ════════════════════════════════════════════════════════════
+# No channel name is assumed: the file's channels are listed with what can be
+# analysed in each, and the user picks one.  A channel is analysable when it
+# holds a waveform of at least MIN_ANALYSABLE_S seconds that is not empty:
+# an unconnected Spike2 input only toggles a few ADC steps (11-15 distinct
+# levels over 20 s on Tom's recordings), a signal has many more.
+
+MIN_ANALYSABLE_S = 5.0
+_MIN_LEVELS = 32          # distinct values in a probe window: fewer = empty input
+_PROBE_S = 20.0
+
+
+def _probe_reason(x: np.ndarray) -> str:
+    """Why *x* (a probe window) cannot be analysed, or "" when it can."""
+    if x.size == 0:
+        return "no samples"
+    x = x[np.isfinite(x)]
+    if x.size == 0:
+        return "no valid samples"
+    if float(np.std(x)) == 0.0:
+        return "flat"
+    if len(np.unique(x)) < _MIN_LEVELS:
+        return "empty input (noise of a few ADC steps)"
+    return ""
+
+
+def _probe_starts(n: int, fs: float) -> "list[int]":
+    """Starts of the probe windows: 10 min in (as for the ECG-likeness), the
+    middle and the start of the recording."""
+    w = int(_PROBE_S * fs)
+    last = max(0, n - w)
+    return sorted({min(int(600 * fs), last), last // 2, 0})
+
+
+def _channel_entry(name: str, fs: "Optional[float]", n: int,
+                   probes: "list[np.ndarray]") -> dict:
+    dur = n / fs if fs else None
+    reason = ""
+    if dur is not None and dur < MIN_ANALYSABLE_S:
+        reason = f"too short ({dur:.1f} s)"
+    elif dur is None and n < 200:
+        reason = "too short"
+    elif not probes:
+        reason = "could not be read"
+    else:
+        reasons = [_probe_reason(x) for x in probes]
+        if all(reasons):
+            reason = reasons[0]
+    score = 0.0
+    if not reason and fs:
+        for x in probes:
+            try:
+                score = max(score, _ecg_likeness(np.asarray(x, dtype=np.float64), fs))
+            except Exception as exc:
+                log.debug("ECG-likeness of %r not computed: %s", name, exc)
+    return {"name": name, "fs": fs, "n": n, "duration_s": dur,
+            "analysable": not reason, "reason": reason, "ecg_score": round(score, 1)}
+
+
+def _ordered(entries: "list[dict]") -> "list[dict]":
+    """Analysable channels first, the most ECG-like on top, then by name."""
+    return sorted(entries, key=lambda e: (not e["analysable"], -e["ecg_score"],
+                                          e["name"].lower()))
+
+
+def _spike2_channel_choices(filepath: str) -> "list[dict]":
+    reader = _spike2_reader(filepath)
+    out = []
+    for c in _spike2_channels(reader):
+        w = int(_PROBE_S * c["fs"])
+        probes = []
+        for i0 in _probe_starts(c["n"], c["fs"]):
+            try:
+                probes.append(_spike2_read(reader, c, i0, min(c["n"], i0 + w)))
+            except Exception as exc:
+                log.debug("Spike2 channel %r not probed: %s", c["name"], exc)
+        out.append(_channel_entry(c["name"], c["fs"], c["n"], probes))
+    return out
+
+
+def _mat_channel_choices(flat: "dict[str, np.ndarray]", fs_of: "Callable[[str], Optional[float]]"
+                         ) -> "list[dict]":
+    out = []
+    for name, arr in flat.items():
+        if arr.dtype.kind not in "fiu" or arr.ndim != 1:
+            continue
+        if len(arr) < 100:
+            continue    # a scalar or a short setting (fs, gain...), not a signal
+        x = arr.astype(np.float64, copy=False)
+        diff = np.diff(x[:500])
+        if np.mean(diff) != 0 and np.std(diff) / abs(np.mean(diff)) < 0.001:
+            continue    # monotone ramp = a time vector, not a signal
+        try:
+            fs = fs_of(_base_key(name))
+        except Exception:
+            fs = None
+        w = int(_PROBE_S * fs) if fs else 20000
+        probes = [x[i0:i0 + w] for i0 in _probe_starts(len(x), fs or 1000.0)]
+        out.append(_channel_entry(name, fs, len(x), probes))
+    return out
+
+
+def list_channel_choices(filepath: str) -> "list[dict]":
+    """Every signal channel of the file, ordered for a choice: the analysable
+    ones first (the most ECG-like on top), then those that cannot be analysed
+    with the reason.  Each entry: name, fs (Hz, None when the file does not
+    say), n (samples), duration_s, analysable, reason, ecg_score (0 = does not
+    look like a mouse ECG).  Reads the file only (safe off the main thread)."""
+    if is_spike2_file(filepath):
+        return _ordered(_spike2_channel_choices(filepath))
+    try:
+        raw = scipy.io.loadmat(filepath, squeeze_me=True, struct_as_record=False)
+        return _ordered(_mat_channel_choices(
+            _flatten_mat_dict(raw), lambda k: _detect_fs_from_mat(raw, k)))
+    except NotImplementedError:
+        pass  # v7.3 HDF5
+    if not H5_AVAILABLE or h5py is None:
+        raise ImportError("MATLAB v7.3 (HDF5) file detected — h5py is required.\n"
+                          "Run:  pip install h5py")
+    with h5py.File(filepath, "r") as f:
+        return _ordered(_mat_channel_choices(
+            _flatten_hdf5_file_obj(f), lambda k: _detect_fs_from_hdf5_obj(f, k)))
 
 
 # ════════════════════════════════════════════════════════════

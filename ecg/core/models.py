@@ -300,7 +300,7 @@ class FilterParams:
     Note: ``notch_filter`` is named with a suffix to avoid shadowing the
     module-level ``notch()`` function in callers.
     """
-    channel:      str   = "ECG"
+    channel:      str   = ""      # no name assumed: chosen when a file opens
     fs:           int   = MouseECG.FS_DEFAULT
     t_start:      float = 0.0
     t_end:        float = 0.0
@@ -356,7 +356,7 @@ class FilterParams:
         # Accept both "notch" (session/prepare_signal key) and "notch_filter"
         notch_val = d.get("notch_filter", d.get("notch", False))
         return cls(
-            channel      = str(  d.get("channel",      "ECG")),
+            channel      = str(  d.get("channel",      "")),
             fs           = int(  d.get("fs",            MouseECG.FS_DEFAULT)),
             t_start      = float(d.get("t_start",       0.0)),
             t_end        = float(d.get("t_end",         0.0)),
@@ -384,7 +384,7 @@ class FilterParams:
         # backward compatibility; only the UI-facing widget was renamed).
         no_filter = not bool(app.sw_filtering.get())
         return cls(
-            channel      = app.ent_channel.get().strip() or "ECG",  # type: ignore[union-attr]
+            channel      = app.ent_channel.get().strip(),  # type: ignore[union-attr]
             fs           = int(app._safe_float(app.ent_fs, MouseECG.FS_DEFAULT)),
             t_start      = app._safe_float(app.ent_t_start, 0.0),
             t_end        = app._safe_float(app.ent_t_end,   0.0),

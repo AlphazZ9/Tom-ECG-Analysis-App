@@ -140,15 +140,16 @@ class HeaderMenusMixin:
         g.pack(fill="x")
         g.grid_columnconfigure((0, 1), weight=1, uniform="sheet")
 
-        # Channel, with the list of the file's channels beside it.
-        ch = self._sheet_entry(g, 0, 0, "Channel", "channel", "ECG")
+        # Channel (no name assumed: chosen when a file opens), with the
+        # choice of another channel of the open file beside it.
+        ch = self._sheet_entry(g, 0, 0, "Channel", "channel", "")
         ch.pack_configure(side="left", fill="x", expand=True)
         ch.configure(width=_SHEET_ENTRY_W - 60)
         ctk.CTkButton(
             ch.master,
-            text="List…",
-            width=54,
-            command=self._show_channels,
+            text="Choose…",
+            width=70,
+            command=lambda: self.signal_ctrl.change_channel(),
             **button_style("secondary"),
         ).pack(side="left", padx=(SPACE_XS, 0))
         # Sampling rate, with where it came from (file or entered) under it.
