@@ -188,7 +188,7 @@ class TestDetectPeaksWavelet:
         tol = int(0.005 * fs)
         matched = match_recall(peaks, true_peaks, tol)
         # Its composite-score floor used to drop the low tail of a population
-        # of true beats (~10 % of them); a beat-shaped candidate is now kept.
+        # of true beats (~10 % of them); a candidate with beat energy is now kept.
         assert matched == len(true_peaks)
         assert len(peaks) == matched, "no false-positive peaks expected on a clean signal"
         assert len(proms) == len(peaks)
@@ -203,6 +203,18 @@ class TestDetectPeaksWavelet:
         tol = int(0.005 * fs)
         assert match_recall(peaks, true_peaks, tol) == len(true_peaks)
         assert len(peaks) == len(true_peaks)
+
+    def test_snap_keeps_the_r_not_the_steep_rebound_after_s(self):
+        # A beat of a real 1 kHz recording: R at 26, a deep S, then a steep
+        # rebound to a lower peak at 33. Picking the steepest upstroke among
+        # peaks >= 50 % of the highest took the rebound, whose low prominence
+        # then failed the threshold (up to 28 % of the beats lost).
+        from ecg.core.detection import _snap_to_r
+        sig = np.zeros(60)
+        sig[20:38] = [-0.4, -0.9, -1.8, -0.5, -0.1, 2.7, 4.4, 1.8, -1.9, -6.1,
+                      -2.7, 0.4, 2.4, 3.0, 2.0, 1.0, 0.3, 0.0]
+        assert _snap_to_r(28, sig, 1000.0, 10) == 33              # shared default
+        assert _snap_to_r(28, sig, 1000.0, 10, competitive_frac=1.0) == 26
 
     def test_dominant_energy_peaks_drops_the_weak_neighbour_only(self):
         from ecg.core.detection import _dominant_energy_peaks
