@@ -8,8 +8,10 @@ recording, read by the Group tab.
 Sheets (each keyed by subject and file; adding a recording again replaces
 its lines in every sheet it writes, never in the others):
 
-* ``Animals``: subject, sex, group (free text, set in the Group tab), use
-  (left out of every analysis when false) and file -- the list of animals.
+* ``Animals``: subject, sex, group (free text, set in the Group tab),
+  condition (free text: the condition of this recording when one animal is
+  recorded in several, e.g. two drugs; set in the Group tab), use (left out
+  of every analysis when false) and file -- the list of animals.
 * ``Group``: the Compare segments row (ecg.io.group_table), unchanged.
 * ``Whole``: the whole-recording metrics, one column per metric.
 * ``TimeCourse``: the valid RR intervals summed in TC_BIN_S bins (count,
@@ -56,6 +58,8 @@ SHEET_EVENTS = "Events"
 # The order of the sheets in the workbook.
 SHEETS = (SHEET_ANIMALS, SHEET_SEGMENTS, SHEET_WHOLE, SHEET_TIME, SHEET_ANNOT, SHEET_EVENTS)
 KEY = ("subject", "file")
+# The columns of the Animals sheet, in order.
+ANIMAL_COLUMNS = ("subject", "sex", "group", "condition", "use", "file")
 EXCEL_MAX_ROWS = 1_048_576          # rows of an Excel sheet, header included
 
 # Fine bin of the TimeCourse sheet (s): a coarse bin of the Group tab takes
@@ -98,11 +102,15 @@ def read_sheets(path: str, only: "Optional[Sequence[str]]" = None) -> "dict[str,
     just those of the sheets (the ones the workbook has), for a reader that
     needs a few -- the TimeCourse sheet of a big table takes most of the
     time to read; never written back."""
+    # Only an empty cell is missing: a condition, a group or a subject typed
+    # "NA" (noradrenaline...), "N/A" or "null" is text, not a missing value
+    # (pandas' default reads them as NaN, and the condition vanished).
+    na = {"keep_default_na": False, "na_values": [""]}
     if only is None:
-        xl = pd.read_excel(path, sheet_name=None)
+        xl = pd.read_excel(path, sheet_name=None, **na)
     else:
         with pd.ExcelFile(path) as book:
-            xl = {name: book.parse(name) for name in book.sheet_names if name in only}
+            xl = {name: book.parse(name, **na) for name in book.sheet_names if name in only}
     out = {name: _key_text(df) for name, df in xl.items() if name in SHEETS}
     if only is not None and not out:
         return {}                   # none of those sheets: the caller says what is missing
@@ -136,8 +144,8 @@ def animals_frame(sheets: "Mapping[str, pd.DataFrame]") -> "pd.DataFrame":
     rows: "dict[tuple[str, str], dict]" = {}
 
     def _row(s: str, f: str) -> dict:
-        return rows.setdefault((s, f), {"subject": s, "sex": "", "group": "", "use": True,
-                                        "file": f})
+        return rows.setdefault((s, f), {"subject": s, "sex": "", "group": "", "condition": "",
+                                        "use": True, "file": f})
 
     an = sheets.get(SHEET_ANIMALS)
     if an is not None:
@@ -147,6 +155,9 @@ def animals_frame(sheets: "Mapping[str, pd.DataFrame]") -> "pd.DataFrame":
             g = r.get("group", "")
             d["group"] = "" if g is None or (isinstance(g, float) and not math.isfinite(g)) \
                 else subject_text(g)
+            c = r.get("condition", "")
+            d["condition"] = "" if c is None or (isinstance(c, float) and not math.isfinite(c)) \
+                else subject_text(c)
             d["use"] = _bool(r.get("use", True))
     for name in (SHEET_SEGMENTS, SHEET_WHOLE, SHEET_TIME, SHEET_EVENTS):
         df = sheets.get(name)
@@ -158,8 +169,7 @@ def animals_frame(sheets: "Mapping[str, pd.DataFrame]") -> "pd.DataFrame":
                 d["sex"] = sex_text(sub["sex"].iloc[0])
             if not d["group"] and "group" in sub.columns:
                 d["group"] = subject_text(sub["group"].iloc[0])
-    out = pd.DataFrame(list(rows.values()),
-                       columns=["subject", "sex", "group", "use", "file"])
+    out = pd.DataFrame(list(rows.values()), columns=list(ANIMAL_COLUMNS))
     if out.empty:
         return out.assign(has_segments=pd.Series(dtype=bool), has_whole=pd.Series(dtype=bool),
                           has_time=pd.Series(dtype=bool), has_events=pd.Series(dtype=int))
@@ -193,7 +203,7 @@ def data_text(row: "Mapping[str, Any]") -> str:
 
 def _ordered(df: "pd.DataFrame") -> "pd.DataFrame":
     """Subject, sex, group first (when present), then file, then the rest."""
-    first = [c for c in ("subject", "sex", "group", "use", "file") if c in df.columns]
+    first = [c for c in ANIMAL_COLUMNS if c in df.columns]
     return df[first + [c for c in df.columns if c not in first]]
 
 
@@ -257,13 +267,14 @@ def _add_to_sheets(sheets: "dict[str, pd.DataFrame]", subject: str, sex: str, fi
     subject = subject_text(subject)
     file = os.path.basename(file or "")
     an = sheets.get(SHEET_ANIMALS)
-    group, use = "", True
+    group, condition, use = "", "", True
     sex = normalise_sex(sex)
     if an is not None and len(an):
         same = (an["subject"] == subject) & (an["file"] == file)
         if same.any():
             r = an.loc[same].iloc[0]
             group = subject_text(r.get("group", ""))
+            condition = subject_text(r.get("condition", ""))
             use = _bool(r.get("use", True))
             # A sex set in the Group tab stays when none is given this time.
             sex = sex or sex_text(r.get("sex", ""))
@@ -278,9 +289,9 @@ def _add_to_sheets(sheets: "dict[str, pd.DataFrame]", subject: str, sex: str, fi
     animals = animals_frame(sheets) if sheets else pd.DataFrame(columns=list(KEY))
     replaced = replace_recording(sheets, subject, file, new)
     row = pd.DataFrame([{"subject": subject, "sex": sex, "group": group,
-                         "use": use, "file": file}])
-    base = (animals[["subject", "sex", "group", "use", "file"]] if len(animals)
-            else pd.DataFrame(columns=["subject", "sex", "group", "use", "file"]))
+                         "condition": condition, "use": use, "file": file}])
+    base = (animals[list(ANIMAL_COLUMNS)] if len(animals)
+            else pd.DataFrame(columns=list(ANIMAL_COLUMNS)))
     base = base.loc[~((base["subject"] == subject) & (base["file"] == file))]
     sheets[SHEET_ANIMALS] = pd.concat([base, row], ignore_index=True) if len(base) else row
     return replaced
@@ -367,11 +378,14 @@ def add_recordings(path: str, items: "Iterable[tuple[str, str, str, Mapping]]") 
 
 
 def save_animals(path: str, animals: "pd.DataFrame") -> None:
-    """Write the sex, group and use of *animals* (subject, file, sex, group,
-    use) to the Animals sheet of *path*; every other sheet is kept."""
+    """Write the sex, group, condition and use of *animals* (subject, file,
+    sex, group, condition, use) to the Animals sheet of *path*; every other
+    sheet is kept. *animals* without a condition column: none."""
     sheets = read_sheets(path)
-    cols = ["subject", "sex", "group", "use", "file"]
-    sheets[SHEET_ANIMALS] = animals[cols].copy()
+    an = animals.copy()
+    if "condition" not in an.columns:
+        an["condition"] = ""
+    sheets[SHEET_ANIMALS] = an[list(ANIMAL_COLUMNS)].copy()
     write_sheets(path, sheets)
 
 

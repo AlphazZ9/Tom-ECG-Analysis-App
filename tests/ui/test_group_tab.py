@@ -16,6 +16,7 @@ from ecg.ui.widgets import PillGroup
 
 from ecg.io import db
 from ecg.io import group_compare as gc
+from ecg.io import group_conditions as gcond
 from ecg.io import group_data as gd
 from ecg.ui import tab_group as tg
 from ecg.ui.tab_group import TabGroupMixin, recording_lines
@@ -271,6 +272,35 @@ def test_all_vs_reference_and_percent_in_the_tab(root, tmp_path, monkeypatch):
     assert list(got[f"{HR} · Control"]["columns"]) == ["Pre Stim", "Stim", "Post Stim"]
     assert list(got[f"{gc.pct_name(HR, 'Pre Stim')} · CNO"]["columns"]) == ["Stim", "Post Stim"]
     assert not root.errors
+
+
+def test_by_condition_pairs_the_recordings_of_one_mouse(root, tmp_path):
+    """Conditions from file names fills the Condition of each recording of a
+    mouse recorded twice, saved in the table; By Condition then pairs them."""
+    from tests.io.test_group_conditions import HR, _table as _cond_table
+    path = tmp_path / "g.xlsx"
+    _cond_table(path, n=4, set_conditions=False)
+    _app, frame = _page(root, {"path": str(path), "analysis": gc.AN_SEGMENTS,
+                                "by": gcond.BY_CONDITION, "pairs": gc.PAIRS_REF,
+                                "a": "Pre Stim"})
+    assert "No animal recorded in two conditions" in _results_text(frame)
+    _button(frame, "Conditions from file names").invoke()
+    frame.update()
+    an = gd.animals_frame(gd.read_sheets(str(path)))
+    assert sorted(set(an["condition"])) == ["DMX", "NA"]          # "NA" stays text
+    text = _results_text(frame)
+    assert f"{HR}: Pre Stim → Stim → Post Stim" in text, text
+    assert "DMX" in text and "NA" in text and "condition × segment" in text
+    assert not root.errors
+
+
+def test_by_condition_refuses_the_time_course_with_a_reason(root, tmp_path):
+    from tests.io.test_group_conditions import _table as _cond_table
+    path = tmp_path / "g.xlsx"
+    _cond_table(path, n=2)
+    _app, frame = _page(root, {"path": str(path), "analysis": gc.AN_TIME,
+                                "by": gcond.BY_CONDITION})
+    assert "not yet on the time course" in _results_text(frame)
 
 
 @pytest.fixture

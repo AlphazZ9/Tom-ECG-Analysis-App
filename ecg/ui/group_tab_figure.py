@@ -107,7 +107,10 @@ def draw_group_tab_figure(fig, res: Any, metric: Optional[str] = None,
         m = metric if metric in data.get("values", {}) else data.get("metric", "")
         if not m:
             return _empty(fig, "No metric to draw")
-        return _draw_segments(fig, data, res.groups, m, show_animals, title)
+        # Its own panels when given (Whole recording by condition: one panel,
+        # the conditions on x), else one per group.
+        return _draw_segments(fig, data, data.get("groups") or res.groups, m, show_animals,
+                              title)
     if kind in ("paired", "dots"):
         m = metric if metric in data.get("values", {}) else data.get("metric", "")
         if not m:

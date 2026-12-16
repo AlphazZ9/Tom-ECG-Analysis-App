@@ -1135,7 +1135,8 @@ def whole_metrics(sheets: "Mapping[str, pd.DataFrame]") -> "list[str]":
     df = sheets.get(SHEET_WHOLE)
     if df is None:
         return []
-    return [c for c in df.columns if c not in ("subject", "sex", "group", "use", "file")]
+    return [c for c in df.columns if c not in ("subject", "sex", "group", "condition", "use",
+                                               "file")]
 
 
 def analyse_whole(sheets: "Mapping[str, pd.DataFrame]", animals: "pd.DataFrame", by: str,

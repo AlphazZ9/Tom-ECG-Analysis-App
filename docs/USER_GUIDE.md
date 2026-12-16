@@ -645,9 +645,9 @@ table made before (Group sheet only) still opens.
 Excel file at once (close it in Excel first); a table from saved sessions keeps
 them in memory until **Save as Excel…**.
 
-**Compare.** *By*: **No groups** (all animals together), **Group**, or
+**Compare.** *By*: **No groups** (all animals together), **Group**,
 **Sex** (an animal without a group or sex is left out, with a note; so are
-the unticked ones). The control group (Control, Vehicle, Saline, Sham, WT…)
+the unticked ones) or **Condition** (below). The control group (Control, Vehicle, Saline, Sham, WT…)
 comes first. Each recording is one animal of the tests: a subject recorded
 twice counts twice, and a note names it (its Prism rows and curves are named
 *subject (file)*).
@@ -718,6 +718,36 @@ twice counts twice, and a note names it (its Prism rows and curves are named
   descriptive only).
 - **Event-locked**: per animal, the mean of its events (all, or one label),
   post vs pre within each group and the change between groups.
+
+**One animal in several conditions** (two drugs, two days: "15 - STIM OPTO
+DMX" and "15 - STIM OPTO NA"): type the **Condition** of each recording in
+Animals, or click **Conditions from file names** (the words that tell a
+mouse's files apart become their conditions; only empty ones are filled,
+check them). **By: Condition** pairs each mouse's recordings across the
+conditions, the mouse staying the unit. A recording without a condition, a
+mouse in one condition only, or two recordings of one mouse in the same
+condition are left out, with a note. It works on:
+
+- **Pre/Post segments** (*One pair* or *All vs reference*): within each
+  condition, as above (Friedman over the segments, each segment vs the
+  reference); between the conditions, each segment's change from the
+  reference (or its Δ %), paired by mouse (Wilcoxon signed-rank for two
+  conditions, Friedman with paired post-hoc pairs for more; Holm over the
+  metrics), and the **RM ANOVA condition × segment** (both within the
+  mouse, Greenhouse-Geisser) on the mice with every segment in every
+  condition. The figure has one panel per condition.
+- **Whole recording**: each metric compared between the conditions,
+  paired by mouse; the figure draws one line per mouse across the
+  conditions.
+
+**Prism…** writes, one row per mouse: per condition and metric a table with
+every segment (Prism: one-way RM ANOVA / Friedman); per segment, a table with
+the conditions side by side ("SDNN (ms) · Stim · by condition": paired t /
+Wilcoxon, before-after graph); the change from the reference by condition;
+for the whole recording, the conditions side by side. The Statistics
+workbook's *Per animal* sheet has one row per mouse and a column per metric,
+condition and segment. *All pairs*, the time course and the event-locked
+results are not analysed by condition yet.
 
 With more than two groups the between-group test is Kruskal-Wallis, followed by
 **post-hoc** pairs (Mann-Whitney, Holm over the pairs). Effect sizes: **Hedges'
