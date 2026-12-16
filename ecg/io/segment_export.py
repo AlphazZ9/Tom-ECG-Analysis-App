@@ -59,6 +59,9 @@ class ComparisonResult:
     # None = every segment against the first, as results kept before the
     # reference could be chosen.
     comparators: "Optional[list[Optional[int]]]" = None
+    # Each segment's colour as chosen in the tab ("segK" a palette colour,
+    # "#rrggbb" its own; compare_segments.segment_color_slots): None, by place.
+    colors: "Optional[list[str]]" = None
 
     @property
     def tags(self) -> "list[str]":

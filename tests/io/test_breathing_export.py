@@ -70,6 +70,18 @@ def test_out_of_date_says_so(found):
     bx = _export(found, state="out of date")
     assert bx is not None and bx.state == "out of date"
     assert any("earlier R peaks" in n for n in bx.notes)
+    # The heart rate of the current peaks does not go with breaths found
+    # between other ones.
+    assert all(bx.summary[k] != bx.summary[k] for k, _n, _u in bxp.bh.COUPLING_METRICS)
+    assert bx.summary["br_n"] == bx.summary["br_n"]          # the breaths still go out
+
+
+def test_out_of_date_counts_the_peaks_they_were_found_between(found):
+    res, pk, _t = found
+    bx = bxp.build(res, [], SETTINGS, [], pk[:-3], FS, state="out of date",
+                   n_peaks=len(pk))
+    assert bx is not None
+    assert dict(bx.settings)["Found between"] == f"{len(pk)} R peaks"
 
 
 def _sheet(bx):
@@ -183,5 +195,36 @@ def test_the_report_tab_include_decides(found):
         app.analysis.breathing_basis = (0, 0)             # found on other peaks
         assert ctrl.report_line_states()[REPORT_BREATHING] == "out of date"
         assert ctrl.export_data().breathing is None
+    finally:
+        app.destroy()
+
+
+def test_no_breath_has_no_include_tick(found):
+    """Breaths searched for and none found: the Report line says there is
+    nothing to export and its tick is off."""
+    import tkinter as tk
+    from ecg.experimental.respiration import peaks_basis
+    _res, pk, _t = found
+    try:
+        from ecg.ui.app import ECGApp
+        app = ECGApp()
+        app.withdraw()
+    except tk.TclError:
+        pytest.skip("no display")
+    try:
+        app.signal.fs = FS
+        app.signal.time = np.arange(int(40 * FS)) / FS
+        app.detection.rpeaks_ok = pk
+        app.analysis.breathing = SimpleNamespace(n=0, rows=lambda: [], movement=[])
+        app.analysis.breathing_settings = SETTINGS
+        app.analysis.breathing_basis = peaks_basis(pk)
+        if getattr(app, "_report_br_result", None) is None:
+            app._build_tab_report_now()
+        app._refresh_report_breathing()
+        assert "no breath to export" in app._report_br_result.cget("text")
+        tick = app._report_include_ticks.get(REPORT_BREATHING)
+        if tick is not None:
+            assert not tick.get()
+        assert app.export_ctrl.export_data().breathing is None
     finally:
         app.destroy()

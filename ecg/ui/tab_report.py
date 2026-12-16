@@ -279,8 +279,11 @@ class TabReportMixin:
             text = f"{n_txt} breaths · {m['br_rate']:.0f} /min"
         choices = self.export_ctrl.report_choices()
         included = choices.get(REPORT_BREATHING, False)
-        text += ("  ·  experimental: in the exports" if included
-                 else "  ·  experimental: left out of the exports" if state != NOT_COMPUTED
+        # Breaths searched for and none found: nothing to export, no tick.
+        can = state != NOT_COMPUTED and res is not None and getattr(res, "n", 0) > 0
+        text += ("  ·  experimental: in the exports" if included and can
+                 else "  ·  experimental: left out of the exports" if can
+                 else "  ·  experimental: no breath to export" if state != NOT_COMPUTED
                  else "  ·  experimental")
         shown = f"{STATE_GLYPHS[state]} {state}"
         if self._report_br_state.cget("text") != shown:
@@ -289,7 +292,6 @@ class TabReportMixin:
             lbl.configure(text=text, text_color=MUTED)
         tick = self._report_include_ticks.get(REPORT_BREATHING)
         if tick is not None:
-            can = state != NOT_COMPUTED
             # Only what changed: this runs twice a second, and each configure
             # or select redraws the box (a hitch in a scroll on Windows).
             look = ("normal" if can else "disabled",

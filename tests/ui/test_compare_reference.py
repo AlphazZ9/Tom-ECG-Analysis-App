@@ -207,7 +207,10 @@ def test_duplicate_labels_stay_distinct_choices(tab):
     frame.update()
     assert res.comps == [1, None, 1]
     texts = [w.cget("text") for w in _walk(frame) if isinstance(w, ctk.CTkLabel)]
-    assert any("Δ % against B: A" in t for t in texts)
+    # The selector names the reference itself; the block statistics under
+    # the results name each comparison the same way.
+    assert not any("Δ % against B: A" in t for t in texts)
+    assert any("A: A vs B: A p = " in t for t in texts)
     from ecg.io.segment_export import comparison_frame
     assert list(comparison_frame(res).columns)[-2:] == ["Δ% B→A", "Δ% B→C"]
 

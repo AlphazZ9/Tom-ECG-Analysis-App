@@ -168,7 +168,8 @@ def _detect_fs_from_mat(raw: dict, channel: str) -> Optional[float]:
     # Try channel-struct interval field (Spike2 primary path)
     ch = raw.get(channel)
     if ch is not None:
-        for attr in ("interval", "start", "sample_interval"):
+        # Not "start": that is the channel's start time (s), not 1/fs.
+        for attr in ("interval", "sample_interval"):
             v = getattr(ch, attr, None)
             if v is not None:
                 try:
@@ -313,9 +314,10 @@ def _pick_best_channel(
     each candidate by length and variance (monotone ramps score −1).
     """
     def channel_score(arr: np.ndarray) -> int:
-        if len(arr) < 200 or arr.dtype.kind not in "fi":
+        # "u": unsigned integers, as some A/D converters store their counts.
+        if len(arr) < 200 or arr.dtype.kind not in "fiu":
             return -1
-        diff = np.diff(arr[:500])
+        diff = np.diff(arr[:500].astype(np.float64))   # no uint wrap-around
         if len(diff) > 0 and np.std(diff) / (abs(np.mean(diff)) + 1e-12) < 0.001:
             return -1   # monotone ramp = time vector, not signal
         return len(arr) * (2 if arr.std() > 1e-4 else 1)

@@ -118,3 +118,14 @@ def test_a_spike_does_not_squash_the_tachogram():
     assert hi < 160.0 and lo > 90.0                   # the bulk, not 120 -> 480
     assert hi - lo < 1.5 * (hi_c - lo_c)
     assert any("1 point off scale" in t.get_text() for t in ax.texts)
+
+
+def test_segments_drawn_in_their_order_not_their_start():
+    """The order chosen in the tab (▲ / ▼): a later window put first is drawn first."""
+    segs = _segs([60, 60, 60])[::-1]                 # S3, S2, S1
+    fig = Figure()
+    ax = draw_rr_tachograms(fig, segs, COLORS, None)[0]
+    assert _labels(ax) == ["S3", "S2", "S1"]
+    spans = [(ln.get_xdata().min(), ln.get_xdata().max()) for ln in ax.get_lines()
+             if not ln.get_label().startswith("_")]
+    assert all(a[1] < b[0] for a, b in zip(spans, spans[1:]))
