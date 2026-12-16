@@ -589,6 +589,11 @@ new data into graphs and tests you made once:
 4. Next time: **Prism… > Fill a Prism template…**, choose that .pzfx, then
    where to save (default: *<name>_<template>.pzfx* next to it; the template
    itself is never overwritten). The app remembers the last template.
+5. To skip the menu and the template choice, tick **One click: Prism… fills
+   <template> directly** at the bottom of the Prism… menu: a click on
+   **Prism…** then pours the data into your last template at once and only
+   asks where to save. Right-click **Prism…** (Ctrl-click on a Mac) for the
+   menu again: a new file, another template, or untick *One click*.
 
 Each template table whose title matches one of the tables (case and spacing
 do not count) gets the new rows and columns: columns are matched by title,

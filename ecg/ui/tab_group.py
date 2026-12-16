@@ -1118,12 +1118,15 @@ class TabGroupMixin:
                 return
             _said(f"Prism: {n} tables → {os.path.basename(path)}")
 
-        def _prism_fill() -> None:
-            from ecg.ui.compare_segments import ask_filled_path, ask_prism_template
+        def _prism_fill(tpl: "Optional[str]" = None) -> None:
+            from ecg.ui.compare_segments import (
+                PRISM_DIRECT_HINT, ask_filled_path, ask_prism_template,
+            )
             res = data["res"]
             if res is None:
                 return
-            tpl = ask_prism_template(self, win)
+            direct = bool(tpl)          # "One click": the last template, not chosen
+            tpl = tpl or ask_prism_template(self, win)
             if not tpl:
                 return
             out = ask_filled_path(win, tpl, _base())
@@ -1139,11 +1142,12 @@ class TabGroupMixin:
                 messagebox.showerror("Prism template", str(exc), parent=win)
                 return
             _said(f"Prism template {os.path.basename(tpl)}: {report.summary()} → "
-                  f"{os.path.basename(out)}", ok=not report.warn)
+                  f"{os.path.basename(out)}" + (f" ({PRISM_DIRECT_HINT})" if direct else ""),
+                  ok=not report.warn)
 
         def _prism() -> None:
-            from ecg.ui.compare_segments import prism_menu
-            prism_menu(win, btn_prism, _prism_new, _prism_fill)
+            from ecg.ui.compare_segments import prism_click
+            prism_click(self, win, btn_prism, _prism_new, _prism_fill)
 
         btn_stats = ctk.CTkButton(r_btns, text="Statistics… (Excel)", width=0,
                                   command=_save_stats, state="disabled",
@@ -1154,11 +1158,14 @@ class TabGroupMixin:
                                   command=_prism, state="disabled", **button_style("secondary"))
         for b in (btn_stats, btn_fig, btn_prism):
             b.pack(side="left", padx=(0, SPACE_S))
+        from ecg.ui.compare_segments import bind_prism_menu
+        bind_prism_menu(self, win, btn_prism, _prism_new, _prism_fill)
         tip(btn_stats, "Excel: the results table, every number behind it (means, SEM, n, "
                        "tests, Holm), the ANOVA, the per-animal values and the settings")
         tip(btn_prism, "GraphPad Prism: per group one table per metric (one row per animal), "
                        "the changes by group, the time course as XY tables; new file or "
-                       "poured into your template")
+                       "poured into your template. Tick \"One click\" in its menu to fill "
+                       "your last template at once; right-click for the menu again")
         lbl_hint = ctk.CTkLabel(r_body, text=(
             "The unit is the animal. Within a group: Wilcoxon signed-rank (paired t beside it); "
             "between groups: Mann-Whitney / Kruskal-Wallis on the change (Welch / ANOVA in the "

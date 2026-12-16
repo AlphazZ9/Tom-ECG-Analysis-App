@@ -221,7 +221,7 @@ def test_group_prism_leaves_out_the_rows_left_out_and_pairs(root, tmp_path, monk
     from tests.io.test_group_compare import SEG_HR, _segments_table
     monkeypatch.setattr(pt, "PREFS_PATH", tmp_path / "prism.json")
     menus = []
-    monkeypatch.setattr(cs, "prism_menu", lambda parent, button, new, fill: menus.append(new))
+    monkeypatch.setattr(cs, "prism_menu", lambda parent, button, new, fill, **_k: menus.append(new))
     path = tmp_path / "g.xlsx"
     _segments_table(path)
     _app, frame = _page(root, {"path": str(path), "analysis": gc.AN_SEGMENTS,

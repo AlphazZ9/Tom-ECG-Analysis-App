@@ -499,3 +499,16 @@ def test_a_malformed_template_is_refused_and_nothing_written(tmp_path):
 def test_untitled_template_table_is_named_by_its_id():
     rep = pt.FillReport(untouched=[("Table5", "")])
     assert "(Table5)" in rep.summary() and rep.rows()[-1][1] == "Table5"
+
+
+def test_one_click_is_off_by_default_and_kept_with_the_template(tmp_path):
+    prefs = tmp_path / "prefs.json"
+    assert pt.load_fill_directly(prefs) is False
+    tpl, _raw = _template(tmp_path)
+    pt.save_last_template(tpl, prefs)
+    pt.save_fill_directly(True, prefs)
+    assert pt.load_last_template(prefs) == tpl and pt.load_fill_directly(prefs)
+    pt.save_last_template(tpl, prefs)
+    assert pt.load_fill_directly(prefs)                           # not reset
+    prefs.write_text("[1, 2]", encoding="utf-8")                  # not ours: off
+    assert pt.load_fill_directly(prefs) is False and pt.load_last_template(prefs) == ""

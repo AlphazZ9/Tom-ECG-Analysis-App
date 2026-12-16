@@ -1044,21 +1044,43 @@ def read_tables(path: str) -> "dict[str, dict]":
 
 # ── The last template, remembered ────────────────────────────────────────
 
-def load_last_template(prefs: "Optional[Path]" = None) -> str:
-    """The template filled last ('' when none, or it is gone)."""
+def _load_prefs(prefs: "Optional[Path]" = None) -> "dict[str, Any]":
     p = Path(prefs) if prefs is not None else PREFS_PATH
     try:
         with open(p, encoding="utf-8") as fh:
-            path = str(json.load(fh).get("template", ""))
-    except (OSError, ValueError, AttributeError):
-        return ""
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _save_prefs(changes: "dict[str, Any]", prefs: "Optional[Path]" = None,
+                what: str = "Prism preference") -> None:
+    """*changes* written over the remembered preferences (the others kept)."""
+    p = Path(prefs) if prefs is not None else PREFS_PATH
+    data = {**_load_prefs(p), **changes}
+    try:
+        with open(p, "w", encoding="utf-8") as fh:
+            json.dump(data, fh)
+    except OSError as exc:
+        log.warning("%s not remembered (%s): %s", what, p, exc)
+
+
+def load_last_template(prefs: "Optional[Path]" = None) -> str:
+    """The template filled last ('' when none, or it is gone)."""
+    path = str(_load_prefs(prefs).get("template", "") or "")
     return path if path and os.path.exists(path) else ""
 
 
 def save_last_template(template: str, prefs: "Optional[Path]" = None) -> None:
-    p = Path(prefs) if prefs is not None else PREFS_PATH
-    try:
-        with open(p, "w", encoding="utf-8") as fh:
-            json.dump({"template": str(template)}, fh)
-    except OSError as exc:
-        log.warning("Last Prism template not remembered (%s): %s", p, exc)
+    _save_prefs({"template": str(template)}, prefs, "Last Prism template")
+
+
+def load_fill_directly(prefs: "Optional[Path]" = None) -> bool:
+    """Whether Prism… fills the last template at once (no menu, no template
+    to choose): off until the user turns it on."""
+    return _load_prefs(prefs).get("fill_directly") is True
+
+
+def save_fill_directly(on: bool, prefs: "Optional[Path]" = None) -> None:
+    _save_prefs({"fill_directly": bool(on)}, prefs, "Prism one-click setting")
