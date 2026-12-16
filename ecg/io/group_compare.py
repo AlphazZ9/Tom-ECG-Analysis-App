@@ -905,8 +905,8 @@ def analyse_segments_vs_reference(sheets: "Mapping[str, pd.DataFrame]", animals:
     fig_values: "dict[str, dict]" = {}
     no_pct: "set[str]" = set()
 
-    def change(v: "list[float]", j: int) -> float:
-        return pct_change(v[ir], v[j]) if pct else v[j] - v[ir]
+    def change(v: "list[float]", j: int, as_pct: bool) -> float:
+        return pct_change(v[ir], v[j]) if as_pct else v[j] - v[ir]
 
     for m in names_m:
         vals = values[m]
@@ -945,7 +945,7 @@ def analyse_segments_vs_reference(sheets: "Mapping[str, pd.DataFrame]", animals:
                 if j == ir:
                     continue
                 ok = [k for k in ks if math.isfinite(vals[k][ir]) and math.isfinite(vals[k][j])]
-                d = [change(vals[k], j) for k in ok]
+                d = [change(vals[k], j, use_pct) for k in ok]
                 d_ok = [x for x in d if math.isfinite(x)]
                 deltas[t][g] = d_ok
                 mm, s, n = describe(d_ok)
@@ -968,14 +968,15 @@ def analyse_segments_vs_reference(sheets: "Mapping[str, pd.DataFrame]", animals:
                 for j, t in enumerate(tags):
                     pa[f"{m} {t}"] = vals[k][j]
                     if use_pct and j != ir:
-                        pa[f"{pct_name(m, ref)} {t}"] = change(vals[k], j)
+                        pa[f"{pct_name(m, ref)} {t}"] = change(vals[k], j, True)
             sub = f" · {g}" if multi else ""
             prism.append(_paired_table(f"{m}{sub}", [titles[k] for k in ks],
                                        {t: [vals[k][j] for k in ks] for j, t in enumerate(tags)}))
             if use_pct:
                 prism.append(_paired_table(
                     f"{pct_name(m, ref)}{sub}", [titles[k] for k in ks],
-                    {t: [change(vals[k], j) for k in ks] for j, t in enumerate(tags) if j != ir}))
+                    {t: [change(vals[k], j, True) for k in ks]
+                     for j, t in enumerate(tags) if j != ir}))
         if multi:
             for t in others:
                 if desc:
@@ -1010,8 +1011,13 @@ def analyse_segments_vs_reference(sheets: "Mapping[str, pd.DataFrame]", animals:
                     an["Source"] = an["Source"].replace({"Within": "Segment",
                                                          "Group × within": "Group × segment"})
                     anova_rows.append(an)
-        fig_values[m] = {k: ([change(v, j) if j != ir else 0.0 for j in range(k_all)]
+        # Δ %: the reference at 0 only where it has one (a reference not
+        # above 0 has no Δ %, so no point at all).
+        fig_values[m] = {k: ([change(v, j, True) if j != ir else
+                              (0.0 if v[ir] > 0 else math.nan) for j in range(k_all)]
                              if use_pct else list(v)) for k, v in vals.items()}
+        fig_values[m] = {k: v for k, v in fig_values[m].items()
+                         if any(math.isfinite(x) for x in v)}
         stat_rows.append(row)
     stats = pd.DataFrame(stat_rows)
     for g in order:

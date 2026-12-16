@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 from scipy import stats
 
+from ecg.core.metric_families import is_descriptive
 from ecg.io import group_compare as gc
 from ecg.io import group_data as gd
 from ecg.io.prism_template import read_tables, write_metric_pzfx
@@ -172,3 +173,27 @@ def test_exports_and_figure(tmp_path):
             assert len(fig.axes) == 2           # one panel per group
             ax = fig.axes[0]
             assert [t.get_text() for t in ax.get_xticklabels()] == LABELS
+
+
+def test_percent_leaves_out_a_reference_not_above_0_and_keeps_data_rows_raw(tmp_path):
+    """A reference of 0: no Δ % for that animal, in the tests and the figure
+    (no orphan 0 % point); the Data analysed rows keep their change in their
+    own unit."""
+    sh, an = _table(tmp_path / "g.xlsx")
+    df = sh[gd.SHEET_SEGMENTS]
+    df.loc[0, f"{HR} Pre Stim"] = 0.0
+    for k, t in enumerate(LABELS):                     # a Data analysed row
+        df[f"Beats (n) {t}"] = [500.0 + 10 * k + i for i in range(len(df))]
+    assert is_descriptive("Beats (n)")
+    res = gc.analyse_segments(sh, an, gc.BY_NONE, "Pre Stim", "", pairs=gc.PAIRS_REF,
+                              metrics="all", pct=True)
+    g = gc.ALL_LABEL
+    r = res.stats.set_index("Metric")
+    assert r.loc[HR, f"{g} Δ Stim n"] == 7
+    assert "M1" not in {k[0] for k in res.figure["values"][HR]}
+    assert any(n.startswith("No Δ % where Pre Stim") for n in res.notes)
+    data_rows = [m for m in r.index if not r.loc[m, "Tested"]]
+    assert data_rows
+    for m in data_rows:
+        raw = [df.loc[i, f"{m} Stim"] - df.loc[i, f"{m} Pre Stim"] for i in range(len(df))]
+        assert r.loc[m, f"{g} Δ Stim mean"] == pytest.approx(np.nanmean(raw))
