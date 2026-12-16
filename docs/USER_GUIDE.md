@@ -487,6 +487,18 @@ The windows are always typed: the tab no longer has a "Windows around an
 event" card (event, templates, artefact margin). Type the same windows and
 labels for every animal so the group table lines up.
 
+**Stim at, Stim from and Configuration.** A configuration keeps the rows as
+offsets from the stimulus: type its time in **Stim at (s)**, or pick it in
+**Stim from ▾**, which lists the recording's annotations (each occurrence of
+a label: *Stim #1*, *Stim #2*…) and the Spike2 marker trains. **Save as…**
+stores the rows relative to that time. When the time was picked in
+**Stim from**, the configuration also remembers *how* it was found (for
+example the 1st *Stim* annotation, labels compared without case): in the next
+recording, choosing the configuration (or opening the tab with it chosen)
+fills **Stim at** from that recording's own *Stim* annotation, and **Apply**
+places the windows there. If the recording has no such annotation, a message
+says so and you type Stim at. A time typed by hand saves no rule.
+
 **Quality of each segment**, shown on its row after ▶ Compare and in the
 export's *Quality* sheet: valid RR covering < 80 % of the window, < 200
 Poincaré pairs, a duration other than that of the segment it is compared with
@@ -893,7 +905,7 @@ Choose **Event-locked** in the selector of Time course.
    (Spike2 .smr or its MATLAB export). Above the list, **Keyboard keys**
    shows every key found with how many times it was pressed: untick a key
    pressed by mistake, or one that marks nothing in your protocol, to ignore
-   it here and in the **Stim marker** list of Compare segments. The choice is
+   it here and in the **Stim from** list of Compare segments. The choice is
    remembered; no key is ignored until you untick it. A pacing /
    stimulation period is an annotation too (sessions saved with the former
    *Pacing* chip open with their periods as annotations).

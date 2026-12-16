@@ -1,7 +1,8 @@
 """Compare segments tab, configurations row: Save as… stores the rows as
 offsets from Stim at, Apply places them at another stim time (clamped to
-the recording, flagged), Delete asks first; the Stim marker picker lists a
-Spike2 file's markers and fills Stim at, and is absent without markers."""
+the recording, flagged), Delete asks first; the Stim from picker lists the
+annotations and a Spike2 file's markers and fills Stim at (absent without
+either); a configuration saved after a pick finds the stim the same way."""
 from __future__ import annotations
 
 import tkinter as tk
@@ -172,7 +173,7 @@ def test_marker_picker_fills_stim_at(root):
         "STIM SUB": [300.18 + 0.02 * k for k in range(50)], "STIM COL": [],
         "Keyboard": [198.0, 396.0]})
     cb = _marker_combo(frame)
-    assert cb is not None and cb.get() == cs._MARKER_PROMPT
+    assert _shown(cb) and cb.get() == cs._MARKER_PROMPT
     vals = list(cb.cget("values"))
     assert vals == ["STIM SUB  300.2 s  ×50", "Keyboard  198.0 s",
                     "Keyboard  396.0 s"]
@@ -180,11 +181,20 @@ def test_marker_picker_fills_stim_at(root):
     assert _stim(frame).get() == "300.18"
 
 
+def _shown(w):
+    return w is not None and bool(w.winfo_manager())
+
+
 def test_no_marker_picker_without_markers(root):
     _app_, frame = _build(root)                     # a MATLAB file: no markers
-    assert _marker_combo(frame) is None
+    assert not _shown(_marker_combo(frame))
     _app_, frame = _build(root, markers={"STIM COL": []})
-    assert _marker_combo(frame) is None
+    assert not _shown(_marker_combo(frame))
+    # an annotation added afterwards: listed without rebuilding the tab
+    _app_.analysis.annotations.append({"t_start": 12.0, "t_end": 12.0, "label": "Stim"})
+    _app_._compare_refresh_stim()
+    assert _shown(_marker_combo(frame))
+    assert list(_marker_combo(frame).cget("values")) == ["Annotation  Stim  12.0 s"]
 
 
 def test_stim_at_is_kept_by_the_setup(root):
@@ -228,3 +238,57 @@ def test_fmt_s():
     assert cs._fmt_s(123456.7891) == "123456.789"
     assert cs._fmt_s(-0.0001) == "0"
     assert cs._fmt_s(12945.678000000001) == "12945.678"
+
+
+def test_annotation_stim_is_remembered_by_the_configuration(root, monkeypatch):
+    """Pick the “Stim” annotation, save: the next recording (another
+    mouse, its Stim annotation elsewhere) gets Stim at from its own
+    annotation, and Apply places the windows there."""
+    app = _app()
+    app.analysis.annotations = [{"t_start": 400.0, "t_end": 400.0, "label": "Stim"}]
+    frame = ctk.CTkFrame(root)
+    frame.pack(fill="both", expand=True)
+    CompareSegmentsMixin._build_compare_segments(app, frame)
+    frame.update()
+    cb = _marker_combo(frame)
+    assert list(cb.cget("values")) == ["Annotation  Stim  400.0 s"]
+    cb._dropdown_callback("Annotation  Stim  400.0 s")
+    assert _stim(frame).get() == "400"
+    _type_rows(app, frame, ROWS[:2])
+    monkeypatch.setattr(cs, "ask_config_name", lambda *a, **k: "opto")
+    _button(frame, "Save as…").invoke()
+    assert "1st “Stim” annotation" in _status(frame)
+    assert sp.user_templates(sp.TEMPLATES_PATH)[0].stim == sp.StimRule("annotation", "Stim", 1)
+
+    app2 = _app()
+    app2.analysis.annotations = [{"t_start": 450.0, "t_end": 450.0, "label": "stim"}]
+    frame2 = ctk.CTkFrame(root)
+    frame2.pack(fill="both", expand=True)
+    CompareSegmentsMixin._build_compare_segments(app2, frame2)
+    frame2.update()
+    assert _stim(frame2).get() == "450"
+    assert "from 'opto'" in _status(frame2)
+    _button(frame2, "Apply").invoke()
+    frame2.update()
+    assert _rows(frame2) == [("Pre Stim 1min", 390, 450), ("Post Stim 1min", 450, 510)]
+
+    app3, frame3 = _build(root)                     # no annotation at all
+    assert _stim(frame3).get() == ""
+    assert "looks for the 1st “Stim” annotation: not in this" in _status(frame3)
+    _button(frame3, "Apply").invoke()
+    assert "Not in this recording: the 1st “Stim” annotation" in _status(frame3)
+
+
+def test_a_typed_stim_time_saves_no_rule(root, monkeypatch):
+    app = _app()
+    app.analysis.annotations = [{"t_start": 400.0, "t_end": 400.0, "label": "Stim"}]
+    frame = ctk.CTkFrame(root)
+    frame.pack(fill="both", expand=True)
+    CompareSegmentsMixin._build_compare_segments(app, frame)
+    frame.update()
+    _marker_combo(frame)._dropdown_callback("Annotation  Stim  400.0 s")
+    _set(_stim(frame), "410")                        # typed over: not the annotation
+    _type_rows(app, frame, ROWS[:2])
+    monkeypatch.setattr(cs, "ask_config_name", lambda *a, **k: "typed")
+    _button(frame, "Save as…").invoke()
+    assert sp.user_templates(sp.TEMPLATES_PATH)[0].stim is None

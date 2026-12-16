@@ -65,7 +65,7 @@ class AnnotationSuggestDialog(ctk.CTkToplevel):
                                  anchor="w", justify="left", wraplength=680)
         self._lbl.pack(fill="x", padx=12, pady=(10, 4))
         # Keyboard keys: untick one to ignore it (here and in Compare
-        # segments' Stim marker list), remembered between sessions.
+        # segments' Stim from list), remembered between sessions.
         self._keys_row = ctk.CTkFrame(self, fg_color="transparent")
         self._keys_row.pack(fill="x", padx=12, pady=(0, 4))
         self._ignored: "set[str]" = marker_prefs.load_ignored_keys()
@@ -138,7 +138,7 @@ class AnnotationSuggestDialog(ctk.CTkToplevel):
                             command=lambda k=key, v=var: self._set_key(k, v.get())
                             ).pack(side="left", padx=(0, 8))
         ctk.CTkLabel(self._keys_row, text="untick a key to ignore it (also in Compare "
-                     "segments' Stim marker list; remembered)", font=FONT_HINT,
+                     "segments' Stim from list; remembered)", font=FONT_HINT,
                      text_color=MUTED).pack(side="left", padx=(4, 0))
 
     def _show_channels(self) -> None:
