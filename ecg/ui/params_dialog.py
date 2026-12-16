@@ -193,10 +193,18 @@ class ParamsDialogMixin:
                 sw.select()
             sw.pack(**px, anchor="w", pady=(SPACE_S, SPACE_XS))
             dlg_aa[key] = sw
+        sw_save = ctk.CTkSwitch(f5, text="Save the session when Analyze all ends",
+                                font=FONT_LABEL, text_color=MUTED,
+                                progress_color=BLUE, button_color=BORDER2)
+        if aa_prefs[analyze_all_prefs.SAVE_SESSION]:
+            sw_save.select()
+        sw_save.pack(**px, anchor="w", pady=(SPACE_S, SPACE_XS))
+        dlg_aa[analyze_all_prefs.SAVE_SESSION] = sw_save
         ctk.CTkLabel(
             f5,
             text="Core analysis, epochs, autonomic and events are always included. "
-                 "Each tab keeps its own button to compute it alone.",
+                 "Each tab keeps its own button to compute it alone. Opening another "
+                 "file or closing the app asks first when the work is not saved.",
             font=FONT_KPI_LABEL, text_color=LIGHT,
             anchor="w", wraplength=480, justify="left",
         ).pack(**px, pady=(0, SPACE_M), fill="x")

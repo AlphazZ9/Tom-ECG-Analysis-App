@@ -1,5 +1,6 @@
 """What "Analyze all" includes beyond the core analysis (P1-6): the two long
-or experimental steps can be left out for a quicker Analyze. Kept in
+or experimental steps can be left out for a quicker Analyze, and the
+session can be saved once the chain ends (off by default). Kept in
 ~/.ecg_analyze_all.json, like the other preferences of the app; both on by
 default (decision 2a of the 2026 audit: Analyze all computes everything)."""
 from __future__ import annotations
@@ -13,7 +14,10 @@ log = logging.getLogger("ecg")
 
 PREFS_PATH: Path = Path.home() / ".ecg_analyze_all.json"
 OPTIONAL_STEPS = ("intervals", "breathing")
-DEFAULTS = {"intervals": True, "breathing": True}
+# Not a step: save the session once the chain ends (off by default).
+SAVE_SESSION = "save_session"
+KEYS = OPTIONAL_STEPS + (SAVE_SESSION,)
+DEFAULTS = {"intervals": True, "breathing": True, SAVE_SESSION: False}
 
 
 def load(path: "Optional[Path]" = None) -> "dict[str, bool]":
@@ -25,7 +29,7 @@ def load(path: "Optional[Path]" = None) -> "dict[str, bool]":
         return out
     try:
         raw = json.loads(p.read_text(encoding="utf-8"))
-        for key in OPTIONAL_STEPS:
+        for key in KEYS:
             if isinstance(raw.get(key), bool):
                 out[key] = raw[key]
     except (OSError, ValueError, AttributeError) as exc:
@@ -37,7 +41,7 @@ def save(prefs: "dict[str, bool]", path: "Optional[Path]" = None) -> bool:
     """Write the switches; False (and a warning in the log) when it cannot."""
     p = Path(path) if path is not None else PREFS_PATH
     try:
-        p.write_text(json.dumps({k: bool(prefs.get(k, DEFAULTS[k])) for k in OPTIONAL_STEPS}),
+        p.write_text(json.dumps({k: bool(prefs.get(k, DEFAULTS[k])) for k in KEYS}),
                      encoding="utf-8")
         return True
     except OSError as exc:

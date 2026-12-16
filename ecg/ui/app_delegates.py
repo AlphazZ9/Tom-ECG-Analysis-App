@@ -567,6 +567,28 @@ class DelegatesMixin:
         if getattr(self, "_analyze_all_pipeline", None) is pipe:
             self._analyze_all_pipeline = None
         self._analyze_all_last = pipe          # its outcome and timings (tools/)
+        # Parameters › "Save the session when Analyze all ends": once the
+        # chain has run to its end on this recording (not stopped, not
+        # another file opened), with results to keep.
+        from ecg.io import analyze_all_prefs
+        if (not pipe.cancelled and pipe.outcome.get("core") in ("done", "skipped")
+                and not pipe._recording_changed() and self.analysis.results is not None
+                and analyze_all_prefs.load().get(analyze_all_prefs.SAVE_SESSION, False)):
+            gen = getattr(self, "_generation", 0)
+            self.after(200, lambda: self._save_session_after_analyze_all(gen))
+
+    def _save_session_after_analyze_all(self: ECGApp, gen: int, tries: int = 0) -> None:
+        if getattr(self, "_generation", 0) != gen:   # another recording since
+            return
+        if getattr(self, "_async_busy", False):      # a job still finishing
+            if tries < 100:
+                self.after(300, lambda: self._save_session_after_analyze_all(gen, tries + 1))
+            else:
+                self._set_status("Analyze all done — the session was not saved "
+                                 "(another job kept running): Save Session", ORANGE)
+            return
+        if self.signal.filepath is not None and self.signal.filtered is not None:
+            self.session_ctrl.save_session()
 
     def _on_analysis_done(self: ECGApp, bundle: dict) -> None:
         self.analysis_ctrl.on_analysis_done(bundle)
