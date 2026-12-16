@@ -107,26 +107,36 @@ def _settings_rows(settings: "Optional[dict]", edits: "Sequence[dict]",
 
 def build(res: "Optional[resp.Breaths]", review: "Sequence[dict]", settings: "Optional[dict]",
           edits: "Sequence[dict]", rpeaks: "Optional[np.ndarray]", fs: float,
-          t0: float = 0.0, state: str = "up to date") -> "Optional[BreathingExport]":
+          t0: float = 0.0, state: str = "up to date",
+          n_peaks: "Optional[int]" = None) -> "Optional[BreathingExport]":
     """The export of breaths *res* (None without breaths). *review*: the
     exclusions (respiration.exclusions); *edits*: the user's annotations;
-    *rpeaks* / *fs*: the R peaks, for the heart rate with the breathing."""
+    *rpeaks* / *fs*: the R peaks, for the heart rate with the breathing (not
+    given when *state* is not up to date: the breaths were found between
+    other peaks). *n_peaks*: how many R peaks the breaths were found between
+    (default: those of *rpeaks*)."""
     if res is None or not res.n:
         return None
     summary = resp.breath_metrics(res, review=review)
     notes: "list[str]" = []
-    try:
-        summary.update(bh.coupling_metrics(bh.coupling(res, rpeaks, float(fs), review)))
-    except Exception as exc:            # the breaths still go out, without the coupling
-        log.warning("breathing export: heart rate with the breathing not computed: %s", exc)
-        summary.update({k: float("nan") for k, _n, _u in bh.COUPLING_METRICS})
-        notes.append(f"Heart rate with the breathing not computed: {exc}")
+    nan_coupling = {k: float("nan") for k, _n, _u in bh.COUPLING_METRICS}
     if state != "up to date":
+        # The breaths were found between other R peaks: the heart rate of the
+        # current peaks does not go with them.
+        summary.update(nan_coupling)
         notes.append("Found on earlier R peaks: run the Breathing tab again for the "
-                     "current peaks.")
+                     "current peaks. Heart rate with the breathing not given.")
+    else:
+        try:
+            summary.update(bh.coupling_metrics(bh.coupling(res, rpeaks, float(fs), review)))
+        except Exception as exc:        # the breaths still go out, without the coupling
+            log.warning("breathing export: heart rate with the breathing not computed: %s", exc)
+            summary.update(nan_coupling)
+            notes.append(f"Heart rate with the breathing not computed: {exc}")
     rows = breath_rows(res, review, t0)
-    settings_rows = _settings_rows(settings, edits, review,
-                                   len(rpeaks) if rpeaks is not None else 0)
+    if n_peaks is None:
+        n_peaks = len(rpeaks) if rpeaks is not None else 0
+    settings_rows = _settings_rows(settings, edits, review, n_peaks)
     mv = list(getattr(res, "movement", None) or [])
     settings_rows.append(("Movement left out (automatic)",
                           f"{len(mv)} ({sum(b - a for a, b in mv):.1f} s)" if mv else "none"))
@@ -146,6 +156,9 @@ def from_app(app: Any) -> "Optional[BreathingExport]":
     state = state_fn() if state_fn is not None else "up to date"
     t = app.signal.time
     t0 = float(t[0]) if t is not None and len(t) else 0.0
+    basis = getattr(an, "breathing_basis", None)
+    n_peaks = (int(basis[0]) if state != "up to date" and isinstance(basis, (tuple, list))
+               and len(basis) == 2 and basis[0] else None)
     return build(res, resp.exclusions(an), getattr(an, "breathing_settings", None),
                  list(getattr(an, "breathing_edits", None) or []),
-                 app.detection.rpeaks_ok, float(app.signal.fs), t0, state)
+                 app.detection.rpeaks_ok, float(app.signal.fs), t0, state, n_peaks)
