@@ -7,7 +7,10 @@
   recording's own files (Mice/<subject> <sex> - <file>.xlsx and .pzfx, the
   Report tab's exports), adds it to the experiment's group file (whole
   signal) and, after a comparison, to the file of its segmentation (one per
-  Compare segments configuration), ready for the Group tab and Prism.
+  Compare segments configuration), ready for the Group tab and Prism. The
+  mouse's own comparison gets a file per segmentation too (Mice/... -
+  segments <configuration>), and every file is written in Excel and in
+  Prism (.pzfx), the group and segmentation ones included.
 
 ### Faster
 - **Excel exports about 5× faster** on long recordings (the RR and beat

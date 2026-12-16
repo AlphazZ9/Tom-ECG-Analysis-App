@@ -66,6 +66,11 @@ class Experiment:
     def segments_path(self, config: str) -> Path:
         return Path(self.folder) / f"{safe_name(self.name)} - segments {safe_name(config)}.xlsx"
 
+    def mouse_segments_stem(self, subject: str, sex: str, recording: str, config: str) -> str:
+        """The mouse's file of one segmentation, in Mice/."""
+        return safe_name(f"{self.mouse_stem(subject, sex, recording)} - segments {config}",
+                         max_len=120)
+
     def mouse_stem(self, subject: str, sex: str, recording: str) -> str:
         who = " ".join(x for x in (str(subject or "").strip(), str(sex or "").strip()) if x)
         base = re.split(r"[\\/]", str(recording or ""))[-1]     # a Windows path too
@@ -234,7 +239,65 @@ def write_tables(exp: Experiment, subject: str, sex: str, recording: str, lines:
         p = exp.segments_path(segmentation)
         gd.add_recording(str(p), subject, sex, recording, {gd.SHEET_SEGMENTS: seg})
         written.append(str(p))
+    for xlsx in list(written):          # the same tables for Prism
+        try:
+            out = write_prism_of(xlsx)
+        except Exception as exc:        # the Excel file is written all the same
+            log.warning("experiment: Prism file of %s not written: %s", xlsx, exc)
+            continue
+        if out:
+            written.append(out)
     return written
+
+
+def _grouping(animals: "Any") -> str:
+    """Group when every animal used has one, else no groups (all together)."""
+    from ecg.io import group_compare as gc
+    try:
+        used = animals[[bool(u) for u in animals.get("use", [True] * len(animals))]]
+        groups = [str(g or "").strip() for g in used.get("group", [])]
+    except Exception:
+        return gc.BY_NONE
+    return gc.BY_GROUP if groups and all(groups) else gc.BY_NONE
+
+
+def prism_tables(xlsx: str) -> "list[tuple]":
+    """The Prism tables of a group or segmentation file: per metric, one
+    table of the animals (per group when the Animals sheet gives every
+    animal a group). Whole recording: one column per group; segments: one
+    row per animal, one column per segment, in the table's order. No row
+    is left out (the checks of the Group tab are for its tests)."""
+    from ecg.io import group_compare as gc
+    from ecg.io import group_data as gd
+    from ecg.io.group_stats import segment_tags
+    sheets = gd.read_sheets(xlsx)
+    animals = gd.animals_frame(sheets)
+    by = _grouping(animals)
+    tables: "list[tuple]" = []
+    whole = sheets.get(gd.SHEET_WHOLE)
+    if whole is not None and len(whole):
+        tables += gc.analyse_whole(sheets, animals, by, metrics="all").prism
+    seg = sheets.get(gd.SHEET_SEGMENTS)
+    if seg is not None and len(seg):
+        tags = segment_tags(seg.reset_index(drop=True))
+        if len(tags) >= 2:
+            tables += gc.analyse_segments_vs_reference(sheets, animals, by, tags[0],
+                                                       metrics="all", leave_out=False).prism
+    return tables
+
+
+def write_prism_of(xlsx: str) -> "Optional[str]":
+    """*xlsx*'s Prism file beside it (same name, .pzfx); None without tables."""
+    from ecg.io.prism_template import write_metric_pzfx
+    from ecg.io.safe_write import replacing
+    tables = prism_tables(xlsx)
+    if not tables:
+        return None
+    out = str(Path(xlsx).with_suffix(".pzfx"))
+    with replacing(out) as tmp:
+        write_metric_pzfx(tables, tmp, notes=[("Table", Path(xlsx).name),
+                                              ("Written", today())])
+    return out
 
 
 def files_of(exp: Experiment) -> "dict[str, list[str]]":

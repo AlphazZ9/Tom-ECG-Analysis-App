@@ -125,6 +125,9 @@ def write_files(app: Any) -> "list[str]":
     seg_name = None
     if comparison is not None:
         seg_name = segmentation_of(app, comparison)
+        w, f = _write_mouse_segments(app, exp, subject, sex, filepath, comparison, seg_name)
+        written += w
+        failed += f
     try:
         written += ex.write_tables(exp, subject, sex, filepath, lines, seg_name)
     except Exception as exc:
@@ -138,6 +141,34 @@ def write_files(app: Any) -> "list[str]":
     elif written:
         app._set_status(f"Session saved — experiment {exp.name}: {names}", theme.GREEN)
     return written
+
+
+def _write_mouse_segments(app: Any, exp: "ex.Experiment", subject: str, sex: str,
+                          filepath: str, comparison: Any, seg_name: str
+                          ) -> "tuple[list[str], list[str]]":
+    """The mouse's Compare segments result in Mice/, one file per
+    segmentation (Excel and Prism, as the tab's Export buttons write them)."""
+    from datetime import datetime
+
+    from ecg.io.safe_write import replacing
+    from ecg.io.segment_export import write_pzfx, write_xlsx
+    written: "list[str]" = []
+    failed: "list[str]" = []
+    exp.mice_dir.mkdir(parents=True, exist_ok=True)
+    stem = exp.mouse_segments_stem(subject, sex, filepath, seg_name)
+    stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+    if subject:
+        comparison.subject = subject
+    for ext, write in ((".xlsx", write_xlsx), (".pzfx", write_pzfx)):
+        path = exp.mice_dir / f"{stem}{ext}"
+        try:
+            with replacing(str(path)) as tmp:
+                write(comparison, tmp, exported_at=stamp)
+            written.append(str(path))
+        except Exception as exc:
+            log.warning("experiment: %s not written: %s", path, exc)
+            failed.append(path.name)
+    return written, failed
 
 
 def segmentation_of(app: Any, comparison: Any) -> str:

@@ -1668,15 +1668,22 @@ Each **Save Session** then keeps the experiment's folder up to date:
   Mice/
     1146 F - Stim BNST - 1146 F.xlsx    this recording, cleaned and analysed:
     1146 F - Stim BNST - 1146 F.pzfx    the Report tab's Excel and Prism exports
+    1146 F - Stim BNST - 1146 F - segments Stim 1 min.xlsx   this mouse's comparison
+    1146 F - Stim BNST - 1146 F - segments Stim 1 min.pzfx   of these segments
   Opto BNST - group.xlsx                every recording, whole signal (Whole,
-                                        TimeCourse, Annotations, Events)
+  Opto BNST - group.pzfx                TimeCourse, Annotations, Events)
   Opto BNST - segments Stim 1 min.xlsx  one per segmentation: the last Compare
-                                        segments comparison, one row per recording
+  Opto BNST - segments Stim 1 min.pzfx  segments comparison, one row per recording
 ```
+
+Every file is written twice: Excel and GraphPad Prism.
 
 - **The mouse files** hold everything the Report tab's Excel and Prism
   exports hold (whole recording, the last comparison, breathing,
   events...). They are written once Analyze has run.
+- **The mouse's segment files**: its Compare segments comparison, as the
+  tab's *Excel…* and *Prism…* export it, one file per segmentation. Compare
+  other windows and save again: a new file is added, the earlier ones stay.
 - **The group file** gets the recording's whole-signal lines, as *Add open
   recording…* (Group tab) writes them; the same recording saved again
   replaces its lines (its group and *use* kept). Open it in the Group tab
@@ -1686,6 +1693,11 @@ Each **Save Session** then keeps the experiment's folder up to date:
   after the Compare segments configuration the windows are (placed at the
   recording's stim), else after the segment labels ("Pre - Post"). Its Group
   sheet is the one the Group tab's *Pre/Post segments* analysis reads.
+- **The Prism files of the group and segmentation files** hold, per metric,
+  one table of the animals (one per group once every animal has a group in
+  the Animals sheet): whole signal, one column per group; segments, one row
+  per animal and one column per segment. Every recording is in them, none
+  left out: the checks are the Group tab's.
 - A mouse recorded twice (two conditions, two files) has one mouse file per
   recording; whether its recordings are paired is decided in the Group tab
   (*By: Condition*).

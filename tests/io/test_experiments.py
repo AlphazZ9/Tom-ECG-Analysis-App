@@ -81,7 +81,8 @@ def test_the_group_file_holds_the_whole_signal_and_the_segments_their_own_file(t
     exp = ex.create("Opto", "2026-12-16", tmp_path)
     written = ex.write_tables(exp, "1146", "F", "/d/1146 F.smr", _lines(), "Stim 1 min")
     seg_path = exp.segments_path("Stim 1 min")
-    assert written == [str(exp.group_path), str(seg_path)]
+    assert [w for w in written if w.endswith(".xlsx")] == [str(exp.group_path), str(seg_path)]
+    assert str(exp.group_path.with_suffix(".pzfx")) in written     # Prism beside it
     group = gd.read_sheets(str(exp.group_path))
     assert gd.SHEET_SEGMENTS not in group and len(group[gd.SHEET_ANIMALS]) == 1
     assert len(group[gd.SHEET_WHOLE]) == 1
@@ -96,7 +97,7 @@ def test_the_group_file_holds_the_whole_signal_and_the_segments_their_own_file(t
     lines = _lines()
     lines.pop(gd.SHEET_SEGMENTS)
     assert ex.write_tables(exp, "1151", "M", "/d/1151 M.smr", lines, None) == [
-        str(exp.group_path)]
+        str(exp.group_path), str(exp.group_path.with_suffix(".pzfx"))]
     files = ex.files_of(exp)
     assert files["group"] == [str(exp.group_path)] and files["segments"] == [str(seg_path)]
 
