@@ -238,6 +238,41 @@ def test_group_prism_leaves_out_the_rows_left_out_and_pairs(root, tmp_path, monk
     assert "few beats" in out.read_text(encoding="utf-8")       # in the project notes
 
 
+def test_all_vs_reference_and_percent_in_the_tab(root, tmp_path, monkeypatch):
+    """All vs reference: the reference list only (the second one off), the
+    Δ % box on, every segment tested against the reference; Prism writes a
+    table per group with every segment and the Δ % tables."""
+    from ecg.io import prism_template as pt
+    from ecg.ui import compare_segments as cs
+    from tests.io.test_group_segments_vs_reference import HR, _table as _ref_table
+    monkeypatch.setattr(pt, "PREFS_PATH", tmp_path / "prism.json")
+    menus = []
+    monkeypatch.setattr(cs, "prism_menu", lambda parent, button, new, fill: menus.append(new))
+    path = tmp_path / "g.xlsx"
+    sh, an = _ref_table(path)
+    gd.save_animals(str(path), an)
+    _app, frame = _page(root, {"path": str(path), "analysis": gc.AN_SEGMENTS,
+                                "by": gc.BY_GROUP, "pairs": gc.PAIRS_REF, "a": "Pre Stim",
+                                "pct": True})
+    text = _results_text(frame)
+    assert "Pre Stim → Stim → Post Stim" in text, text
+    assert "Δ % Post Stim vs Pre Stim" in text and "group × segment" in text
+    combos = [w for w in _walk(frame) if isinstance(w, ctk.CTkComboBox)]
+    ref_box = next(c for c in combos if c.get() == "Pre Stim")
+    assert ref_box.cget("state") == "readonly"
+    pct_box = next(w for w in _walk(frame) if isinstance(w, ctk.CTkCheckBox)
+                   and w.cget("text") == "Δ % of reference")
+    assert pct_box.cget("state") == "normal" and pct_box.get()
+    out = tmp_path / "ref.pzfx"
+    monkeypatch.setattr(tg.filedialog, "asksaveasfilename", lambda *a, **k: str(out))
+    _button(frame, "Prism… (new file / template)").invoke()
+    menus[-1]()
+    got = pt.read_tables(str(out))
+    assert list(got[f"{HR} · Control"]["columns"]) == ["Pre Stim", "Stim", "Post Stim"]
+    assert list(got[f"{gc.pct_name(HR, 'Pre Stim')} · CNO"]["columns"]) == ["Stim", "Post Stim"]
+    assert not root.errors
+
+
 @pytest.fixture
 def sessions(tmp_path, monkeypatch):
     """A throw-away registry and session folder (never the user's profile)."""

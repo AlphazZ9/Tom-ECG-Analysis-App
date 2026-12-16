@@ -653,7 +653,8 @@ twice counts twice, and a note names it (its Prism rows and curves are named
 *subject (file)*).
 *Analysis*:
 
-- **Pre/Post segments**: *One pair* (two segments chosen) or *All pairs* (every
+- **Pre/Post segments**: *One pair* (two segments chosen), *All vs reference*
+  (every segment against the reference chosen) or *All pairs* (every
   consecutive pair: B vs A, D vs C…, Holm within each pair; an odd last segment
   is not tested). Each row is checked for the pair (missing segment, quality
   alert, subject on several rows, another template or duration than the group's)
@@ -663,6 +664,23 @@ twice counts twice, and a note names it (its Prism rows and curves are named
   Post vs Pre (Wilcoxon signed-rank, paired t beside it, Holm over the metrics);
   between groups, the change Post − Pre (Mann-Whitney for two groups,
   Kruskal-Wallis for more); the mixed ANOVA group × segment.
+
+  **All vs reference** is for three segments or more (Pre Stim / Stim / Post
+  Stim): Stim vs Pre Stim and Post Stim vs Pre Stim are both tested. Within
+  each group, the **Friedman** test and the one-way **RM ANOVA**
+  (Greenhouse-Geisser) over all the segments, on the animals that have every
+  one (the others are named; Holm over the metrics), then each segment vs the
+  reference (Wilcoxon, paired t in the workbook, Holm over those
+  comparisons); between groups, the change of each segment (Mann-Whitney /
+  Kruskal-Wallis, Holm over the metrics) and the mixed ANOVA group × segment.
+  **Δ % of reference** turns each animal's change into a % of its own
+  reference, 100 × (segment − reference) / reference, for the comparisons,
+  the between-group tests and the figure (the Friedman / RM ANOVA stay on the
+  values; an animal whose reference is not above 0 has no Δ %). The figure
+  draws one panel per group, the segments in order, a thin line per animal
+  and the group mean ± SEM. Prism gets, per group and metric, one table with
+  every segment (Prism: one-way RM ANOVA or Friedman, a before-after graph),
+  the Δ % tables with that option, and the change of each segment by group.
 - **Time course**: each animal aligned on its own annotation (*Time 0*, the
   first one with that label; a note names the animals with several), cut in
   bins (default 60 s, from −10 to +30 min), HR (60000 / mean RR, as elsewhere

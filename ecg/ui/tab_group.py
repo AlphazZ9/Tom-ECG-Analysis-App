@@ -347,7 +347,7 @@ class TabGroupMixin:
         for k, v in (("path", ""), ("name", ""), ("by", gc.BY_GROUP), ("analysis", gc.AN_SEGMENTS),
                      ("a", ""), ("b", ""), ("stim", ""), ("tc_metric", "HR"), ("bin", "60"),
                      ("from", "-10"), ("to", "30"), ("w0", "0"), ("w1", "5"), ("delta", True),
-                     ("lines", False), ("all", False), ("pairs", gc.PAIRS_ONE), ("leave_out", True),
+                     ("lines", False), ("all", False), ("pairs", gc.PAIRS_ONE), ("leave_out", True), ("pct", False),
                      ("event", ALL_EVENTS), ("ev_config", ""), ("fig_metric", "")):
             st.setdefault(k, v)
         tip = getattr(self, "_bind_hover_tip", lambda *a, **k: None)
@@ -442,19 +442,28 @@ class TabGroupMixin:
 
         # Pre/Post segments
         o_seg = ctk.CTkFrame(opts, fg_color="transparent")
-        cb_pairs = ctk.CTkComboBox(o_seg, width=110, values=[gc.PAIRS_ONE, gc.PAIRS_ALL],
+        cb_pairs = ctk.CTkComboBox(o_seg, width=150, values=list(gc.PAIRS_CHOICES),
                                    state="readonly", command=lambda _v: _changed(),
                                    **combo_style())
-        cb_pairs.set(st["pairs"] if st["pairs"] in (gc.PAIRS_ONE, gc.PAIRS_ALL) else gc.PAIRS_ONE)
+        cb_pairs.set(st["pairs"] if st["pairs"] in gc.PAIRS_CHOICES else gc.PAIRS_ONE)
         cb_pairs.pack(side="left", padx=(0, SPACE_M))
-        tip(cb_pairs, "One pair: the two segments chosen. All pairs: every consecutive pair of "
-                      "segments of the table (B vs A, D vs C, F vs E: Pre / Post 1, 5, 10 min), "
-                      "Holm within each pair; an odd last segment is left out")
+        tip(cb_pairs, "One pair: the two segments chosen. All vs reference: every segment "
+                      "against the reference chosen (Pre / Stim / Post: Stim vs Pre and Post vs "
+                      "Pre), with the Friedman / RM ANOVA over all of them. All pairs: every "
+                      "consecutive pair of segments of the table (B vs A, D vs C, F vs E: "
+                      "Pre / Post 1, 5, 10 min), Holm within each pair; an odd last segment is "
+                      "left out")
         lbl_cmp = ctk.CTkLabel(o_seg, text="Compare", font=FONT_SMALL, text_color=MUTED)
         lbl_cmp.pack(side="left", padx=(0, SPACE_XS))
         cb_a = _combo(o_seg, "a")
-        _lbl(o_seg, "vs")
+        lbl_vs = ctk.CTkLabel(o_seg, text="vs", font=FONT_SMALL, text_color=MUTED)
+        lbl_vs.pack(side="left", padx=(0, SPACE_XS))
         cb_b = _combo(o_seg, "b")
+        chk_pct = _check(o_seg, "Δ % of reference", "pct")
+        tip(chk_pct, "All vs reference: each animal's change as a % of its own reference "
+                     "segment, 100 × (segment − reference) / reference, for the comparisons, "
+                     "the between-group tests, the figure and extra Prism tables. The "
+                     "Friedman / RM ANOVA stay on the values")
         chk_leave = _check(o_seg, "Leave out rows to check", "leave_out")
         tip(chk_leave, "A row with a quality alert, a missing segment, a subject on several "
                        "rows, another template or another duration than the group's is left "
@@ -893,8 +902,13 @@ class TabGroupMixin:
             st["lines"] = bool(chk_lines.get())
             st["pairs"] = cb_pairs.get()
             st["leave_out"] = bool(chk_leave.get())
-            for cb in (cb_a, cb_b):
-                cb.configure(state="disabled" if st["pairs"] == gc.PAIRS_ALL else "readonly")
+            st["pct"] = bool(chk_pct.get())
+            ref_mode = st["pairs"] == gc.PAIRS_REF
+            cb_a.configure(state="disabled" if st["pairs"] == gc.PAIRS_ALL else "readonly")
+            cb_b.configure(state="disabled" if st["pairs"] != gc.PAIRS_ONE else "readonly")
+            lbl_cmp.configure(text="Reference" if ref_mode else "Compare")
+            lbl_vs.configure(text_color=MUTED if st["pairs"] == gc.PAIRS_ONE else BORDER2)
+            chk_pct.configure(state="normal" if ref_mode else "disabled")
             st["event"] = cb_ev.get()
             st["ev_config"] = cb_cfg.get()
             src = {gc.AN_SEGMENTS: chk_all_seg, gc.AN_WHOLE: chk_all_wh,
@@ -927,7 +941,8 @@ class TabGroupMixin:
             metrics = "all" if st["all"] else None
             if mode == gc.AN_SEGMENTS:
                 return gc.analyse_segments(sheets, an, st["by"], st["a"], st["b"], metrics,
-                                           pairs=st["pairs"], leave_out=st["leave_out"])
+                                           pairs=st["pairs"], leave_out=st["leave_out"],
+                                           pct=st["pct"])
             if mode == gc.AN_WHOLE:
                 return gc.analyse_whole(sheets, an, st["by"], metrics)
             if mode == gc.AN_EVENTS:
@@ -1020,7 +1035,7 @@ class TabGroupMixin:
             txt.configure(height=n_lines + 1, state="disabled")
             lbl_notes.configure(text="\n".join(f"⚠  {n}" for n in res.notes))
             fm = []
-            if res.figure.get("kind") in ("paired", "dots"):
+            if res.figure.get("kind") in ("paired", "dots", "segments"):
                 fm = list(res.figure.get("values", {})) + list(res.figure.get("poincare") or {})
             if fm:
                 cb_fm.configure(values=fm)
@@ -1162,7 +1177,9 @@ class TabGroupMixin:
         lbl_hint = ctk.CTkLabel(r_body, text=(
             "The unit is the animal. Within a group: Wilcoxon signed-rank (paired t beside it); "
             "between groups: Mann-Whitney / Kruskal-Wallis on the change (Welch / ANOVA in the "
-            "workbook); RM ANOVA: mixed, Greenhouse-Geisser for time. Holm over the metrics "
+            "workbook); RM ANOVA: mixed, Greenhouse-Geisser for time. All vs reference: Friedman / "
+            "RM ANOVA over every segment, then each segment vs the reference (Wilcoxon, Holm over "
+            "those comparisons). Holm over the metrics "
             "tested (the Data analysed rows — beats, duration, blocks — are described, not "
             "tested): pick your primary metric in advance."), font=FONT_HINT, text_color=MUTED,
             anchor="w", justify="left")
