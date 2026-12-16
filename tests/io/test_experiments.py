@@ -110,3 +110,11 @@ def test_long_names_stay_distinct():
     assert na != nb
     assert ex.safe_name(a) == na          # stable
     assert ex.safe_name("short name") == "short name"
+
+
+def test_two_comparisons_of_one_segmentation_have_two_tags():
+    rows = [("Pre", 1740.0, 1800.0), ("Post", 1800.0, 1860.0)]
+    assert ex.comparison_tag(rows, 1800.0) == "stim 1800 s"
+    assert ex.comparison_tag(rows, 3600.5) == "stim 3600.5 s"
+    assert ex.comparison_tag(rows, None) == "from 1740 s"
+    assert ex.comparison_tag([], None) == ""

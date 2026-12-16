@@ -1668,8 +1668,8 @@ Each **Save Session** then keeps the experiment's folder up to date:
   Mice/
     1146 F - Stim BNST - 1146 F.xlsx    this recording, cleaned and analysed:
     1146 F - Stim BNST - 1146 F.pzfx    the Report tab's Excel and Prism exports
-    1146 F - Stim BNST - 1146 F - segments Stim 1 min.xlsx   this mouse's comparison
-    1146 F - Stim BNST - 1146 F - segments Stim 1 min.pzfx   of these segments
+    1146 F - Stim BNST - 1146 F - segments Stim 1 min (stim 1800 s).xlsx   this mouse's comparison
+    1146 F - Stim BNST - 1146 F - segments Stim 1 min (stim 1800 s).pzfx   (one per comparison)
   Opto BNST - group.xlsx                every recording, whole signal (Whole,
   Opto BNST - group.pzfx                TimeCourse, Annotations, Events)
   Opto BNST - segments Stim 1 min.xlsx  one per segmentation: the last Compare

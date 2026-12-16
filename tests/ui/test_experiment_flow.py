@@ -136,8 +136,8 @@ def test_experiment_asked_at_open_files_written_at_save_and_restored(
                    ("choices", [exp.folder]), ("header", "No experiment"),
                    ("restored", "Opto BNST", False)]
     mice = sorted(os.listdir(exp.mice_dir))
-    assert mice == ["1100 F - rec0 1100 F - segments Pre - Post.pzfx",
-                    "1100 F - rec0 1100 F - segments Pre - Post.xlsx",
+    assert mice == ["1100 F - rec0 1100 F - segments Pre - Post (from 0 s).pzfx",
+                    "1100 F - rec0 1100 F - segments Pre - Post (from 0 s).xlsx",
                     "1100 F - rec0 1100 F.pzfx", "1100 F - rec0 1100 F.xlsx"]
     # The group and segmentation files have their Prism file beside them.
     assert exp.group_path.with_suffix(".pzfx").exists()

@@ -78,6 +78,18 @@ class Experiment:
         return safe_name(f"{who} - {stem}" if who else stem)
 
 
+def comparison_tag(rows: "Sequence[tuple[str, float, float]]", stim: "Optional[float]") -> str:
+    """Where a comparison sits in the recording, so two comparisons of the
+    same segmentation (two stimulations of one recording) get two mouse
+    files: "stim 1800 s", else the start of its first window ("from 1740 s")."""
+    def _s(t: float) -> str:
+        return f"{float(t):.1f}".rstrip("0").rstrip(".") + " s"
+    if stim is not None:
+        return f"stim {_s(stim)}"
+    starts = [float(r[1]) for r in rows if r[1] is not None]
+    return f"from {_s(min(starts))}" if starts else ""
+
+
 def safe_name(text: str, max_len: int = 80) -> str:
     """*text* usable as a file name on Windows and macOS."""
     out = _BAD.sub(" ", str(text or "")).strip().strip(".")

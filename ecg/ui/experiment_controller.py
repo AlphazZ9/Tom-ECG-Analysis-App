@@ -155,7 +155,11 @@ def _write_mouse_segments(app: Any, exp: "ex.Experiment", subject: str, sex: str
     written: "list[str]" = []
     failed: "list[str]" = []
     exp.mice_dir.mkdir(parents=True, exist_ok=True)
-    stem = exp.mouse_segments_stem(subject, sex, filepath, seg_name)
+    rows = [(c.get("label", ""), c.get("t_lo", 0.0), c.get("t_hi", 0.0))
+            for c in getattr(comparison, "segs", None) or []]
+    tag = ex.comparison_tag(rows, _stim_of(app))
+    stem = exp.mouse_segments_stem(subject, sex, filepath,
+                                   f"{seg_name} ({tag})" if tag else seg_name)
     stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
     if subject:
         comparison.subject = subject
@@ -171,18 +175,22 @@ def _write_mouse_segments(app: Any, exp: "ex.Experiment", subject: str, sex: str
     return written, failed
 
 
-def segmentation_of(app: Any, comparison: Any) -> str:
-    """The name of the comparison's segmentation (ex.segmentation_name)."""
-    rows = [(s.get("label", ""), s.get("t_lo", 0.0), s.get("t_hi", 0.0))
-            for s in getattr(comparison, "segs", None) or []]
-    stim = None
+def _stim_of(app: Any) -> "Optional[float]":
+    """The Stim at of the Compare segments tab (s), None when empty."""
     snap = getattr(app, "_compare_setup_snapshot", None)
     try:
         setup = snap() if callable(snap) else None
         txt = str((setup or {}).get("stim") or "").strip().replace(",", ".")
-        stim = float(txt) if txt else None
+        return float(txt) if txt else None
     except (TypeError, ValueError):
-        stim = None
+        return None
+
+
+def segmentation_of(app: Any, comparison: Any) -> str:
+    """The name of the comparison's segmentation (ex.segmentation_name)."""
+    rows = [(s.get("label", ""), s.get("t_lo", 0.0), s.get("t_hi", 0.0))
+            for s in getattr(comparison, "segs", None) or []]
+    stim = _stim_of(app)
     try:
         from ecg.core.segment_plan import user_templates
         configs = user_templates()
