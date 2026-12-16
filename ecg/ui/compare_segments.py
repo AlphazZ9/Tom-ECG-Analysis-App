@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from datetime import datetime
 from typing import Any, Optional, TYPE_CHECKING
 import customtkinter as ctk  # type: ignore[import-untyped]
@@ -215,8 +216,9 @@ def normalize_compare_setup(raw: "Any") -> "Optional[dict]":
     ("rr" / "hr" / "poincare"), "jitter" (bool), "run": the windows and block
     length of the comparison shown ({"rows": [[label, lo, hi]...],
     "block_s"}) or None, "ran": whether there is one, "stim": the Stim at
-    entry, text, "" when empty}. None when *raw* is not one (an older session: the
-    tab keeps its defaults)."""
+    entry, text, "" when empty, "colors": each row's colour, as chosen
+    (normalize_segment_color: None automatic), one per row}. None when *raw*
+    is not one (an older session: the tab keeps its defaults)."""
     if not isinstance(raw, dict):
         return None
     rows = []
@@ -259,9 +261,13 @@ def normalize_compare_setup(raw: "Any") -> "Optional[dict]":
         stim = st_raw.strip()
     else:
         stim = _fmt_s(_finite(st_raw)) if _finite(st_raw) is not None else ""
+    raw_cols = raw.get("colors")
+    raw_cols = list(raw_cols) if isinstance(raw_cols, (list, tuple)) else []
+    colors = [normalize_segment_color(c) for c in raw_cols[:len(rows)]]
+    colors += [None] * (len(rows) - len(colors))
     return {"rows": rows, "block_s": block_s, "ref": ref, "view": view,
             "jitter": bool(raw.get("jitter", True)), "ran": run is not None, "run": run,
-            "stim": stim}
+            "stim": stim, "colors": colors}
 
 # Plot card of the comparison (CTk units): the tachogram view's height, and
 # the height of one row of Poincaré panels -- every panel keeps that size
@@ -302,8 +308,8 @@ def draw_rr_tachograms(fig, segs: "list[dict]", colors: "list[str]",
     each breath's rate, faint, under the running median of 9 breaths, the
     breaths found on the Breathing tab) of *segs* on *fig*, one after
     the other (not
-    superimposed): the segments of a panel placed end to end in the order
-    of their start, a dashed line between them, each with its name, its
+    superimposed): the segments of a panel placed end to end in their
+    order in the tab (chosen there, whatever their start), a dashed line between them, each with its name, its
     real time span and its mean (dashed). In Pairs mode one panel per
     pair, stacked, sharing the RR scale so the pairs compare at a glance
     (the Y-scale bar and the wheel zoom then act on every panel). Returns
@@ -319,12 +325,11 @@ def draw_rr_tachograms(fig, segs: "list[dict]", colors: "list[str]",
                 color=PLOT.get("muted", "#888"), transform=ax.transAxes)
         return [ax]
     axes = list(np.atleast_1d(fig.subplots(len(groups), 1, sharey=True, squeeze=False)).ravel())
-    tkey = "t_br" if quantity == "br" else "t_rr"
     shown: "list[np.ndarray]" = []          # the values drawn, for the Y range
     for ax, grp in zip(axes, groups):
         style_axes(ax)
-        order = sorted(grp, key=lambda i: (float(segs[i][tkey][0])
-                                           if len(segs[i].get(tkey, ())) else float("inf")))
+        # The order of the segments in the tab (▲ / ▼ there), not their start.
+        order = list(grp)
         x0, gap, ticks = 0.0, None, []
         for n_, i in enumerate(order):
             s, c = segs[i], colors[i % len(colors)]
@@ -433,6 +438,47 @@ def segment_color(i: int) -> str:
     at call time from the chart palette (theme.CHART: Classic is blue,
     orange, green, purple, teal, red), so a theme change applies."""
     return CHART[f"seg{i % 6}"]
+
+
+# Colours of the chart palette a segment can take (CHART["seg0"..]).
+SEG_PALETTE_N = 6
+_HEX_RE = re.compile(r"#[0-9a-f]{6}")
+
+
+def normalize_segment_color(v: "Any") -> "Optional[str]":
+    """A segment's colour as chosen: "segK" (a colour of the chart palette,
+    so a theme change applies), "#rrggbb" (a colour of its own) or None
+    (automatic: from its place). Anything else, None."""
+    if not isinstance(v, str):
+        return None
+    s = v.strip().lower()
+    if re.fullmatch(rf"seg[0-{SEG_PALETTE_N - 1}]", s) or _HEX_RE.fullmatch(s):
+        return s
+    return None
+
+
+def segment_color_slots(specs: "list[Optional[str]]") -> "list[str]":
+    """Each segment's colour, none left automatic: a chosen one stays; an
+    automatic one takes the first palette colour no other segment chose
+    (none chosen: blue, orange, green... by place, as before)."""
+    specs = [normalize_segment_color(s) for s in specs]
+    taken = {s for s in specs if s and s.startswith("seg")}
+    free = iter([f"seg{k}" for k in range(SEG_PALETTE_N) if f"seg{k}" not in taken])
+    return [s if s else next(free, f"seg{i % SEG_PALETTE_N}") for i, s in enumerate(specs)]
+
+
+def color_value(spec: "Optional[str]", i: int = 0) -> str:
+    """The colour of *spec* (normalize_segment_color) now, read from the
+    chart palette for "segK"; None, the colour of place *i*."""
+    spec = normalize_segment_color(spec)
+    if spec is None:
+        return segment_color(i)
+    return CHART[spec] if spec.startswith("seg") else spec
+
+
+def segment_colors(specs: "list[Optional[str]]") -> "list[str]":
+    """The colours of segments whose choices are *specs* (segment_color_slots)."""
+    return [color_value(s, i) for i, s in enumerate(segment_color_slots(specs))]
 
 
 def group_poincare_data(sheets: "dict", a: str, b: str, leave_out: bool = True,
@@ -889,10 +935,14 @@ class CompareSegmentsMixin:
         # "ref": what the Δ % are against, kept across runs -- a segment index,
         # PAIRWISE or PAIRS (segment_plan.reference_comparators).
         # "run": the windows and block length of the comparison shown.
+        # "colors": the colour of each segment shown (segment_color_slots),
+        # from its row's choice at the run; a choice made since follows.
         _state: "dict[str, Any]" = {"segs": None, "cmps": None, "flags": None, "ref": 0,
-                                    "run": None, "inflight": None}
+                                    "run": None, "inflight": None, "colors": None}
 
-        _color = segment_color
+        def _seg_colors() -> "list[str]":
+            """The colours of the segments shown, read now (theme)."""
+            return segment_colors(_state["colors"] or [None] * len(_state["segs"] or ()))
 
         def _read_rows() -> "list[tuple[str, float, float]]":
             out = []
@@ -904,27 +954,129 @@ class CompareSegmentsMixin:
                 out.append((r["lbl"].get().strip() or f"Segment {chr(65 + i)}", lo, hi))
             return out
 
-        def _set_rows(values: "list[tuple[str, float, float]]") -> None:
+        def _set_rows(values: "list[tuple]") -> None:
+            """The rows (label, from, to[, colour]) in place of those shown."""
             for r in seg_rows:
                 r["frame"].destroy()
             seg_rows.clear()
-            for label, lo, hi in values[:MAX_SEGMENTS]:
-                _add_row(label, lo, hi)
+            for v in values[:MAX_SEGMENTS]:
+                _add_row(*v[:3], color=v[3] if len(v) > 3 else None)
             _refresh_add_btn()
+            _refresh_rows()
+
+        def _rows_as_typed(pin: bool = True) -> "list[tuple]":
+            """The rows as typed (an entry not (yet) a number stays as it
+            is), each with its colour -- with *pin*, the one it shows now,
+            so that moving or removing a row does not recolour the others."""
+            specs = [r["color"] for r in seg_rows]
+            if pin:
+                specs = segment_color_slots(specs)
+            return [(x["lbl"].get(), x["lo"].get(), x["hi"].get(), c)
+                    for x, c in zip(seg_rows, specs)]
+
+        def _refresh_rows() -> None:
+            """Each row's swatch in its colour now, its ▲ / ▼ usable when it
+            can move."""
+            cols = segment_colors([r["color"] for r in seg_rows])
+            n = len(seg_rows)
+            for i, (r, c) in enumerate(zip(seg_rows, cols)):
+                r["swatch"].configure(text_color=c)
+                r["up"].configure(state="normal" if i > 0 else "disabled")
+                r["down"].configure(state="normal" if i < n - 1 else "disabled")
 
         def _remove_row(r: dict) -> None:
             if len(seg_rows) <= 1:
                 return
-            # As typed: an entry not (yet) a number stays as it is.
-            _set_rows([(x["lbl"].get(), x["lo"].get(), x["hi"].get())
-                       for x in seg_rows if x is not r])
+            k = seg_rows.index(r)
+            values = _rows_as_typed()
+            del values[k]
+            _set_rows(values)
 
-        def _add_row(label: str, lo: "Any", hi: "Any") -> None:
-            i = len(seg_rows)
-            col = _color(i)
+        def _shown_follows_rows() -> bool:
+            """Whether the comparison shown is of these rows, one segment a
+            row (no row added or removed since, none being computed)."""
+            return (bool(_state["segs"]) and _state["inflight"] is None
+                    and len(_state["segs"]) == len(seg_rows))
+
+        def _move_row(k: int, d: int) -> None:
+            """Row *k* one place up (*d* -1) or down (+1), keeping its colour;
+            the comparison shown follows, not recomputed."""
+            j = k + d
+            if not (0 <= k < len(seg_rows) and 0 <= j < len(seg_rows)):
+                return
+            values = _rows_as_typed()
+            values[k], values[j] = values[j], values[k]
+            follows = _shown_follows_rows()
+            _set_rows(values)
+            if follows:
+                order = list(range(len(values)))
+                order[k], order[j] = order[j], order[k]
+                _reorder_shown(order)
+
+        def _set_row_color(k: int, spec: "Optional[str]") -> None:
+            """Row *k* in the colour *spec* (normalize_segment_color; None
+            automatic); the table, plots and group Poincaré follow."""
+            if not 0 <= k < len(seg_rows):
+                return
+            seg_rows[k]["color"] = normalize_segment_color(spec)
+            _refresh_rows()
+            if _shown_follows_rows():
+                _state["colors"] = segment_color_slots([r["color"] for r in seg_rows])
+                res_ = self.analysis.last_comparison
+                if res_ is not None and res_.segs is _state["segs"]:
+                    res_.colors = list(_state["colors"])
+                _render_comparison()
+                _redraw_plot()
+                _refresh_group_card(self)
+        self._compare_set_row_color = _set_row_color
+        self._compare_move_row = _move_row
+
+        def _color_menu(r: dict, event: "Any" = None) -> None:
+            """The colours a row can take: the palette's, one of its own, or
+            automatic (by its place)."""
+            k = seg_rows.index(r)
+            cur = r["color"]
+            menu = tk.Menu(r["frame"], tearoff=0)
+            for p in range(SEG_PALETTE_N):
+                spec = f"seg{p}"
+                c = CHART[spec]
+                menu.add_command(label=("✓ " if cur == spec else "    ") + f"■  Colour {p + 1}",
+                                 foreground=c, activeforeground=c,
+                                 command=lambda sp=spec: _set_row_color(k, sp))
+            menu.add_separator()
+
+            def _custom() -> None:
+                from tkinter import colorchooser
+                init = color_value(segment_color_slots([x["color"] for x in seg_rows])[k], k)
+                got = colorchooser.askcolor(color=init, parent=win,
+                                            title=f"Colour of segment {k + 1}")
+                if got and got[1]:
+                    _set_row_color(k, got[1])
+            menu.add_command(label=("✓ " if cur and cur.startswith("#") else "    ")
+                             + "Other colour…", command=_custom)
+            menu.add_command(label=("✓ " if cur is None else "    ") + "Automatic",
+                             command=lambda: _set_row_color(k, None))
+            w = r["swatch"]
+            try:
+                menu.tk_popup(w.winfo_rootx(), w.winfo_rooty() + w.winfo_height())
+            finally:
+                menu.grab_release()
+
+        def _add_row(label: str, lo: "Any", hi: "Any", color: "Optional[str]" = None) -> None:
             f = ctk.CTkFrame(rows_frame, fg_color="transparent")
             f.pack(fill="x", pady=2)
-            ctk.CTkLabel(f, text="■", text_color=col, font=FONT_LABEL, width=16).pack(side="left")
+            r: dict = {"frame": f, "color": normalize_segment_color(color)}
+            up_b = ctk.CTkButton(f, text="▲", width=22, command=lambda: _move_row(
+                seg_rows.index(r), -1), **button_style("secondary"))
+            dn_b = ctk.CTkButton(f, text="▼", width=22, command=lambda: _move_row(
+                seg_rows.index(r), 1), **button_style("secondary"))
+            tip(up_b, "Move this segment up: the table, plots and exports follow its order.")
+            tip(dn_b, "Move this segment down: the table, plots and exports follow its order.")
+            sw = ctk.CTkLabel(f, text="■", font=FONT_LABEL, width=16, cursor="hand2")
+            sw.pack(side="left")
+            sw.bind("<Button-1>", lambda e: _color_menu(r, e))
+            tip(sw, "Click to choose this segment's colour (table, plots, figures).")
+            r.update(up=up_b, down=dn_b, swatch=sw)
             lbl_e = ctk.CTkEntry(f, width=130, placeholder_text="Label", **input_style())
             lbl_e.insert(0, label)
             lbl_e.pack(side="left", padx=(SPACE_XS, SPACE_M))
@@ -938,10 +1090,12 @@ class CompareSegmentsMixin:
             hi_e.pack(side="left", padx=(4, SPACE_S))
             len_l = ctk.CTkLabel(f, text="", font=FONT_SMALL, text_color=MUTED, width=70, anchor="w")
             len_l.pack(side="left")
-            r: dict = {"frame": f, "lbl": lbl_e, "lo": lo_e, "hi": hi_e, "len": len_l}
+            r.update(lbl=lbl_e, lo=lo_e, hi=hi_e, len=len_l)
             x_btn = ctk.CTkButton(f, text="✕", width=28, command=lambda: _remove_row(r),
                                   **button_style("secondary"))
-            x_btn.pack(side="left", padx=(0, SPACE_M))
+            x_btn.pack(side="left", padx=(0, 2))
+            up_b.pack(side="left", padx=(0, 2))
+            dn_b.pack(side="left", padx=(0, SPACE_M))
             qc_l = ctk.CTkLabel(f, text="", font=FONT_SMALL, text_color=MUTED, anchor="w",
                                 justify="left")
             qc_l.pack(side="left", fill="x", expand=True)
@@ -973,6 +1127,7 @@ class CompareSegmentsMixin:
             lo = min(max(last_hi, 0.0), dur)
             _add_row(f"Segment {chr(65 + len(seg_rows))}", lo, min(lo + max(last_d, 1.0), dur))
             _refresh_add_btn()
+            _refresh_rows()
 
         add_btn = ctk.CTkButton(add_bar, text="＋  Add segment", width=0, command=_add_segment,
                                 **button_style("secondary"))
@@ -1309,9 +1464,10 @@ class CompareSegmentsMixin:
             tbl.configure(state="normal", tabs=stops, width=int(x / char_px) + 3)
             _place(len(segs))
             tbl.delete("1.0", "end")
+            seg_cols = _seg_colors()
             for k, s_ in enumerate(segs):
                 tbl.tag_configure(f"seg{k}", font=(THEME.font_family, _fsize, "bold"),
-                                  foreground=_color(k))
+                                  foreground=seg_cols[k])
             # The main measure first: Δ HR of each comparison, in bpm and %.
             from ecg.core.analysis import delta_hr
             n_head = 0
@@ -1382,7 +1538,7 @@ class CompareSegmentsMixin:
 
         def _redraw_plot() -> None:
             segs = _state["segs"]
-            colors = [_color(k) for k in range(len(segs))]
+            colors = _seg_colors()
             _fit_plot_card()
             if _view["mode"] == "poincare":
                 ncols = _poincare_grid(len(segs))[0]
@@ -1473,6 +1629,38 @@ class CompareSegmentsMixin:
                 _redraw_plot()
 
         cb_ref.configure(command=_on_ref_pick)
+
+        def _reorder_shown(order: "list[int]") -> None:
+            """The comparison shown in the order *order* (old indices, new
+            order): segments, colours and windows move, a reference segment
+            stays the reference; the block comparisons and flags follow it,
+            the segment statistics are not recomputed."""
+            segs = _state["segs"]
+            if not segs or sorted(order) != list(range(len(segs))):
+                return
+            new_segs = [segs[i] for i in order]
+            ref = _state["ref"]
+            if isinstance(ref, int) and not isinstance(ref, bool) and 0 <= ref < len(segs):
+                _state["ref"] = order.index(ref)
+            comps = reference_comparators(len(new_segs), _state["ref"])
+            cmps = _pair_cmps(new_segs, comps)
+            flags = quality_flags(new_segs, None, comparators=comps)
+            cols = _state["colors"] or segment_color_slots([None] * len(segs))
+            run = _state["run"]
+            if run is not None and len(run["rows"]) == len(segs):
+                run = {**run, "rows": [list(run["rows"][i]) for i in order]}
+            _state.update(segs=new_segs, cmps=cmps, flags=flags, run=run,
+                          colors=[cols[i] for i in order])
+            res_ = self.analysis.last_comparison
+            if res_ is not None and res_.segs is segs:
+                res_.segs, res_.cmps, res_.flags = new_segs, cmps, flags
+                res_.comparators = list(comps)
+                res_.colors = list(_state["colors"])
+                self.analysis.last_comparison_run = run
+            _fill_ref_choices(new_segs)
+            _render_comparison()
+            _redraw_plot()
+            _refresh_group_card(self)
 
         def _run_compare(run: "Optional[dict]" = None) -> None:
             """Compare the rows typed, or the windows and block length of
@@ -1569,7 +1757,11 @@ class CompareSegmentsMixin:
             run_spec = {"rows": [[str(lbl), float(lo), float(hi)] for lbl, lo, hi in windows],
                         "block_s": float(block_s)}
             _add_breathing(segs)
-            _state.update(segs=segs, cmps=cmps, flags=flags, run=run_spec)
+            # The colours of the rows when they are the segments computed.
+            specs = ([r["color"] for r in seg_rows] if len(seg_rows) == len(segs)
+                     else [None] * len(segs))
+            colors = segment_color_slots(specs)
+            _state.update(segs=segs, cmps=cmps, flags=flags, run=run_spec, colors=colors)
             # Kept for the exports here and the main ones (Report tab),
             # with the recording state it rests on (_current_comparison).
             self.analysis.last_comparison = ComparisonResult(
@@ -1577,7 +1769,8 @@ class CompareSegmentsMixin:
                 template="", subject=_subject(),
                 filepath=self.signal.filepath or "", event=None,
                 artefact_margin_s=None, block_s=block_s,
-                lf_band=tuple(lf), hf_band=tuple(hf), comparators=list(comps))
+                lf_band=tuple(lf), hf_band=tuple(hf), comparators=list(comps),
+                colors=list(colors))
             # The state the tab -- hence rp / sig of this run -- was
             # built for, not the app's now (peaks may have been edited
             # on another tab while the worker ran).
@@ -1716,7 +1909,7 @@ class CompareSegmentsMixin:
                     "Figures", "Replace " + " and ".join(existing) + "?", parent=win):
                 return
             segs_ = res_.segs
-            colors = [_color(k) for k in range(len(segs_))]
+            colors = segment_colors(res_.colors or [None] * len(segs_))
             # The exported Poincaré figure has 2 panels a row (a Pre/Post
             # pair side by side), not the 4 of the on-screen view.
             p_cols = max(1, min(len(segs_), 2))
@@ -1858,6 +2051,7 @@ class CompareSegmentsMixin:
             run = _state["inflight"] or _state["run"]
             return {"rows": [[r["lbl"].get(), _num(r["lo"].get()), _num(r["hi"].get())]
                              for r in seg_rows],
+                    "colors": [r["color"] for r in seg_rows],
                     "block_s": ent_block.get(), "ref": _state["ref"],
                     "stim": ent_stim.get().strip(),
                     "view": _view["mode"], "jitter": bool(self._compare_jitter),
@@ -1868,7 +2062,9 @@ class CompareSegmentsMixin:
             """A normalised setup (normalize_compare_setup) into the tab; its
             comparison shown again: the kept result when it is of these
             peaks and windows (a UI rebuild), else re-run on them."""
-            _set_rows([tuple(r) for r in setup["rows"]])
+            cols = list(setup.get("colors") or [])
+            cols += [None] * (len(setup["rows"]) - len(cols))
+            _set_rows([(*r, c) for r, c in zip(setup["rows"], cols)])
             ent_stim.delete(0, "end")
             if setup.get("stim"):
                 ent_stim.insert(0, setup["stim"])
@@ -2177,7 +2373,7 @@ class CompareSegmentsMixin:
         shown = dict(choices)
         names = tuple(shown[t].split(" · ", 1)[-1] for t in (a, b))
         idx = self._compare_group_color_index(res, a, b)
-        colors = tuple(segment_color(i) for i in idx)
+        colors = tuple(color_value(i) for i in idx)
         ui["shown"] = (rows, a, b, names, path, colors, idx)
         sig = (got["key"], a, b, leave_out, by, colors, tuple(map(str, rows.index)))
         if sig != ui["drawn"]:
@@ -2190,14 +2386,20 @@ class CompareSegmentsMixin:
         Post orange...: a segment keeps its colour down the page); a segment
         it does not hold, in the colour of its place (A blue, B orange)."""
         idx = CompareSegmentsMixin._compare_group_color_index(res, a, b)
-        return tuple(segment_color(i) for i in idx)
+        return tuple(color_value(i) for i in idx)
 
     @staticmethod
-    def _compare_group_color_index(res: "Any", a: str, b: str) -> "tuple[int, int]":
-        """The places of _compare_group_colors (segment_color's index): an
-        export draws them again in the palette's colours on white."""
+    def _compare_group_color_index(res: "Any", a: str, b: str) -> "tuple[str, str]":
+        """The colours of _compare_group_colors, as chosen ("segK" or
+        "#rrggbb", color_value): an export draws them again in the
+        palette's colours on white. A segment of the comparison in the
+        colour it has there, another in the colour of its place."""
         tags = list(getattr(res, "tags", None) or [])
-        return tuple(tags.index(t) if t in tags else k for k, t in enumerate((a, b)))
+        chosen = getattr(res, "colors", None)
+        specs = (segment_color_slots(list(chosen)) if chosen and len(chosen) == len(tags)
+                 else segment_color_slots([None] * len(tags)))
+        return tuple(specs[tags.index(t)] if t in tags else f"seg{k % SEG_PALETTE_N}"
+                     for k, t in enumerate((a, b)))
 
     def _save_compare_group_figure(self: ECGApp) -> None:
         """The group Poincaré shown, 300 dpi PNG or vector PDF / SVG."""
@@ -2219,7 +2421,7 @@ class CompareSegmentsMixin:
         try:
             # On white whatever the theme on screen.
             with publication_style():
-                colors = tuple(segment_color(i) for i in idx)
+                colors = tuple(color_value(i) for i in idx)
                 draw_group_figure(fig, rows, a, b, names, colors)
                 fig.savefig(out, dpi=300, facecolor="white", bbox_inches="tight")
         except Exception as exc:
