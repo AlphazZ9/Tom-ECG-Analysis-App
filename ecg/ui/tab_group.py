@@ -130,12 +130,46 @@ def breathing_rows(app: "Any") -> "list[Any]":
             if k != "br_excluded"]
 
 
-def session_lines(filepath: str) -> "tuple[str, str, dict] | str":
+DEFAULT_BANDS = ((0.0, 0.4), (0.4, 1.5), (1.5, 5.0))
+
+
+def session_segment_row(state: dict, results: dict, subject: str, filepath: str, sex: str,
+                        segments: "Any" = None, bands: "Any" = DEFAULT_BANDS
+                        ) -> "tuple[Optional[pd.DataFrame], str, list[str]]":
+    """The Group-sheet line of a saved session's segments, computed on its
+    beats (group_sessions): (line or None, where the windows come from or
+    why there are none, notes). *segments*: None = the session's own
+    Compare segments rows (group_sessions.AS_SAVED), else a configuration
+    (SegmentTemplate) placed at the session's stim."""
+    from types import SimpleNamespace
+    from ecg.io import group_sessions as gs
+    from ecg.ui.compare_segments import CompareSegmentsMixin
+    got = gs.session_windows(state, None if segments in (None, gs.AS_SAVED) else segments)
+    if isinstance(got, str):
+        return None, got, []
+    windows, how = got
+    cmp = gs.session_comparison(results, state.get("fs"), windows,
+                                gs.session_bands(results, bands), gs.session_block_s(state))
+    if isinstance(cmp, str):
+        return None, cmp, []
+    segs, flags, notes = cmp
+    name = getattr(segments, "name", "") if segments not in (None, gs.AS_SAVED) else ""
+    res = SimpleNamespace(subject=subject, filepath=filepath, segs=segs,
+                          metrics=list(CompareSegmentsMixin._SEGMENT_TABLE_METRICS),
+                          template=name, flags=flags)
+    line = recording_lines(None, [], None, None, comparison=res, sex=sex)[gd.SHEET_SEGMENTS]
+    return line, f"{len(segs)} segment{'s' if len(segs) != 1 else ''}: {how}", notes
+
+
+def session_lines(filepath: str, segments: "Any" = None, bands: "Any" = DEFAULT_BANDS,
+                  review: "Optional[list]" = None) -> "tuple[str, str, dict] | str":
     """(subject, sex, {sheet: lines}) of a recording's saved session: its
     whole-recording metrics and time course (its results), annotations and
-    event-locked results (the registry), without reopening the file. A
-    reason (text) when the session cannot be used. Segments are not in a
-    session (Compare segments → Add to group table for them)."""
+    event-locked results (the registry), without reopening the file, and
+    its segments (session_segment_row: its own Compare segments rows, or
+    the configuration *segments* at its stim). A reason (text) when the
+    session cannot be used. *review* gets one dict per recording read
+    (subject, file, segments: what was done, notes)."""
     from ecg.core.metric_table import build_metric_table
     from ecg.io import db
     from ecg.io.loaders import _deserialise_results
@@ -161,21 +195,34 @@ def session_lines(filepath: str) -> "tuple[str, str, dict] | str":
     fields = state.get("recording_fields") or {}
     subject = str(fields.get("subject") or "").strip() or \
         os.path.splitext(os.path.basename(filepath))[0]
+    sex = normalise_sex(fields.get("sex") or "")
     lines = recording_lines(results, rows, state.get("annotations"), events)
-    return subject, normalise_sex(fields.get("sex") or ""), lines
+    try:
+        seg_line, seg_how, seg_notes = session_segment_row(
+            state, results, subject, filepath, sex, segments, bands)
+    except Exception as exc:              # the other lines still go
+        log.warning("group import: segments of %s: %s", filepath, exc)
+        seg_line, seg_how, seg_notes = None, f"segments not computed ({exc})", []
+    if seg_line is not None:
+        lines[gd.SHEET_SEGMENTS] = seg_line
+    if review is not None:
+        review.append({"subject": subject, "file": os.path.basename(filepath),
+                       "segments": seg_how, "ok": seg_line is not None, "notes": seg_notes})
+    return subject, sex, lines
 
 
-def project_items(project: str) -> "tuple[list, list[str], list[str]]":
+def project_items(project: str, segments: "Any" = None, bands: "Any" = DEFAULT_BANDS,
+                  review: "Optional[list]" = None) -> "tuple[list, list[str], list[str]]":
     """The group-table lines of every saved recording of *project*: (items
     (subject, sex, file, lines), the subjects found, the recordings left out
-    with why)."""
+    with why). *segments*, *bands*, *review*: session_lines."""
     from ecg.io import db
     items: "list" = []
     added: "list[str]" = []
     skipped: "list[str]" = []
     for rec in db.project_recordings(project):
         fp = str(rec.get("filepath") or "")
-        got = session_lines(fp)
+        got = session_lines(fp, segments, bands, review)
         name = os.path.basename(fp)
         if isinstance(got, str):
             skipped.append(f"{name}: {got}")
@@ -186,29 +233,36 @@ def project_items(project: str) -> "tuple[list, list[str], list[str]]":
     return items, added, skipped
 
 
-def project_sheets(project: str) -> "tuple[dict, list[str], list[str]]":
+def project_sheets(project: str, segments: "Any" = None, bands: "Any" = DEFAULT_BANDS,
+                   review: "Optional[list]" = None) -> "tuple[dict, list[str], list[str]]":
     """A group table held in memory, made from the saved sessions of
     *project* (no Excel file): (sheets, subjects, left out)."""
-    items, added, skipped = project_items(project)
+    items, added, skipped = project_items(project, segments, bands, review)
     sheets: "dict" = {}
     for subject, sex, fp, lines in items:
         gd.add_to_sheets(sheets, subject, sex, fp, lines)
     return sheets, added, skipped
 
 
-def import_project(path: str, project: str) -> "tuple[int, list[str], list[str]]":
+def import_project(path: str, project: str, segments: "Any" = None,
+                   bands: "Any" = DEFAULT_BANDS, review: "Optional[list]" = None
+                   ) -> "tuple[int, list[str], list[str]]":
     """Add every saved recording of *project* to the group table at *path*,
     written once. Returns (animals in the table, the recordings added, the
     ones left out with why)."""
-    items, added, skipped = project_items(project)
+    items, added, skipped = project_items(project, segments, bands, review)
     if not items:
         return 0, added, skipped
     n, _replaced = gd.add_recordings(path, items)
     return n, added, skipped
 
 
-def ask_project(parent: "Any", names: "list[str]") -> "Optional[str]":
-    """The project to import, chosen in a small dialog; None when cancelled."""
+def ask_project(parent: "Any", names: "list[str]",
+                configs: "Optional[list[str]]" = None) -> "Any":
+    """The project to import, chosen in a small dialog: its name, or with
+    *configs* (the Compare segments configurations) (name, segments choice:
+    group_sessions.AS_SAVED or a configuration's name). None when cancelled."""
+    from ecg.io.group_sessions import AS_SAVED
     win = ctk.CTkToplevel(parent)
     win.title("Group from saved sessions")
     win.transient(parent.winfo_toplevel())
@@ -219,11 +273,21 @@ def ask_project(parent: "Any", names: "list[str]") -> "Optional[str]":
     cb = ctk.CTkComboBox(win, width=360, values=names, state="readonly", **combo_style())
     cb.set(names[0])
     cb.pack(padx=16, pady=(0, 12))
+    cb_seg = None
+    if configs is not None:
+        ctk.CTkLabel(win, text="Segments: each session's own Compare segments rows, or a "
+                               "configuration placed at each session's stim (its annotation, "
+                               "else its Stim at):", font=FONT_SMALL, text_color=MUTED,
+                     wraplength=360, justify="left").pack(padx=16, pady=(0, 8), anchor="w")
+        cb_seg = ctk.CTkComboBox(win, width=360, values=[AS_SAVED, *configs],
+                                 state="readonly", **combo_style())
+        cb_seg.set(AS_SAVED)
+        cb_seg.pack(padx=16, pady=(0, 12))
     row = ctk.CTkFrame(win, fg_color="transparent")
     row.pack(fill="x", padx=16, pady=(0, 16))
 
     def _ok() -> None:
-        chosen[0] = cb.get()
+        chosen[0] = cb.get() if cb_seg is None else (cb.get(), cb_seg.get())
         win.destroy()
     ctk.CTkButton(row, text="Load", width=0, command=_ok,
                   **button_style("primary")).pack(side="right")
@@ -232,6 +296,33 @@ def ask_project(parent: "Any", names: "list[str]") -> "Optional[str]":
     win.grab_set()
     parent.wait_window(win)
     return chosen[0]
+
+
+def show_session_review(parent: "Any", project: str, review: "list[dict]") -> "Any":
+    """What From saved sessions… did with each recording: its segments
+    (from where, or why none) and the notes (a window beyond the analysed
+    beats), to check before the analysis."""
+    win = ctk.CTkToplevel(parent)
+    win.title(f"{project}: segments from the saved sessions")
+    win.transient(parent.winfo_toplevel())
+    body = ctk.CTkScrollableFrame(win, width=720, height=min(420, 60 + 28 * len(review)),
+                                  fg_color="transparent")
+    body.pack(fill="both", expand=True, padx=12, pady=(12, 4))
+    for c, head in enumerate(("Subject", "File", "Segments")):
+        ctk.CTkLabel(body, text=head, font=FONT_SMALL, text_color=MUTED,
+                     anchor="w").grid(row=0, column=c, sticky="w", padx=(0, SPACE_M))
+    for i, r in enumerate(review, 1):
+        text = r["segments"] + ("  ·  ⚠ " + "; ".join(r["notes"]) if r["notes"] else "")
+        color = GREEN if r["ok"] and not r["notes"] else ORANGE
+        for c, (val, col) in enumerate(((r["subject"], None), (r["file"], None),
+                                        (("✓  " if r["ok"] else "⚠  ") + text, color))):
+            ctk.CTkLabel(body, text=str(val), font=FONT_SMALL, anchor="w", justify="left",
+                         wraplength=420 if c == 2 else 160,
+                         **({"text_color": col} if col else {})).grid(
+                row=i, column=c, sticky="w", padx=(0, SPACE_M), pady=1)
+    ctk.CTkButton(win, text="OK", width=0, command=win.destroy,
+                  **button_style("primary")).pack(anchor="e", padx=12, pady=(4, 12))
+    return win
 
 
 def _float(entry: "Any", default: float) -> float:
@@ -816,11 +907,24 @@ class TabGroupMixin:
                     "sheet (file chip ▾ → Project) and Save Session for each recording.",
                     parent=win)
                 return
-            project = ask_project(win, names)
-            if not project:
-                return
+            from ecg.core import segment_plan as sp
+            from ecg.io.group_sessions import AS_SAVED
             try:
-                sheets, added, skipped = project_sheets(project)
+                cfgs = {t.name: t for t in sp.user_templates(sp.TEMPLATES_PATH)}
+            except Exception as exc:
+                log.warning("configurations not read: %s", exc)
+                cfgs = {}
+            def _bands() -> "Any":
+                get = getattr(self, "_get_freq_bands", None)
+                return get() if get is not None else DEFAULT_BANDS
+            picked = ask_project(win, names, list(cfgs))
+            if not picked:
+                return
+            project, seg_choice = (picked, AS_SAVED) if isinstance(picked, str) else picked
+            review: "list[dict]" = []
+            try:
+                sheets, added, skipped = project_sheets(
+                    project, cfgs.get(seg_choice), _bands(), review)
             except Exception as exc:
                 messagebox.showerror("Group from saved sessions", str(exc), parent=win)
                 return
@@ -832,11 +936,16 @@ class TabGroupMixin:
                 return
             st["path"], st["name"] = "", project
             _show(sheets)
+            n_seg = sum(1 for r in review if r["ok"])
             text = (f"✓  {project}: {len(added)} recording{'s' if len(added) != 1 else ''} "
-                    "from the saved sessions (in memory: Save as Excel… to keep it)")
+                    f"from the saved sessions, {n_seg} with segments "
+                    "(in memory: Save as Excel… to keep it)")
             if skipped:
                 text += "  ·  left out: " + "; ".join(skipped)
-            _say(text, GREEN if not skipped else ORANGE)
+            no_seg = [r for r in review if not r["ok"] or r["notes"]]
+            _say(text, GREEN if not skipped and not no_seg else ORANGE)
+            if review:
+                show_session_review(win, project, review)
 
         def _add_open() -> None:
             if data["sheets"] is not None and not st["path"]:

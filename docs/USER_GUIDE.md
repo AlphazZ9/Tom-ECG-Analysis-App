@@ -631,6 +631,16 @@ is opened at start-up; the group comes from one of two sources:
   Excel file: whole-recording metrics, time course, annotations and
   event-locked results; a session saved before Analyze is listed as left out.
   The table is held in memory (*not saved*): **Save as Excel…** keeps it.
+  **Segments** in the same dialog fills the *Group* sheet too, one row per
+  recording: *As saved in each session* uses the rows of Compare segments
+  saved with each session, or choose a **configuration** to place its windows
+  at each session's stim (its annotation when the configuration remembers one,
+  e.g. the 1st *Stim* annotation; else the Stim at saved with the session).
+  The segments are computed on the beats the session kept (Analyze), with the
+  frequency bands it used. A list then shows, for each recording,
+  where its windows come from, or why it has none, and a window beyond the
+  analysed beats. The breathing of the segments is not added this way (add
+  that recording from Compare segments).
 
 **✕** at the end of an animal's line removes it from the table (every sheet);
 **✕ Close** closes the table (the Excel file is kept as it is).
@@ -643,7 +653,7 @@ segments). Both write the same table:
 | Sheet | What | Comes from |
 |-------|------|------------|
 | Animals | subject, sex, group, use, file | the Recording sheet (sex from the file name), the Group tab |
-| Group | the segments, one row per recording | Compare segments (the last comparison) |
+| Group | the segments, one row per recording | Compare segments (the last comparison), or From saved sessions… |
 | Whole | every metric of the analysed window | Analyze |
 | TimeCourse | the valid RR summed in 5 s bins, laid out from the recording start and, over −2 h to +4 h around it, from each named annotation | Analyze |
 | Annotations | label and start of each annotation | the annotations (the stimulation) |
