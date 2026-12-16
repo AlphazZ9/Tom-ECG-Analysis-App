@@ -99,3 +99,13 @@ def test_the_group_file_holds_the_whole_signal_and_the_segments_their_own_file(t
         str(exp.group_path)]
     files = ex.files_of(exp)
     assert files["group"] == [str(exp.group_path)] and files["segments"] == [str(seg_path)]
+
+
+def test_long_names_stay_distinct():
+    a = "x" * 90 + " mouse A"
+    b = "x" * 90 + " mouse B"
+    na, nb = ex.safe_name(a), ex.safe_name(b)
+    assert len(na) <= 80 and len(nb) <= 80
+    assert na != nb
+    assert ex.safe_name(a) == na          # stable
+    assert ex.safe_name("short name") == "short name"

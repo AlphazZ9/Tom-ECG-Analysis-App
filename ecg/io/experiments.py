@@ -27,6 +27,7 @@ added with "Open a folder"). The experiment's name is the recording's
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -76,7 +77,12 @@ def safe_name(text: str, max_len: int = 80) -> str:
     """*text* usable as a file name on Windows and macOS."""
     out = _BAD.sub(" ", str(text or "")).strip().strip(".")
     out = re.sub(r"\s+", " ", out)
-    return (out[:max_len].rstrip() or "untitled")
+    if len(out) > max_len:
+        # Two long names that share their beginning must not end up as the
+        # same file: a short hash of the whole name keeps them apart.
+        tag = hashlib.sha1(out.encode("utf-8")).hexdigest()[:8]
+        out = f"{out[:max_len - 9].rstrip()} {tag}"
+    return out or "untitled"
 
 
 def today() -> str:
