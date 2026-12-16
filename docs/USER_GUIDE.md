@@ -476,6 +476,14 @@ its peaks: the windows you typed stay while they do not change, and it is rebuil
 when a new file is opened or the peaks are edited.
 
 **Segments.** 1 to 6 windows (label, from, to; **＋ Add segment**, ✕ to remove).
+**▲ / ▼** move a segment up or down: the table, the plots, the comparison text
+and the exports follow that order (the comparison shown is reordered at once,
+not recomputed; the reference segment stays the reference). Click a segment's
+coloured square **■** to choose its colour: one of the six colours of the chart
+palette, **Other colour…** or **Automatic** (by its place). Its colour follows
+in the table, the tachograms, the Poincaré plots, the saved figures and the
+group Poincaré; a moved segment keeps its colour. Save Session keeps the order
+and the colours.
 The first is the reference: the table gives each metric of every segment with
 its Δ % against the first, and the HR block comparison is each segment against
 the first. The table is cut into metric families, each under its header (Heart
@@ -502,7 +510,7 @@ rate faint, the running median of 9 breaths in the segment's colour, its mean
 dashed, the breaths in noise on the Breathing tab left out. It needs the
 breaths found on the current peaks (open the Breathing tab once); **Figures…**
 then also saves it (*_breathing*). The tachograms are
-drawn one after the other on one plot, in time order (Pre then Post, a dashed
+drawn one after the other on one plot, in the order of the rows (Pre then Post, a dashed
 line between them, each labelled with its name and window, its mean RR as a
 dashed line), except when **Δ %
 against:** is *Pairs (2 vs 1, 4 vs 3, 6 vs 5)*: each pair then gets its own
@@ -549,9 +557,10 @@ saves it (300 dpi PNG, or vector PDF / SVG).
 Click **▶ Compare**: the table shows every metric for every segment, with the same definitions
 as the main panels. Each segment is also cut into **non-overlapping blocks**
 of **Block (s)** seconds (default 10 s; a block is used when valid RR
-intervals cover at least half of it) and the summary line gives the HR block
-mean ± SD, the number of blocks and the B − A difference. A Mann-Whitney p on
-the block means is shown as **descriptive only** (≥ 3 blocks per segment).
+intervals cover at least half of it): the table gives the HR block mean and
+SD and the number of blocks of each segment, and a small line under the
+results gives, for each comparison, a Mann-Whitney p on the block means and
+the number of blocks, **descriptive only** (≥ 3 blocks per segment).
 Two stretches of one recording are not independent samples — the
 experimental unit is the animal — so do not report this p as a group
 effect: compare per-animal values across animals with the Event-locked
