@@ -80,7 +80,7 @@ def safe_name(text: str, max_len: int = 80) -> str:
     if len(out) > max_len:
         # Two long names that share their beginning must not end up as the
         # same file: a short hash of the whole name keeps them apart.
-        tag = hashlib.sha1(out.encode("utf-8")).hexdigest()[:8]
+        tag = hashlib.sha256(out.encode("utf-8")).hexdigest()[:8]
         out = f"{out[:max_len - 9].rstrip()} {tag}"
     return out or "untitled"
 
