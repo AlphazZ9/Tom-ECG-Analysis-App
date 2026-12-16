@@ -598,6 +598,19 @@ such an export with the group, use the Group tab's *One pair* mode, whose
 tables have the same titles (*All pairs* gives "SDNN (ms) · B vs A"). The recording's export also keeps its comparison table,
 HR block means, RR series and Poincaré pairs.
 
+**Grouped tables (Group tab).** With two groups (or two conditions) or more,
+the Group tab's Prism export also writes, per metric, a **Grouped** table
+titled "SDNN (ms) · Grouped": one row per segment, one data set per group,
+one subcolumn per animal (titled by the animal; a smaller group's extra
+subcolumns stay blank). In *All vs reference* with Δ %, a second one gives the
+Δ % of each segment (no reference row); *By: Condition* gives
+"SDNN (ms) · by condition · Grouped", each animal in the same subcolumn in
+every condition; the time course gives one with a row per time bin. In Prism:
+**Analyze > Two-way ANOVA** (or the mixed-effects model when values are
+missing); for groups choose *Each row represents a different time point, so
+matched values are stacked into a subcolumn*, for conditions *Repeated
+measures by both factors*. The file's notes repeat this.
+
 **New Prism file…** writes a fresh .pzfx. **Fill a Prism template…** pours the
 new data into graphs and tests you made once:
 

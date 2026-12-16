@@ -29,7 +29,9 @@ from matplotlib.figure import Figure
 from ecg.io import group_compare as gc
 from ecg.io import group_conditions as gcond
 from ecg.io import group_data as gd
-from ecg.io.prism_template import PrismTemplateError, fill_template, write_metric_pzfx
+from ecg.io.prism_template import (
+    PrismTemplateError, fill_template, grouped_notes, write_metric_pzfx,
+)
 from ecg.io.subject_name import normalise_sex
 from ecg.ui.group_tab_figure import draw_group_tab_figure
 from ecg.ui.plots import CanvasSlot
@@ -1278,7 +1280,8 @@ class TabGroupMixin:
         def _notes(res: "gc.GroupResult") -> "list[tuple[str, Any]]":
             return ([("Group table", os.path.basename(st["path"]))] + list(res.settings)
                     + [("Groups", ", ".join(f"{g}" for g in res.groups)),
-                       ("Animals", res.n_animals)] + [("Note", n) for n in res.notes])
+                       ("Animals", res.n_animals)] + [("Note", n) for n in res.notes]
+                    + grouped_notes(res.prism))
 
         def _prism_new() -> None:
             res = data["res"]
@@ -1344,7 +1347,10 @@ class TabGroupMixin:
         tip(btn_stats, "Excel: the results table, every number behind it (means, SEM, n, "
                        "tests, Holm), the ANOVA, the per-animal values and the settings")
         tip(btn_prism, "GraphPad Prism: per group one table per metric (one row per animal), "
-                       "the changes by group, the time course as XY tables; new file or "
+                       "the changes by group, the time course as XY tables, and with two "
+                       "groups or conditions or more a Grouped table per metric (rows: "
+                       "segments, a data set per group, a subcolumn per animal) for the "
+                       "two-way RM ANOVA; new file or "
                        "poured into your template. Tick \"One click\" in its menu to fill "
                        "your last template at once; right-click for the menu again")
         lbl_hint = ctk.CTkLabel(r_body, text=(

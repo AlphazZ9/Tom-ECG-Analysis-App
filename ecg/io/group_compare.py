@@ -481,6 +481,34 @@ def _paired_table(title: str, rows: "Sequence[str]", cols: "Mapping[str, Sequenc
     return (title, frame)
 
 
+# The title of a Prism Grouped table ends with it (ecg.io.prism_template).
+GROUPED = " · Grouped"
+
+
+def _grouped_table(title: str, rows: "Sequence[str]",
+                   data: "Mapping[str, Sequence[tuple[str, Sequence[float]]]]"
+                   ) -> "Optional[tuple]":
+    """A Prism Grouped table: *rows* (segments, time bins), one data set per
+    key of *data* (group, condition), one subcolumn per (animal, its value
+    at each row), titled by the animal. The data sets get as many
+    subcolumns as the largest one, the extra ones blank. None with fewer
+    than two data sets or no animal."""
+    data = {str(g): list(v) for g, v in data.items()}
+    n = max((len(v) for v in data.values()), default=0)
+    if len(data) < 2 or n == 0:
+        return None
+    cols, arrays = [], []
+    for g, subs in data.items():
+        for k in range(n):
+            name, vals = subs[k] if k < len(subs) else ("", [math.nan] * len(rows))
+            cols.append((g, str(name)))
+            arrays.append([_num(x) for x in vals])
+    frame = pd.DataFrame(np.array(arrays, dtype=float).reshape(len(cols), len(rows)).T,
+                         index=pd.Index([str(r) for r in rows]),
+                         columns=pd.MultiIndex.from_tuples(cols))
+    return (f"{title}{GROUPED}", frame)
+
+
 # The p column of a row shown but not tested (Data analysed: beats,
 # duration, blocks used).
 DESCRIPTIVE = "descriptive (data analysed, not tested)"
@@ -557,6 +585,11 @@ def _two_condition(analysis: str, by: str, order: "list[str]", gmap: "dict",
                                                                       bt["p param"])
                 _between_extras(row, deltas, order)
             prism.append(_column_table(f"Δ {metric} ({nb} − {na})", deltas))
+            gt = None if desc else _grouped_table(
+                metric, [na, nb], {g: [(titles[k], list(vals[k])) for k in keys if gmap[k] == g]
+                                   for g in order})
+            if gt:
+                prism.append(gt)
         complete = [k for k in keys if all(math.isfinite(x) for x in vals[k])]
         if not desc and len(complete) >= len(order) + 1:
             y = np.array([vals[k] for k in complete], dtype=float)
@@ -977,6 +1010,16 @@ def analyse_segments_vs_reference(sheets: "Mapping[str, pd.DataFrame]", animals:
                     f"{pct_name(m, ref)}{sub}", [titles[k] for k in ks],
                     {t: [change(vals[k], j, True) for k in ks]
                      for j, t in enumerate(tags) if j != ir}))
+        if multi and not desc:
+            # Groups × segments, ready for Prism's two-way RM ANOVA.
+            for gt in (_grouped_table(m, tags, {g: [(titles[k], vals[k]) for k in keys
+                                                    if gmap[k] == g] for g in order}),
+                       _grouped_table(pct_name(m, ref), others, {
+                           g: [(titles[k], [change(vals[k], j, True) for j in range(k_all)
+                                            if j != ir]) for k in keys if gmap[k] == g]
+                           for g in order}) if use_pct else None):
+                if gt:
+                    prism.append(gt)
         if multi:
             for t in others:
                 if desc:
@@ -1532,6 +1575,11 @@ def analyse_time(sheets: "Mapping[str, pd.DataFrame]", animals: "pd.DataFrame", 
             f"{' · ' + g if len(order) > 1 else ''}",
             [titles[k] for k in ks],
             {f"baseline ({start_min:g}–0 min)": b, f"{win_txt} min": w}))
+    gt = _grouped_table(f"{label} · time course", [f"{x:g}" for x in t_min],
+                        {g: [(titles[k], series[k]) for k in series if gmap[k] == g]
+                         for g in order})
+    if gt:
+        prism.append(gt)
     sizes = [[_finite_n(deltas[g]) for g in order]] if len(order) == 2 else []
     if len(order) > 1:
         bt = between_test([deltas[g] for g in order])

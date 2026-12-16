@@ -143,6 +143,12 @@ def test_time_course_by_group(tmp_path):
     out = tmp_path / "t.pzfx"
     write_metric_pzfx(res.prism, str(out))
     assert len(read_tables(str(out))) == len(res.prism)
+    # Groups × time bins, for Prism's two-way RM ANOVA over time.
+    grouped = read_tables(str(out))[next(t[0] for t in res.prism
+                                         if t[0].endswith(gc.GROUPED))]
+    assert grouped["type"] == "TwoWay" and len(grouped["rows"]) == 24
+    assert list(grouped["subcolumns"]) == ["Control", "CNO"]
+    assert [len(v) for v in grouped["subcolumns"].values()] == [4, 4]
 
 
 def test_time_course_leaves_out_an_animal_without_the_annotation(tmp_path):

@@ -175,3 +175,22 @@ def test_exports_and_figure(tmp_path):
         assert len(read_tables(str(pz))) == len(res.prism)
         fig = Figure()
         assert draw_group_tab_figure(fig, res, metric=res.figure["metric"]) is True
+
+
+def test_grouped_prism_table_by_condition(tmp_path):
+    """Conditions × segments: each mouse the same subcolumn in every
+    condition (Prism: repeated measures by both factors)."""
+    sh, an = _table(tmp_path / "g.xlsx", n=4)
+    res = gcond.analyse_segments_by_condition(sh, an, "Pre Stim", pairs=gc.PAIRS_REF, pct=True)
+    pz = tmp_path / "r.pzfx"
+    write_metric_pzfx(res.prism, str(pz))
+    tables = read_tables(str(pz))
+    tb = tables[f"{HR} · by condition{gc.GROUPED}"]
+    assert tb["type"] == "TwoWay" and tb["rows"] == LABELS
+    assert list(tb["subcolumns"]) == ["DMX", "NA"]
+    assert tb["subcolumn_titles"] == ["1", "2", "3", "4"] * 2
+    df = sh[gd.SHEET_SEGMENTS]
+    na2 = df.loc[df["file"] == "2 - STIM OPTO NA.smr", f"{HR} Stim"].iloc[0]
+    assert float(tb["subcolumns"]["NA"][1][1]) == pytest.approx(na2)
+    pct = tables[f"{gc.pct_name(HR, 'Pre Stim')} · by condition{gc.GROUPED}"]
+    assert pct["rows"] == ["Stim", "Post Stim"]
