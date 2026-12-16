@@ -129,6 +129,18 @@ class ECGApp(
         self._build()
         self._bind_keyboard_shortcuts()
         self._start_shell_tick()
+        # Closing the window (and Quit on macOS) first asks to save the work
+        # of the recording open when its session does not hold it.
+        self.protocol("WM_DELETE_WINDOW", self._on_close_request)
+        if sys.platform == "darwin":
+            try:
+                self.createcommand("::tk::mac::Quit", self._on_close_request)
+            except tk.TclError:
+                log.debug("macOS Quit command not set", exc_info=True)
+
+    def _on_close_request(self) -> None:
+        from ecg.ui import unsaved
+        unsaved.leave(self, "closing the app", self.destroy)
 
     # ─── Startup helpers ──────────────────────────────────────
 

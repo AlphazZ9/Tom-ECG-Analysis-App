@@ -187,11 +187,13 @@ def test_left_out_steps_are_not_built_and_are_named(tmp_path):
 
 
 def test_preferences_default_to_everything_and_survive_a_bad_file(tmp_path, caplog):
-    assert analyze_all_prefs.load(tmp_path / "none.json") == {"intervals": True, "breathing": True}
+    assert analyze_all_prefs.DEFAULTS == {"intervals": True, "breathing": True,
+                                          "save_session": False}
+    assert analyze_all_prefs.load(tmp_path / "none.json") == analyze_all_prefs.DEFAULTS
     bad = tmp_path / "bad.json"
     bad.write_text("{not json")
     with caplog.at_level(logging.WARNING, logger="ecg"):
-        assert analyze_all_prefs.load(bad) == {"intervals": True, "breathing": True}
+        assert analyze_all_prefs.load(bad) == analyze_all_prefs.DEFAULTS
     assert "Analyze all preferences not read" in caplog.text
     assert analyze_all_prefs.save({"breathing": False}, tmp_path / "missing" / "p.json") is False
 

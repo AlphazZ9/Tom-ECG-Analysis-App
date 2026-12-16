@@ -13,7 +13,7 @@ import logging
 import re
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Callable, Optional
 from tkinter import messagebox
 
 import numpy as np
@@ -36,6 +36,7 @@ from ecg.core.ml_detector import (
     save_training_sample, delete_training_sample, training_example_state,
 )
 from ecg.core.wave_template import WaveTemplate
+from ecg.ui import unsaved
 from ecg.ui.app_async import recording_changed
 from ecg.ui.ml_examples import BUSY_MESSAGE
 from ecg.ui.theme import GREEN, MUTED, ORANGE, RED, toggle_style
@@ -795,6 +796,8 @@ class SessionController:
                 freq_done_label="Loaded from session ✓")
         self.app._update_kpis()
         self.update_session_ui(has_session=True, saved_at=saved_at)
+        # The work restored is the saved one (ecg.ui.unsaved).
+        unsaved.mark_saved(self.app)
 
     def restore_window_ticks(self, bundle: dict) -> None:
         """The metric ticks of Epochs and Sliding as saved, so the next Compute
@@ -1213,8 +1216,13 @@ class SessionController:
             f"{Path(filepath).name} removed from the training examples.", MUTED)
         return True
 
-    def save_session(self) -> None:
+    def save_session(self, then: "Optional[Callable[[], None]]" = None) -> None:
         """Serialise full analysis state to a .ecgsession cache file and update registry.
+
+        *then*: run on the main thread once the session is written (the
+        "Save the session?" question before leaving a recording,
+        ecg.ui.unsaved); not run when the save fails or another recording
+        was opened meanwhile.
 
         collect_session_state() reads widget values, so it must stay on
         the main thread; everything after that point (JSON write, sqlite
@@ -1254,7 +1262,7 @@ class SessionController:
         self.app._start_async(
             self.app.btn_save_session, "Saving…", "Saving session…",
             lambda: self.save_session_worker(state, filepath, filtered, project_name, snap),
-            lambda result: self.on_save_session_done(result, gen=gen),
+            lambda result: self.on_save_session_done(result, gen=gen, then=then),
             pass_result=True,
         )
 
@@ -1362,7 +1370,8 @@ class SessionController:
         _prog(100, "Done")
         return {"out_path": out_path, "saved_at": state["saved_at"]}
 
-    def on_save_session_done(self, result: dict, gen: "int | None" = None) -> None:
+    def on_save_session_done(self, result: dict, gen: "int | None" = None,
+                             then: "Optional[Callable[[], None]]" = None) -> None:
         """Main thread: write UI state after save_session_worker completes.
 
         *gen*: the recording the save started on (None: no check). The save
@@ -1378,6 +1387,9 @@ class SessionController:
         self.update_session_ui(has_session=True, saved_at=result["saved_at"])
         self.app.refresh_ml_status()
         self.app._set_status(f"Session saved — {Path(result['out_path']).name}", GREEN)
+        unsaved.mark_saved(self.app)
+        if then is not None:
+            self.app.after_idle(then)
 
     def delete_session(self) -> None:
         """Delete the session cache file for the current file."""

@@ -39,6 +39,7 @@ from ecg.io.db import _DB_AVAILABLE, get_notes
 from ecg.io.subject_name import (
     DEFAULT_SUBJECT, is_default_subject, subject_from_filename,
 )
+from ecg.ui import unsaved
 from ecg.ui.app_async import recording_changed
 from ecg.ui.channel_dialog import ECG_LIKE_SCORE
 from ecg.ui.session_controller import pending_template_info_text
@@ -1316,11 +1317,14 @@ class SignalController:
         if self.app.ui.filter_preview_on:
             self.app._draw_detail()
 
-    def load_path(self, path: str, channel: "Optional[str]" = None) -> None:
+    def load_path(self, path: str, channel: "Optional[str]" = None,
+                  ask_save: bool = True) -> None:
         """Open *path*: restore its saved session (asked), else load its raw
         signal once the user has chosen the channel. *channel* (Choose…
         beside Channel on the open file): load that channel directly, no
-        session restore and no channel question."""
+        session restore and no channel question. *ask_save*: when the
+        recording open has work not in its session, ask first whether to
+        save it (ecg.ui.unsaved); False once that is settled."""
         # A job is running on the current recording: refuse before resetting
         # anything. Resetting now would put this file's name on the old
         # file's data (the job's result lands afterwards), and this file's
@@ -1333,6 +1337,12 @@ class SignalController:
             return
         if not os.path.exists(path):
             messagebox.showerror("Not found", f"File not found:\n{path}")
+            return
+        if ask_save and unsaved.has_unsaved_work(self.app):
+            what = (f"loading channel {channel}" if channel
+                    else f"opening {os.path.basename(path)}")
+            unsaved.leave(self.app, what,
+                          lambda: self.load_path(path, channel=channel, ask_save=False))
             return
         # Full reset before loading a new file so the app looks exactly like
         # it did at startup — no stale results, plots, or arrhythmia cards
@@ -1447,6 +1457,7 @@ class SignalController:
         already live in the UI, causing AttributeError on the next snapshot.
         Only data variables are reset here.
         """
+        unsaved.forget(self.app)          # nothing saved yet for the next file
         # ── 1. Data-only state reset (no widget refs) ─────────────────────
         self.app.signal.filepath             = None
         self.app.signal.raw           = None

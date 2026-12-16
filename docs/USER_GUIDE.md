@@ -1539,6 +1539,17 @@ data for your strain and experimental conditions.
 - **Save Session** (header, or `Ctrl+S`) writes a `.ecgsession` file with
   every result computed so far, so reopening it later restores the exact
   state — no need to re-run detection or analysis.
+- **Nothing lost by mistake.** Opening another recording (Open, the recent
+  files, **Choose…** for another channel) or closing the window first asks
+  **Save the session?** when the recording open has work its saved session
+  does not hold: peaks added or removed, noisy regions, annotations, breaths
+  corrected, a comparison run in Compare segments, results computed. *Yes*
+  saves, then goes on once the session is written; *No* goes on without
+  saving; *Cancel* stays. Opening a file and detecting its peaks alone is not
+  asked about, nor is looking at a tab. To save without being asked, turn on
+  ⋯ › **Parameters…** › *Analyze all includes* › **Save the session when
+  Analyze all ends** (off by default): the session is written once the chain
+  has run to its end on the recording.
 - The **Report** tab holds the exports with their Include ticks and the
   provenance, and every export: **Export Excel**,
   **GraphPad Prism** `.pzfx`, **PDF report** (signal strip, key metrics,
