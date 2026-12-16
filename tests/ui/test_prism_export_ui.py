@@ -39,7 +39,7 @@ def root(monkeypatch, tmp_path):
     monkeypatch.setattr(cs.messagebox, "showerror", lambda *a, **k: errors.append(a))
     monkeypatch.setattr(cs.messagebox, "showwarning", lambda *a, **k: errors.append(a))
     menus: "list" = []
-    monkeypatch.setattr(cs, "prism_menu", lambda parent, button, new, fill: menus.append((new, fill)))
+    monkeypatch.setattr(cs, "prism_menu", lambda parent, button, new, fill, **_k: menus.append((new, fill)))
     try:
         r = ctk.CTk()
     except tk.TclError:
@@ -113,3 +113,60 @@ def test_recording_prism_new_file_and_template(root, monkeypatch, tmp_path):
     monkeypatch.setattr(cs.filedialog, "asksaveasfilename", lambda *a, **k: next(calls))
     fill()
     assert open(tpl, "rb").read() == raw and root.errors
+
+
+def test_one_click_fills_the_last_template_directly(root, monkeypatch, tmp_path):
+    """"One click" on: Prism… fills the template filled last without the
+    menu or the template choice (only where to save); off, or the template
+    gone: the menu."""
+    app = _app()
+    app._set_btn_enabled = _enable
+    frame = ctk.CTkFrame(root)
+    frame.pack(fill="both", expand=True)
+    CompareSegmentsMixin._build_compare_segments(app, frame)
+    _run(app, frame, [("Pre", 300, 600), ("Post", 600, 900)])
+    out = tmp_path / "rec.pzfx"
+    _dialogs(monkeypatch, save=str(out))
+    _button(frame, "Prism…").invoke()
+    root.menus[-1][0]()                                          # new file
+    tpl = tmp_path / "graphs.pzfx"
+    raw = _as_template(out, tpl)
+    pt.save_last_template(str(tpl), pt.PREFS_PATH)
+    pt.save_fill_directly(True, pt.PREFS_PATH)
+    assert pt.load_last_template(pt.PREFS_PATH) == str(tpl)     # both kept
+    n_menus = len(root.menus)
+    filled = tmp_path / "filled.pzfx"
+    monkeypatch.setattr(cs.filedialog, "askopenfilename",
+                        lambda *a, **k: pytest.fail("the template is not asked for"))
+    monkeypatch.setattr(cs.filedialog, "asksaveasfilename", lambda *a, **k: str(filled))
+    _button(frame, "Prism…").invoke()
+    assert len(root.menus) == n_menus and not root.errors        # no menu
+    assert filled.read_bytes().endswith(raw[raw.index(b"<Template"):])
+    status = [str(w.cget("text")) for w in _walk(frame) if isinstance(w, ctk.CTkLabel)
+              and "Prism template" in str(w.cget("text"))]
+    assert status and cs.PRISM_DIRECT_HINT in status[0]
+    tpl.unlink()                                                 # gone: the menu
+    _button(frame, "Prism…").invoke()
+    assert len(root.menus) == n_menus + 1
+    pt.save_fill_directly(False, pt.PREFS_PATH)
+    assert not pt.load_fill_directly(pt.PREFS_PATH)
+
+
+def test_the_menu_switch_saves_one_click(root, monkeypatch, tmp_path):
+    """The real menu: its "One click" switch names the last template and is
+    remembered."""
+    monkeypatch.undo()          # the real prism_menu (and real prefs path below)
+    monkeypatch.setattr(pt, "PREFS_PATH", tmp_path / "p.json")
+    tpl = tmp_path / "graphs.pzfx"
+    tpl.write_text("<GraphPadPrismFile/>", encoding="utf-8")
+    pt.save_last_template(str(tpl), pt.PREFS_PATH)
+    btn = ctk.CTkButton(root, text="Prism…")
+    monkeypatch.setattr(tk.Menu, "tk_popup", lambda self, *a: None)
+    app = type("A", (), {})()
+    menu = cs.prism_menu(root, btn, lambda: None, lambda tpl=None: None, app=app)
+    last = menu.index("end")
+    assert "graphs.pzfx" in menu.entrycget(last, "label")
+    menu.invoke(last)
+    assert pt.load_fill_directly(pt.PREFS_PATH)
+    menu.invoke(last)
+    assert not pt.load_fill_directly(pt.PREFS_PATH)

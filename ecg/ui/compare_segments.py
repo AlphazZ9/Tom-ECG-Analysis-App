@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import sys
 from datetime import datetime
 from typing import Any, Optional, TYPE_CHECKING
 import customtkinter as ctk  # type: ignore[import-untyped]
@@ -94,7 +95,11 @@ PRISM_NEW = "New Prism file…"
 PRISM_FILL = "Fill a Prism template…"
 PRISM_TIP = ("Fill a Prism template…: make your graphs and tests once in Prism on an "
              "exported file and save it as .pzfx; the app then pours new data into it "
-             "(tables matched by title) and Prism redraws the graphs and recomputes the tests.")
+             "(tables matched by title) and Prism redraws the graphs and recomputes the tests. "
+             "Tick \"One click\" in the menu and Prism… fills your last template at once; "
+             "right-click Prism… for the menu again.")
+PRISM_DIRECT = "One click: Prism… fills {name} directly"
+PRISM_DIRECT_HINT = "right-click Prism… for the menu"
 
 
 def prism_tip(app: "Any", widget: "Any", text: str) -> None:
@@ -104,16 +109,55 @@ def prism_tip(app: "Any", widget: "Any", text: str) -> None:
     bind(widget, PRISM_TIP + "\n\n" + text)
 
 
-def prism_menu(parent: "Any", button: "Any", new_cmd: "Any", fill_cmd: "Any") -> "tk.Menu":
-    """The Prism… menu under *button*: a new file or a template filled."""
+def prism_menu(parent: "Any", button: "Any", new_cmd: "Any", fill_cmd: "Any",
+               app: "Any" = None) -> "tk.Menu":
+    """The Prism… menu under *button*: a new file or a template filled and,
+    with *app*, the "One click" switch (Prism… then fills the last template
+    without this menu: ``prism_click``)."""
     menu = tk.Menu(parent, tearoff=0)
     menu.add_command(label=PRISM_NEW, command=new_cmd)
     menu.add_command(label=PRISM_FILL, command=fill_cmd)
+    if app is not None:
+        last = last_prism_template(app)
+        var = tk.BooleanVar(master=parent,
+                            value=prism_template.load_fill_directly(prism_template.PREFS_PATH))
+        menu._direct_var = var          # type: ignore[attr-defined]  # kept alive with the menu
+        menu.add_separator()
+        menu.add_checkbutton(
+            label=PRISM_DIRECT.format(name=os.path.basename(last) if last else "the last template"),
+            variable=var,
+            command=lambda: prism_template.save_fill_directly(var.get(),
+                                                              prism_template.PREFS_PATH))
     try:
         menu.tk_popup(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height())
     finally:
         menu.grab_release()
     return menu
+
+
+def prism_click(app: "Any", parent: "Any", button: "Any", new_cmd: "Any",
+                fill_cmd: "Any") -> None:
+    """Prism… clicked: with "One click" on and the last template still there,
+    *fill_cmd* (template path) at once; otherwise the menu."""
+    last = last_prism_template(app)
+    if last and prism_template.load_fill_directly(prism_template.PREFS_PATH):
+        fill_cmd(last)
+        return
+    prism_menu(parent, button, new_cmd, fill_cmd, app=app)
+
+
+def bind_prism_menu(app: "Any", parent: "Any", button: "Any", new_cmd: "Any",
+                    fill_cmd: "Any") -> None:
+    """Right-click on Prism…: always the menu (a new file, another template,
+    "One click" turned off)."""
+    def _menu(_e: "Any" = None) -> None:
+        if str(button.cget("state")) != "disabled":
+            prism_menu(parent, button, new_cmd, fill_cmd, app=app)
+    seqs = ["<Button-3>"]
+    if sys.platform == "darwin":
+        seqs += ["<Button-2>", "<Control-Button-1>"]
+    for seq in seqs:
+        button.bind(seq, _menu)
 
 
 def last_prism_template(app: "Any") -> str:
@@ -1954,13 +1998,14 @@ class CompareSegmentsMixin:
             _done(f"saved → {os.path.basename(path)}")
 
         def _export_prism() -> None:
-            prism_menu(win, _prism_btn[0], _export_prism_new, _export_prism_template)
+            prism_click(self, win, _prism_btn[0], _export_prism_new, _export_prism_template)
 
-        def _export_prism_template() -> None:
+        def _export_prism_template(tpl: "Optional[str]" = None) -> None:
             res_ = _result()
             if res_ is None:
                 return
-            tpl = ask_prism_template(self, win)
+            direct = bool(tpl)          # "One click": the last template, not chosen
+            tpl = tpl or ask_prism_template(self, win)
             if not tpl:
                 return
             out = ask_filled_path(win, tpl, _base_name())
@@ -1977,7 +2022,8 @@ class CompareSegmentsMixin:
                 _done(f"Prism template: {exc}", ok=False)
                 return
             _done(f"Prism template {os.path.basename(tpl)}: {report.summary()} → "
-                  f"{os.path.basename(out)}", warn=report.warn)
+                  f"{os.path.basename(out)}" + (f" ({PRISM_DIRECT_HINT})" if direct else ""),
+                  warn=report.warn)
 
         def _export_prism_new() -> None:
             res_ = _result()
@@ -2144,6 +2190,7 @@ class CompareSegmentsMixin:
             if cmd is _export_prism:
                 prism_tip(self, b, tiptext)
                 _prism_btn.append(b)
+                bind_prism_menu(self, win, b, _export_prism_new, _export_prism_template)
             else:
                 tip(b, tiptext)
             _export_btns.append(b)
