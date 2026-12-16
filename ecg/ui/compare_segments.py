@@ -1000,10 +1000,13 @@ class CompareSegmentsMixin:
             can move."""
             cols = segment_colors([r["color"] for r in seg_rows])
             n = len(seg_rows)
+            # Not while a comparison is computed: its result lands in the
+            # order of the rows it was started from.
+            busy = _state["inflight"] is not None
             for i, (r, c) in enumerate(zip(seg_rows, cols)):
                 r["swatch"].configure(text_color=c)
-                r["up"].configure(state="normal" if i > 0 else "disabled")
-                r["down"].configure(state="normal" if i < n - 1 else "disabled")
+                r["up"].configure(state="normal" if i > 0 and not busy else "disabled")
+                r["down"].configure(state="normal" if i < n - 1 and not busy else "disabled")
 
         def _remove_row(r: dict) -> None:
             if len(seg_rows) <= 1:
@@ -1023,7 +1026,8 @@ class CompareSegmentsMixin:
             """Row *k* one place up (*d* -1) or down (+1), keeping its colour;
             the comparison shown follows, not recomputed."""
             j = k + d
-            if not (0 <= k < len(seg_rows) and 0 <= j < len(seg_rows)):
+            if (_state["inflight"] is not None
+                    or not (0 <= k < len(seg_rows) and 0 <= j < len(seg_rows))):
                 return
             values = _rows_as_typed()
             values[k], values[j] = values[j], values[k]
@@ -1729,6 +1733,7 @@ class CompareSegmentsMixin:
                                            for l, lo, hi in windows],
                                   "block_s": float(block_s)}
             run_btn.configure(state="disabled")
+            _refresh_rows()
             progress_bar.place(relx=0, rely=0, relwidth=1, relheight=1)
             progress_bar.start()
             lbl_status.configure(text="  Computing…", text_color=ORANGE)
@@ -1759,6 +1764,7 @@ class CompareSegmentsMixin:
                 return
             _state["inflight"] = None
             run_btn.configure(state="normal")
+            _refresh_rows()
             progress_bar.stop(); progress_bar.place_forget()
             lbl_status.configure(text=f"⚠  Comparison failed — {exc}", text_color=RED)
 
@@ -1768,6 +1774,7 @@ class CompareSegmentsMixin:
                 return
             _state["inflight"] = None
             run_btn.configure(state="normal")
+            _refresh_rows()
             progress_bar.stop(); progress_bar.place_forget()
             # An export's or an add's message is about the previous result.
             lbl_exp.configure(text="")

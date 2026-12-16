@@ -92,3 +92,25 @@ def test_chosen_colour_follows_everywhere(tab):
     # A new run keeps the colours chosen.
     _run(app, frame, [("Pre", 0, 300), ("Post", 300, 600)])
     assert app.analysis.last_comparison.colors == ["seg1", "seg0"]
+
+
+def test_rows_do_not_move_while_a_comparison_runs(tab, monkeypatch):
+    """A run lands in the order of the rows it started from: ▲ / ▼ wait."""
+    app, frame = tab
+    import threading
+
+    class _Held:                                   # the worker never starts
+        def __init__(self, target=None, daemon=None, **_kw):
+            pass
+
+        def start(self):
+            pass
+    monkeypatch.setattr(threading, "Thread", _Held)
+    run = next(w for w in _walk(frame) if isinstance(w, ctk.CTkButton)
+               and "Compare" in w.cget("text"))
+    run.invoke()
+    frame.update()
+    assert all(b.cget("state") == "disabled" for b in _arrows(frame, "▲") + _arrows(frame, "▼"))
+    labels = [r[0] for r in app._compare_setup_getter()["rows"]]
+    app._compare_move_row(1, -1)
+    assert [r[0] for r in app._compare_setup_getter()["rows"]] == labels
