@@ -8,7 +8,7 @@ Built from the release notes and the pull requests (#n).
 A change that can move a result is marked **Results**: re-analyse the
 recordings concerned before comparing them with older exports.
 
-## Unreleased
+## 6.4.0 — 2026-12-16
 
 ### Results
 - **Wavelet (CWT) detection finds the beats it missed.** It lost 6–20 % of
@@ -33,6 +33,27 @@ recordings concerned before comparing them with older exports.
   with no movement marked 0.23 → 0.93; faint bursts with the beat
   subtracted 0.49 → 0.88. **Re-run the Breathing tab** on recordings whose
   breaths were found before.
+- **No Max RR by default: a bradycardia stays in the heart rate and HRV.**
+  Max RR used to default to 333 ms (180 bpm, an awake mouse): every longer
+  RR interval was excluded from the heart rate (mean, min) and from HRV,
+  so a severe bradycardia vanished from the results without being asked.
+  The Max RR field is now empty by default, meaning no upper bound; type a
+  value to exclude longer intervals as before. Min RR is unchanged (it also
+  merges double detections). Re-analyse recordings with slow episodes
+  before comparing them with older exports. Sessions saved with a Max RR
+  keep it.
+- When a Max RR is set and runs of consecutive intervals exceed it (a slow
+  rhythm, not isolated missed beats), Analyze says how many and how slow,
+  and offers a Max RR that keeps them.
+- **Wavelet (CWT) detection: the beats of real recordings too.** On real
+  1 kHz recordings it still missed 6 % of the beats (up to half on some):
+  the R was placed on the steep rebound after the S wave (~7 ms late), whose
+  small prominence then failed the threshold, and its score cut, rescued
+  only by the shape of the average beat, still dropped true beats. The R is
+  now the highest point near the QRS, and a candidate under the score cut is
+  kept when it has the energy of a beat. 300 s of the 7 worst recordings:
+  beats found 49–93 % → 99.4–100 %, no extra peak. **Re-detect** recordings
+  whose peaks were found with Wavelet.
 
 ### Faster
 - **Tabs and scrolling**: a tab opened after Analyze all renders each
@@ -62,6 +83,34 @@ recordings concerned before comparing them with older exports.
   ends with a warning in the status bar (check the peaks, or add a corrected
   recording at that rate and retrain). Models trained before take the range
   from their training examples still on disk. Results unchanged.
+
+### Changed
+- **Opening a file asks which channel to analyse.** No channel named "ECG"
+  is looked for any more: the app lists the file's channels, the analysable
+  ones to pick from (rate, duration, and "looks like an ECG" on the one that
+  does, ticked first; the last channel chosen is ticked when the file has
+  it), the others greyed out with the reason (empty input of a few ADC
+  steps, flat, under 5 s). A file with a single analysable channel takes it
+  without asking. A saved session reopens on its own channel.
+  **Parameters → File & Subject → Open the most ECG-like channel directly**
+  (off by default, remembered) skips the question: the channel that looks
+  like an ECG opens at once, said on the status line (the list is still
+  shown when no channel looks like one). **Choose…**
+  beside Channel (it replaces List…) loads another channel of the open
+  file. Results unchanged for a given channel.
+- **The ⋯ menu is grouped.** Its entries sit under three headings,
+  Analysis (Parameters, Reset to mouse ECG defaults), Appearance (Theme,
+  Switch to dark / light mode) and Help (Keyboard shortcuts with F1 at the
+  right, Open log folder), without the two odd icons. Clear session cache
+  comes last, apart and in red, and now asks before deleting the open
+  recording's saved session. Results unchanged.
+
+### For developers
+- **No more changelog conflicts between pull requests**: each pull request
+  adds its own file in `changelog.d/` instead of editing `CHANGELOG.md`;
+  `python -m tools.changelog --collect --version X.Y.Z` gathers them before
+  a release (see `changelog.d/README.md`). `CHANGELOG.md` also merges with
+  `merge=union` in git.
 
 ## 6.3.0 — 2026-12-10
 
