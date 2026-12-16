@@ -114,7 +114,8 @@ HELP = (
     "detection needed: the share of your breaths it found, and of its own the "
     "share you kept.\n\n"
     "Keys: A add the possible breath (circled in orange in a long interval), "
-    "◀ ▶ the previous / next doubt (without any: the trace, one window).\n\n"
+    "◀ ▶ the previous / next doubt (when none was flagged: the trace, one "
+    "window).\n\n"
     "Save Session keeps the settings and your annotations; the breaths are found "
     "again with them when the tab opens."
 )
