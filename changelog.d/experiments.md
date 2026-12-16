@@ -1,0 +1,19 @@
+### Added
+- **Experiments: a folder per experiment, kept up to date.** When a
+  recording is opened the app asks which experiment it belongs to (an
+  existing one, a new one with its name and date, or none for an isolated
+  recording); the header shows it, a click changes it, and the session
+  keeps it. Each Save Session then writes, in the experiment's folder, the
+  recording's own files (Mice/<subject> <sex> - <file>.xlsx and .pzfx, the
+  Report tab's exports), adds it to the experiment's group file (whole
+  signal) and, after a comparison, to the file of its segmentation (one per
+  Compare segments configuration), ready for the Group tab and Prism.
+
+### Faster
+- **Excel exports about 5× faster** on long recordings (the RR and beat
+  sheets): each cell's formatting is copied instead of rebuilt. The files
+  are the same.
+
+### Fixed
+- An edit made while a session was being saved no longer counts as saved:
+  leaving the recording afterwards still asks to save it.

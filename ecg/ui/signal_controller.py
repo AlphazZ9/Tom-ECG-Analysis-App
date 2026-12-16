@@ -738,6 +738,9 @@ class SignalController:
         self.app._update_ann_count()
         self.app._update_noise_count()
         self.app._update_topbar_filename()
+        # Its experiment (ecg.ui.experiment_controller): asked once per file.
+        from ecg.ui import experiment_controller
+        experiment_controller.after_open(self.app)
         self.app.ui.nav_pos = 0.0
         self.app._sync_nav_pos_entry()
         if self.app.lbl_sig_duration is not None:

@@ -181,8 +181,16 @@ class DelegatesMixin:
         if self.ent_project_name is None or self.lbl_topbar_project is None:
             return
         name = self.ent_project_name.get().strip()  # type: ignore[union-attr]
-        # Nothing when unset: the file chip beside it then stands alone.
-        self.lbl_topbar_project.configure(text=name)  # type: ignore[union-attr]
+        # Nothing when no file is open; "No experiment" for an isolated one
+        # (a click chooses its experiment, ecg.ui.experiment_controller).
+        text = name or ("No experiment" if self.signal.filepath else "")
+        self.lbl_topbar_project.configure(text=text)  # type: ignore[union-attr]
+
+    def _choose_experiment(self: ECGApp) -> None:
+        if not self.signal.filepath:
+            return
+        from ecg.ui import experiment_controller
+        experiment_controller.ask(self)
 
     def _update_topbar_filename(self: ECGApp) -> None:
         """Mirror the currently-loaded file's name into the top bar.

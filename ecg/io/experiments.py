@@ -1,0 +1,240 @@
+"""Experiments: one folder per experiment, kept up to date by the app.
+
+Each recording opened is put in an experiment (or none: an isolated
+recording). The experiment's folder then holds
+
+    <folder>/
+        experiment.json                       its name and date
+        Mice/<subject> <sex> - <file>.xlsx    one file per recording: the
+        Mice/<subject> <sex> - <file>.pzfx    whole analysis (Excel, Prism)
+        <name> - group.xlsx                   every recording, whole signal
+                                              (Whole, TimeCourse, Annotations,
+                                              Events): the Group tab opens it
+        <name> - segments <config>.xlsx       one per segmentation (the
+                                              Compare segments windows), one
+                                              recording per row, to compare
+                                              an event between mice
+
+rewritten each time a recording's session is saved (its own lines replace
+the older ones). A mouse recorded twice (two conditions) has one file per
+recording; whether its recordings are paired is decided in the Group tab.
+
+The experiments known on this computer are listed in
+~/.ecg_experiments.json (their folders; the name and date are in each
+folder's experiment.json, so a folder copied from another computer can be
+added with "Open a folder"). The experiment's name is the recording's
+*Project* (Recording sheet), which the session keeps.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from typing import Any, Iterable, Optional, Sequence
+
+log = logging.getLogger("ecg")
+
+REGISTRY_PATH: Path = Path.home() / ".ecg_experiments.json"
+INFO_FILE = "experiment.json"
+MICE_DIR = "Mice"
+_BAD = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
+
+
+@dataclass(frozen=True)
+class Experiment:
+    name: str
+    date: str            # YYYY-MM-DD
+    folder: str
+
+    @property
+    def label(self) -> str:
+        return f"{self.name} ({self.date})" if self.date else self.name
+
+    @property
+    def mice_dir(self) -> Path:
+        return Path(self.folder) / MICE_DIR
+
+    @property
+    def group_path(self) -> Path:
+        return Path(self.folder) / f"{safe_name(self.name)} - group.xlsx"
+
+    def segments_path(self, config: str) -> Path:
+        return Path(self.folder) / f"{safe_name(self.name)} - segments {safe_name(config)}.xlsx"
+
+    def mouse_stem(self, subject: str, sex: str, recording: str) -> str:
+        who = " ".join(x for x in (str(subject or "").strip(), str(sex or "").strip()) if x)
+        base = re.split(r"[\\/]", str(recording or ""))[-1]     # a Windows path too
+        stem = os.path.splitext(base)[0]
+        return safe_name(f"{who} - {stem}" if who else stem)
+
+
+def safe_name(text: str, max_len: int = 80) -> str:
+    """*text* usable as a file name on Windows and macOS."""
+    out = _BAD.sub(" ", str(text or "")).strip().strip(".")
+    out = re.sub(r"\s+", " ", out)
+    return (out[:max_len].rstrip() or "untitled")
+
+
+def today() -> str:
+    return date.today().isoformat()
+
+
+def folder_name(name: str, day: str) -> str:
+    """The folder of a new experiment: "<date> <name>" (sorted by date)."""
+    return safe_name(f"{day} {name}" if day else name)
+
+
+# ── the registry (~/.ecg_experiments.json) ──────────────────────────────
+
+def _read_registry(path: "Optional[Path]" = None) -> dict:
+    p = Path(path) if path is not None else REGISTRY_PATH
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except Exception as exc:
+        log.warning("experiments list not read (%s)", exc)
+        return {}
+
+
+def _write_registry(d: dict, path: "Optional[Path]" = None) -> None:
+    p = Path(path) if path is not None else REGISTRY_PATH
+    try:
+        p.write_text(json.dumps(d, indent=1), encoding="utf-8")
+    except OSError as exc:
+        log.warning("experiments list not saved (%s)", exc)
+
+
+def read_folder(folder: "str | Path") -> "Optional[Experiment]":
+    """The experiment of *folder* (its experiment.json), None when it has none."""
+    try:
+        d = json.loads((Path(folder) / INFO_FILE).read_text(encoding="utf-8"))
+        name = str(d.get("name") or "").strip()
+        if not name:
+            return None
+        return Experiment(name, str(d.get("date") or ""), str(Path(folder)))
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def known(path: "Optional[Path]" = None) -> "list[Experiment]":
+    """The experiments of this computer whose folder is still there, the
+    last used first."""
+    d = _read_registry(path)
+    out, seen = [], set()
+    for folder in d.get("folders", []):
+        exp = read_folder(folder)
+        if exp is not None and exp.folder not in seen:
+            seen.add(exp.folder)
+            out.append(exp)
+    return out
+
+
+def remember(exp: Experiment, path: "Optional[Path]" = None) -> None:
+    """Put *exp* first in the list (the last used)."""
+    d = _read_registry(path)
+    folders = [f for f in d.get("folders", []) if os.path.normcase(str(f))
+               != os.path.normcase(exp.folder)]
+    d["folders"] = [exp.folder] + folders
+    _write_registry(d, path)
+
+
+def last_parent(path: "Optional[Path]" = None) -> str:
+    return str(_read_registry(path).get("parent") or "")
+
+
+def create(name: str, day: str, parent: "str | Path",
+           path: "Optional[Path]" = None) -> Experiment:
+    """A new experiment in a folder of its own under *parent* (an existing
+    folder of that name that is not an experiment is taken over)."""
+    name = str(name or "").strip()
+    if not name:
+        raise ValueError("Give the experiment a name.")
+    folder = Path(parent) / folder_name(name, day)
+    have = read_folder(folder)
+    if have is not None and have.name != name:
+        raise ValueError(f"{folder} already holds the experiment “{have.name}”.")
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / INFO_FILE).write_text(json.dumps({"name": name, "date": day}, indent=1),
+                                    encoding="utf-8")
+    exp = Experiment(name, day, str(folder))
+    d = _read_registry(path)
+    d["parent"] = str(Path(parent))
+    _write_registry(d, path)
+    remember(exp, path)
+    return exp
+
+
+def find(name: str, path: "Optional[Path]" = None) -> "Optional[Experiment]":
+    """The known experiment called *name* (the recording's Project), the
+    last used when several are."""
+    name = str(name or "").strip()
+    if not name:
+        return None
+    for exp in known(path):
+        if exp.name.strip().casefold() == name.casefold():
+            return exp
+    return None
+
+
+# ── which segmentation ──────────────────────────────────────────────────
+
+def segmentation_name(rows: "Sequence[Sequence[Any]]", stim: "Optional[float]",
+                      configs: "Iterable[Any]" = (), tol: float = 0.05) -> str:
+    """The name of the segmentation of *rows* ((label, from, to) in s): the
+    saved configuration (Compare segments) these rows are, placed at *stim*;
+    else the segment labels joined ("Pre - Stim - Post")."""
+    want = [(str(r[0]).strip(), float(r[1]), float(r[2])) for r in rows]
+    if stim is not None:
+        for cfg in configs:
+            wins = list(getattr(cfg, "windows", ()) or ())
+            if len(wins) != len(want) or any(getattr(w, "ref", "start") != "start" for w in wins):
+                continue
+            if all(w.label.strip() == lab and abs(stim + w.lo - lo) <= tol
+                   and abs(stim + w.hi - hi) <= tol for w, (lab, lo, hi) in zip(wins, want)):
+                return str(cfg.name)
+    return " - ".join(lab for lab, _lo, _hi in want) or "segments"
+
+
+# ── writing the experiment's files for one recording ────────────────────
+
+def group_lines(lines: "dict") -> "tuple[dict, Optional[Any]]":
+    """(the lines of the experiment's group file, the segments' lines): the
+    group file holds the whole signal; the segments go to the file of their
+    segmentation."""
+    from ecg.io import group_data as gd
+    seg = lines.get(gd.SHEET_SEGMENTS)
+    whole = {k: v for k, v in lines.items() if k != gd.SHEET_SEGMENTS}
+    return whole, seg
+
+
+def write_tables(exp: Experiment, subject: str, sex: str, recording: str, lines: "dict",
+                 segmentation: "Optional[str]") -> "list[str]":
+    """Add the recording to the experiment's group file and, with a
+    comparison, to its segmentation's file. Returns the files written."""
+    from ecg.io import group_data as gd
+    written = []
+    whole, seg = group_lines(lines)
+    if any(v is not None and len(v) for k, v in whole.items()
+           if k in (gd.SHEET_WHOLE, gd.SHEET_TIME, gd.SHEET_EVENTS)):
+        gd.add_recording(str(exp.group_path), subject, sex, recording, whole)
+        written.append(str(exp.group_path))
+    if seg is not None and len(seg) and segmentation:
+        p = exp.segments_path(segmentation)
+        gd.add_recording(str(p), subject, sex, recording, {gd.SHEET_SEGMENTS: seg})
+        written.append(str(p))
+    return written
+
+
+def files_of(exp: Experiment) -> "dict[str, list[str]]":
+    """The experiment's files: mice, group, segmentations."""
+    folder = Path(exp.folder)
+    mice = sorted(str(p) for p in exp.mice_dir.glob("*.xlsx")) if exp.mice_dir.exists() else []
+    segs = sorted(str(p) for p in folder.glob(f"{safe_name(exp.name)} - segments *.xlsx"))
+    group = [str(exp.group_path)] if exp.group_path.exists() else []
+    return {"mice": mice, "group": group, "segments": segs}
