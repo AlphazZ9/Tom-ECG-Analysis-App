@@ -440,6 +440,27 @@ def segment_color(i: int) -> str:
     return CHART[f"seg{i % 6}"]
 
 
+def block_stats_text(cmps: "list[dict]", pairs: "list[tuple[int, int]]",
+                     names: "list[str]") -> str:
+    """The descriptive block statistics of a comparison, short (the block
+    means themselves are rows of the table): one entry per pair, "Post vs
+    Pre p = 0.0076 (n = 59 / 60 blocks)", then why they are descriptive."""
+    if not cmps:
+        return ""
+    parts = []
+    for c, (j, k) in zip(cmps, pairs):
+        p = c.get("metrics", {}).get("hr_mean", {}).get("p_descriptive")
+        p_txt = f"p = {p:.2g}" if p is not None else "p: too few blocks (≥ 3 each)"
+        parts.append(f"{names[k]} vs {names[j]} {p_txt} "
+                     f"(n = {c.get('n_blocks_a')} / {c.get('n_blocks_b')} blocks)")
+    block_s = cmps[0].get("block_s")
+    head = (f"HR, {block_s:g} s block means, descriptive Mann-Whitney: "
+            if isinstance(block_s, (int, float)) else "HR block means, descriptive Mann-Whitney: ")
+    return (head + "  ·  ".join(parts)
+            + "\nDescriptive only: the blocks of one recording are not independent "
+              "replicates (the animal is the unit). Test across animals in the Group tab.")
+
+
 # Colours of the chart palette a segment can take (CHART["seg0"..]).
 SEG_PALETTE_N = 6
 _HEX_RE = re.compile(r"#[0-9a-f]{6}")
@@ -1170,7 +1191,6 @@ class CompareSegmentsMixin:
         lbl_mw = ctk.CTkLabel(res, text="Set the segments above, then click ▶ Compare.",
                               font=FONT_SMALL, text_color=MUTED, anchor="w", justify="left")
         lbl_mw.pack(fill="x", pady=(0, SPACE_S))
-        res.bind("<Configure>", lambda e: lbl_mw.configure(wraplength=max(200, e.width - 8)))
 
         # One text widget with tab stops, like the Rhythm & HRV metric table:
         # the values line up under their segment, a row per metric.
@@ -1213,6 +1233,14 @@ class CompareSegmentsMixin:
                     "A vs B, choose A. The exports and the quality checks follow.")
         grid = ctk.CTkFrame(res, fg_color="transparent")
         grid.pack(fill="x")
+        # Under the table and plot, small: the descriptive block statistics
+        # (a p per comparison) and why they are only descriptive -- the
+        # numbers themselves are in the table (HR, mean / SD of block means).
+        lbl_blocks = ctk.CTkLabel(res, text="", font=FONT_MICRO, text_color=MUTED,
+                                  anchor="w", justify="left")
+        res.bind("<Configure>", lambda e: (
+            lbl_mw.configure(wraplength=max(200, e.width - 8)),
+            lbl_blocks.configure(wraplength=max(200, e.width - 8))))
         grid.grid_columnconfigure(1, weight=1)
         tbl.lift(grid)
         plot_box = ctk.CTkFrame(grid, fg_color="transparent")
@@ -1587,7 +1615,6 @@ class CompareSegmentsMixin:
         def _render_comparison() -> None:
             """The comparison text, quality flags and table of the last run,
             and what the app keeps of it, for the reference in _state."""
-            from ecg.core.analysis import segment_comparison_text
             segs, cmps, flags = _state["segs"], _state["cmps"], _state["flags"]
             res_ = self.analysis.last_comparison
             comps = res_.comps if res_ is not None else reference_comparators(len(segs))
@@ -1596,15 +1623,20 @@ class CompareSegmentsMixin:
             # A vs B of the old two-segment API: the first compared pair.
             self._last_seg_a = segs[pairs[0][0]] if pairs else segs[0]
             self._last_seg_b = segs[pairs[0][1]] if pairs else None
-            lines = [segment_comparison_text(c, names[j], names[k]).split("\n")
-                     for c, (j, k) in zip(cmps, pairs)]
-            lbl_mw.configure(text="\n".join(ln[0] for ln in lines)
-                             + (f"\n{lines[0][1]}" if lines and len(lines[0]) > 1 else ""))
+            # The run's placeholder gone; the block statistics under the
+            # results, one short entry per comparison.
+            if lbl_mw.winfo_manager():
+                lbl_mw.pack_forget()
+            lbl_blocks.configure(text=block_stats_text(cmps, pairs, names))
+            if cmps and not lbl_blocks.winfo_manager():
+                lbl_blocks.pack(fill="x", pady=(SPACE_S, 0), after=grid)
+            elif not cmps and lbl_blocks.winfo_manager():
+                lbl_blocks.pack_forget()
+            # The selector names a single reference itself (its column is
+            # marked ref.); pairwise and pairs say what is against what.
             single_ref = isinstance(comparators_reference(comps), int)
-            lbl_ref.configure(text=(comparators_caption(comps, names)
-                                    + ("  ·  the reference column is marked (ref.)"
-                                       if single_ref else ""))
-                              if len(segs) > 1 else "")
+            lbl_ref.configure(text=comparators_caption(comps, names)
+                              if len(segs) > 1 and not single_ref else "")
             _show_flags(flags)
             _populate_table(segs, comps)
 
@@ -1809,7 +1841,7 @@ class CompareSegmentsMixin:
 
         def _done(text: str, ok: bool = True, warn: bool = False) -> None:
             if not lbl_exp.winfo_manager():      # shown from the first export on
-                lbl_exp.pack(fill="x", pady=(0, SPACE_XS), before=lbl_mw)
+                lbl_exp.pack(fill="x", pady=(0, SPACE_XS), after=res_hdr)
             lbl_exp.configure(text=("✓  " if ok and not warn else "⚠  ") + text,
                               text_color=RED if not ok else ORANGE if warn else GREEN)
 

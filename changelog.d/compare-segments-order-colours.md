@@ -11,3 +11,9 @@
 ### Changed
 - **Compare segments tachograms follow the rows' order**, no longer the
   segments' start time (rows typed in time order look the same as before).
+- **Compare segments results are easier to read.** The descriptive block
+  statistics (Mann-Whitney p on the block means, one short entry per
+  comparison, and why they are descriptive only) moved from above the results
+  to a small line under the table and plot; the block means themselves are
+  rows of the table. The "Δ % against:" selector now opens the results on its
+  own, without repeating the reference beside it. The exports are unchanged.

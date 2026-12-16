@@ -557,9 +557,10 @@ saves it (300 dpi PNG, or vector PDF / SVG).
 Click **▶ Compare**: the table shows every metric for every segment, with the same definitions
 as the main panels. Each segment is also cut into **non-overlapping blocks**
 of **Block (s)** seconds (default 10 s; a block is used when valid RR
-intervals cover at least half of it) and the summary line gives the HR block
-mean ± SD, the number of blocks and the B − A difference. A Mann-Whitney p on
-the block means is shown as **descriptive only** (≥ 3 blocks per segment).
+intervals cover at least half of it): the table gives the HR block mean and
+SD and the number of blocks of each segment, and a small line under the
+results gives, for each comparison, a Mann-Whitney p on the block means and
+the number of blocks, **descriptive only** (≥ 3 blocks per segment).
 Two stretches of one recording are not independent samples — the
 experimental unit is the animal — so do not report this p as a group
 effect: compare per-animal values across animals with the Event-locked
