@@ -48,7 +48,8 @@ from ecg.io.prism_template import PrismTemplateError, fill_template, recording_t
 from ecg.core import segment_plan
 from ecg.core.segment_plan import (
     MAX_SEGMENTS, PAIRS, PAIRWISE, apply_config, comparators_caption, comparators_reference,
-    comparison_pairs, config_from_rows, default_stim, delete_template, marker_choices,
+    comparison_pairs, config_from_rows, default_stim, delete_template, describe_rule,
+    find_stim, stim_choices, StimRule,
     quality_flags, reference_comparators, save_template, unique_tags, user_templates,
 )
 from ecg.ui.plots import CanvasSlot, style_axes
@@ -71,7 +72,7 @@ NO_BREATHS = ("No breaths for these segments: open the Breathing tab "
 
 
 _NO_CONFIG = "(no configuration saved)"
-_MARKER_PROMPT = "Stim marker ▾"
+_MARKER_PROMPT = "Stim from ▾"
 
 
 def _templates_path() -> "Any":
@@ -773,16 +774,41 @@ class CompareSegmentsMixin:
         _markers = marker_prefs.keep_markers(
             getattr(_sig, "markers", None) or {}, getattr(_sig, "marker_codes", None) or {},
             marker_prefs.load_ignored_keys())
-        _marker_opts: "dict[str, float]" = dict(marker_choices(_markers))
-        cb_marker = None
-        if _marker_opts:
-            cb_marker = ctk.CTkComboBox(cfg_bar, width=240, state="readonly",
-                                        values=list(_marker_opts), **combo_style())
-            cb_marker.set(_MARKER_PROMPT)
-            cb_marker.pack(side="left", padx=(0, SPACE_M))
-            tip(cb_marker, "Markers of this Spike2 file (the first pulse of each train, ×n: its "
-                           "number of pulses): "
-                           "choosing one puts its time in Stim at.")
+        _anns: "list[dict]" = []
+        _stim_opts: "dict[str, tuple[float, StimRule]]" = {}
+        # How the time in Stim at was found (kept by Save as… while it is
+        # still the time shown): {"rule": StimRule, "t": s} or empty.
+        _picked: "dict[str, Any]" = {}
+        cb_marker = ctk.CTkComboBox(cfg_bar, width=240, state="readonly", values=[],
+                                    **combo_style())
+        cb_marker.set(_MARKER_PROMPT)
+        tip(cb_marker, "The annotations of this recording, then the markers of the Spike2 "
+                       "file (the first pulse of each train, ×n: its number of pulses): "
+                       "choosing one puts its time in Stim at. A configuration saved "
+                       "after that remembers it and finds the stim the same way in the "
+                       "next recording (e.g. the 1st “Stim” annotation).")
+
+        def _refresh_stim_choices() -> None:
+            """The picker from the annotations as they are now (an
+            annotation added after the tab was built is listed); hidden
+            when there is neither an annotation nor a marker."""
+            _anns[:] = list(getattr(getattr(self, "analysis", None), "annotations", None)
+                            or [])
+            _stim_opts.clear()
+            _stim_opts.update((text, (t, rule))
+                              for text, t, rule in stim_choices(_anns, _markers))
+            try:
+                cb_marker.configure(values=list(_stim_opts))
+                cb_marker.set(_MARKER_PROMPT)
+                if _stim_opts and not cb_marker.winfo_manager():
+                    cb_marker.pack(side="left", padx=(0, SPACE_M), after=ent_stim)
+                elif not _stim_opts and cb_marker.winfo_manager():
+                    cb_marker.pack_forget()
+            except tk.TclError:             # the tab was rebuilt meanwhile
+                pass
+
+        _refresh_stim_choices()
+        self._compare_refresh_stim = _refresh_stim_choices
         ctk.CTkLabel(cfg_bar, text="Configuration:", font=FONT_SMALL,
                      text_color=MUTED).pack(side="left", padx=(SPACE_S, 4))
         cb_cfg = ctk.CTkComboBox(cfg_bar, width=220, state="readonly", values=[_NO_CONFIG],
@@ -844,14 +870,53 @@ class CompareSegmentsMixin:
             ent_stim.insert(0, _fmt_s(v))
 
         def _on_marker_pick(choice: str) -> None:
-            t = _marker_opts.get(choice)
-            if t is None:
+            opt = _stim_opts.get(choice)
+            if opt is None:
                 return
+            t, rule = opt
             _set_stim(t)
-            _cfg_say(f"Stim at {_fmt_s(t)} s ({choice.split('  ')[0]})")
+            _picked.clear()
+            _picked.update(rule=rule, t=t)
+            _cfg_say(f"Stim at {_fmt_s(t)} s: {describe_rule(rule)}")
 
-        if cb_marker is not None:
-            cb_marker.configure(command=_on_marker_pick)
+        def _picked_rule() -> "Optional[StimRule]":
+            """The rule of the last pick when Stim at still shows its time."""
+            try:
+                v = _stim_value()
+            except ValueError:
+                return None
+            if not _picked or v is None or abs(v - _picked["t"]) > 1e-3:
+                return None
+            return _picked["rule"]
+
+        def _stim_from_config(t: "Any", quiet: bool = False) -> "Optional[float]":
+            """Stim at set from the rule of configuration *t* (its
+            annotation or marker in this recording); the time, or None
+            when *t* has no rule or this recording lacks it (said unless
+            *quiet*)."""
+            rule = getattr(t, "stim", None)
+            if rule is None:
+                return None
+            found = find_stim(rule, _anns, _markers)
+            if found is None:
+                if not quiet:
+                    _cfg_say(f"⚠  '{t.name}' looks for {describe_rule(rule)}: not in this "
+                             "recording. Type Stim at or pick it", ORANGE)
+                return None
+            _set_stim(found)
+            _picked.clear()
+            _picked.update(rule=rule, t=found)
+            if not quiet:
+                _cfg_say(f"Stim at {_fmt_s(found)} s: {describe_rule(rule)} "
+                         f"(from '{t.name}'). Apply to place the windows")
+            return found
+
+        def _on_cfg_pick(name: str) -> None:
+            t = _cfgs.get(name)
+            if t is not None:
+                _stim_from_config(t)
+
+        cb_marker.configure(command=_on_marker_pick)
 
         def _cfg_apply() -> None:
             t = _cfgs.get(cb_cfg.get())
@@ -864,7 +929,12 @@ class CompareSegmentsMixin:
                 _cfg_say("⚠  Stim at: not a number", RED)
                 return
             if stim is None:
-                _cfg_say("⚠  Type the stim time in Stim at (s) first", RED)
+                stim = _stim_from_config(t, quiet=True)
+            if stim is None:
+                rule = getattr(t, "stim", None)
+                _cfg_say(f"⚠  Not in this recording: {describe_rule(rule)}. Type Stim at (s)"
+                         if rule is not None else
+                         "⚠  Type the stim time in Stim at (s) first", RED)
                 return
             res_w = apply_config(t, stim, dur)
             _set_rows([(w.label, w.lo, w.hi) for w in res_w])
@@ -920,14 +990,17 @@ class CompareSegmentsMixin:
                     "Save configuration", f"Replace the configuration '{name}'?",
                     parent=win):
                 return
+            rule = _picked_rule()
             try:
-                save_template(config_from_rows(name, rows, stim), _templates_path())
+                save_template(config_from_rows(name, rows, stim, rule), _templates_path())
             except (ValueError, OSError) as exc:
                 _cfg_say(f"⚠  Not saved: {exc}", RED)
                 return
             _cfg_refresh(select=name)
+            found = (f"; the stim is {describe_rule(rule)} in the next recordings"
+                     if rule is not None else "")
             _cfg_say(f"✓  '{name}' saved: {len(rows)} window(s) relative to the stim "
-                     f"({_fmt_s(stim)} s here)", GREEN)
+                     f"({_fmt_s(stim)} s here){found}", GREEN)
 
         def _cfg_delete() -> None:
             name = cb_cfg.get()
@@ -948,7 +1021,12 @@ class CompareSegmentsMixin:
         btn_cfg_apply.configure(command=_cfg_apply)
         btn_cfg_save.configure(command=_cfg_save)
         btn_cfg_del.configure(command=_cfg_delete)
+        cb_cfg.configure(command=_on_cfg_pick)
         _cfg_refresh()
+        # A new recording: Stim at found by the chosen configuration's rule
+        # (a restored setup puts its own Stim at back afterwards).
+        if not ent_stim.get().strip() and _cfgs.get(cb_cfg.get()) is not None:
+            _stim_from_config(_cfgs[cb_cfg.get()])
 
         rows_frame = ctk.CTkFrame(seg_card, fg_color="transparent")
         rows_frame.pack(fill="x")

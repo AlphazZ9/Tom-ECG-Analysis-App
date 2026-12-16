@@ -495,6 +495,18 @@ The windows are always typed: the tab no longer has a "Windows around an
 event" card (event, templates, artefact margin). Type the same windows and
 labels for every animal so the group table lines up.
 
+**Stim at, Stim from and Configuration.** A configuration keeps the rows as
+offsets from the stimulus: type its time in **Stim at (s)**, or pick it in
+**Stim from ▾**, which lists the recording's annotations (each occurrence of
+a label: *Stim #1*, *Stim #2*…) and the Spike2 marker trains. **Save as…**
+stores the rows relative to that time. When the time was picked in
+**Stim from**, the configuration also remembers *how* it was found (for
+example the 1st *Stim* annotation, labels compared without case): in the next
+recording, choosing the configuration (or opening the tab with it chosen)
+fills **Stim at** from that recording's own *Stim* annotation, and **Apply**
+places the windows there. If the recording has no such annotation, a message
+says so and you type Stim at. A time typed by hand saves no rule.
+
 **Quality of each segment**, shown on its row after ▶ Compare and in the
 export's *Quality* sheet: valid RR covering < 80 % of the window, < 200
 Poincaré pairs, a duration other than that of the segment it is compared with
@@ -628,6 +640,16 @@ is opened at start-up; the group comes from one of two sources:
   Excel file: whole-recording metrics, time course, annotations and
   event-locked results; a session saved before Analyze is listed as left out.
   The table is held in memory (*not saved*): **Save as Excel…** keeps it.
+  **Segments** in the same dialog fills the *Group* sheet too, one row per
+  recording: *As saved in each session* uses the rows of Compare segments
+  saved with each session, or choose a **configuration** to place its windows
+  at each session's stim (its annotation when the configuration remembers one,
+  e.g. the 1st *Stim* annotation; else the Stim at saved with the session).
+  The segments are computed on the beats the session kept (Analyze), with the
+  frequency bands it used. A list then shows, for each recording,
+  where its windows come from, or why it has none, and a window beyond the
+  analysed beats. The breathing of the segments is not added this way (add
+  that recording from Compare segments).
 
 **✕** at the end of an animal's line removes it from the table (every sheet);
 **✕ Close** closes the table (the Excel file is kept as it is).
@@ -640,7 +662,7 @@ segments). Both write the same table:
 | Sheet | What | Comes from |
 |-------|------|------------|
 | Animals | subject, sex, group, use, file | the Recording sheet (sex from the file name), the Group tab |
-| Group | the segments, one row per recording | Compare segments (the last comparison) |
+| Group | the segments, one row per recording | Compare segments (the last comparison), or From saved sessions… |
 | Whole | every metric of the analysed window | Analyze |
 | TimeCourse | the valid RR summed in 5 s bins, laid out from the recording start and, over −2 h to +4 h around it, from each named annotation | Analyze |
 | Annotations | label and start of each annotation | the annotations (the stimulation) |
@@ -654,15 +676,16 @@ table made before (Group sheet only) still opens.
 Excel file at once (close it in Excel first); a table from saved sessions keeps
 them in memory until **Save as Excel…**.
 
-**Compare.** *By*: **No groups** (all animals together), **Group**, or
+**Compare.** *By*: **No groups** (all animals together), **Group**,
 **Sex** (an animal without a group or sex is left out, with a note; so are
-the unticked ones). The control group (Control, Vehicle, Saline, Sham, WT…)
+the unticked ones) or **Condition** (below). The control group (Control, Vehicle, Saline, Sham, WT…)
 comes first. Each recording is one animal of the tests: a subject recorded
 twice counts twice, and a note names it (its Prism rows and curves are named
 *subject (file)*).
 *Analysis*:
 
-- **Pre/Post segments**: *One pair* (two segments chosen) or *All pairs* (every
+- **Pre/Post segments**: *One pair* (two segments chosen), *All vs reference*
+  (every segment against the reference chosen) or *All pairs* (every
   consecutive pair: B vs A, D vs C…, Holm within each pair; an odd last segment
   is not tested). Each row is checked for the pair (missing segment, quality
   alert, subject on several rows, another template or duration than the group's)
@@ -672,6 +695,23 @@ twice counts twice, and a note names it (its Prism rows and curves are named
   Post vs Pre (Wilcoxon signed-rank, paired t beside it, Holm over the metrics);
   between groups, the change Post − Pre (Mann-Whitney for two groups,
   Kruskal-Wallis for more); the mixed ANOVA group × segment.
+
+  **All vs reference** is for three segments or more (Pre Stim / Stim / Post
+  Stim): Stim vs Pre Stim and Post Stim vs Pre Stim are both tested. Within
+  each group, the **Friedman** test and the one-way **RM ANOVA**
+  (Greenhouse-Geisser) over all the segments, on the animals that have every
+  one (the others are named; Holm over the metrics), then each segment vs the
+  reference (Wilcoxon, paired t in the workbook, Holm over those
+  comparisons); between groups, the change of each segment (Mann-Whitney /
+  Kruskal-Wallis, Holm over the metrics) and the mixed ANOVA group × segment.
+  **Δ % of reference** turns each animal's change into a % of its own
+  reference, 100 × (segment − reference) / reference, for the comparisons,
+  the between-group tests and the figure (the Friedman / RM ANOVA stay on the
+  values; an animal whose reference is not above 0 has no Δ %). The figure
+  draws one panel per group, the segments in order, a thin line per animal
+  and the group mean ± SEM. Prism gets, per group and metric, one table with
+  every segment (Prism: one-way RM ANOVA or Friedman, a before-after graph),
+  the Δ % tables with that option, and the change of each segment by group.
 - **Time course**: each animal aligned on its own annotation (*Time 0*, the
   first one with that label; a note names the animals with several), cut in
   bins (default 60 s, from −10 to +30 min), HR (60000 / mean RR, as elsewhere
@@ -709,6 +749,36 @@ twice counts twice, and a note names it (its Prism rows and curves are named
   descriptive only).
 - **Event-locked**: per animal, the mean of its events (all, or one label),
   post vs pre within each group and the change between groups.
+
+**One animal in several conditions** (two drugs, two days: "15 - STIM OPTO
+DMX" and "15 - STIM OPTO NA"): type the **Condition** of each recording in
+Animals, or click **Conditions from file names** (the words that tell a
+mouse's files apart become their conditions; only empty ones are filled,
+check them). **By: Condition** pairs each mouse's recordings across the
+conditions, the mouse staying the unit. A recording without a condition, a
+mouse in one condition only, or two recordings of one mouse in the same
+condition are left out, with a note. It works on:
+
+- **Pre/Post segments** (*One pair* or *All vs reference*): within each
+  condition, as above (Friedman over the segments, each segment vs the
+  reference); between the conditions, each segment's change from the
+  reference (or its Δ %), paired by mouse (Wilcoxon signed-rank for two
+  conditions, Friedman with paired post-hoc pairs for more; Holm over the
+  metrics), and the **RM ANOVA condition × segment** (both within the
+  mouse, Greenhouse-Geisser) on the mice with every segment in every
+  condition. The figure has one panel per condition.
+- **Whole recording**: each metric compared between the conditions,
+  paired by mouse; the figure draws one line per mouse across the
+  conditions.
+
+**Prism…** writes, one row per mouse: per condition and metric a table with
+every segment (Prism: one-way RM ANOVA / Friedman); per segment, a table with
+the conditions side by side ("SDNN (ms) · Stim · by condition": paired t /
+Wilcoxon, before-after graph); the change from the reference by condition;
+for the whole recording, the conditions side by side. The Statistics
+workbook's *Per animal* sheet has one row per mouse and a column per metric,
+condition and segment. *All pairs*, the time course and the event-locked
+results are not analysed by condition yet.
 
 With more than two groups the between-group test is Kruskal-Wallis, followed by
 **post-hoc** pairs (Mann-Whitney, Holm over the pairs). Effect sizes: **Hedges'
@@ -854,7 +924,7 @@ Choose **Event-locked** in the selector of Time course.
    (Spike2 .smr or its MATLAB export). Above the list, **Keyboard keys**
    shows every key found with how many times it was pressed: untick a key
    pressed by mistake, or one that marks nothing in your protocol, to ignore
-   it here and in the **Stim marker** list of Compare segments. The choice is
+   it here and in the **Stim from** list of Compare segments. The choice is
    remembered; no key is ignored until you untick it. A pacing /
    stimulation period is an annotation too (sessions saved with the former
    *Pacing* chip open with their periods as annotations).

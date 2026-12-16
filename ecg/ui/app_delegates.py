@@ -747,6 +747,9 @@ class DelegatesMixin:
         self.analysis_ctrl.redraw_autonomic_plot()
         self.analysis_ctrl.redraw_windowed_plots()
         self.event_ctrl.on_annotations_changed()
+        refresh = getattr(self, "_compare_refresh_stim", None)
+        if refresh is not None:         # Compare segments' Stim from list
+            refresh()
 
     def _open_noise_regions(self: ECGApp) -> None:
         """Open the noisy regions manager dialog."""

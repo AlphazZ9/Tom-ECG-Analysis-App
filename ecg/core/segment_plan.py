@@ -48,10 +48,26 @@ class WindowSpec:
 
 
 @dataclass(frozen=True)
+class StimRule:
+    """Where the stimulus is in a recording: the *nth* (from 1) annotation
+    labelled *name* (kind "annotation", label compared without case or
+    surrounding spaces), or the *nth* train of the Spike2 marker channel
+    *name* (kind "marker", marker_onsets)."""
+    kind: str
+    name: str
+    nth: int = 1
+
+
+STIM_KINDS = ("annotation", "marker")
+
+
+@dataclass(frozen=True)
 class SegmentTemplate:
     name: str
     windows: "tuple[WindowSpec, ...]"
     builtin: bool = False
+    # A configuration may remember how its stim time was found (None: typed).
+    stim: "Optional[StimRule]" = None
 
 
 @dataclass(frozen=True)
@@ -118,8 +134,25 @@ def template_from_windows(name: str, windows: "Iterable[tuple[str, float, float]
 
 
 def _to_json(t: SegmentTemplate) -> dict:
-    return {"name": t.name, "windows": [
+    d: dict = {"name": t.name, "windows": [
         {"label": w.label, "ref": w.ref, "lo": w.lo, "hi": w.hi} for w in t.windows]}
+    if t.stim is not None:
+        d["stim"] = {"kind": t.stim.kind, "name": t.stim.name, "nth": t.stim.nth}
+    return d
+
+
+def _rule_from_json(d: Any) -> "Optional[StimRule]":
+    """The stim rule of a saved configuration (None when absent or not
+    readable: the configuration is still loaded, without it)."""
+    if not isinstance(d, dict):
+        return None
+    try:
+        rule = StimRule(str(d["kind"]), str(d["name"]).strip(), int(d.get("nth", 1)))
+    except (KeyError, TypeError, ValueError):
+        return None
+    if rule.kind not in STIM_KINDS or not rule.name or rule.nth < 1:
+        return None
+    return rule
 
 
 def _from_json(d: dict) -> "Optional[SegmentTemplate]":
@@ -132,7 +165,7 @@ def _from_json(d: dict) -> "Optional[SegmentTemplate]":
     if (not name or not ws or len(ws) > MAX_SEGMENTS
             or any(w.ref not in REFS or not (w.hi > w.lo) for w in ws)):
         return None
-    return SegmentTemplate(name, ws)
+    return SegmentTemplate(name, ws, stim=_rule_from_json(d.get("stim")))
 
 
 def load_templates(path: "Path | str" = TEMPLATES_PATH) -> "list[SegmentTemplate]":
@@ -187,13 +220,15 @@ def user_templates(path: "Path | str" = TEMPLATES_PATH) -> "list[SegmentTemplate
 
 
 def config_from_rows(name: str, rows: "Iterable[tuple[str, float, float]]",
-                     stim: float) -> SegmentTemplate:
+                     stim: float, rule: "Optional[StimRule]" = None) -> SegmentTemplate:
     """A configuration from rows (label, from, to) in recording time, for a
     stimulus at *stim* s: every window an offset from it (lo - stim,
-    hi - stim), in the order of the rows."""
+    hi - stim), in the order of the rows. *rule*: how the stim time was
+    found (an annotation or a marker), kept so that another recording's
+    stim time is found the same way (find_stim)."""
     specs = tuple(_w(str(label).strip(), "start", round(float(lo) - stim, 3),
                      round(float(hi) - stim, 3)) for label, lo, hi in rows)
-    return SegmentTemplate(str(name).strip(), specs)
+    return SegmentTemplate(str(name).strip(), specs, stim=rule)
 
 
 def apply_config(template: SegmentTemplate, stim: float,
@@ -248,6 +283,85 @@ def marker_choices(markers: "dict[str, Sequence[float]]", max_n: int = 50,
             extra = f"  ×{n}" if n > 1 else ""    # a train of n pulses
             out.append((f"{name}  {t:.1f} s{extra}", t))
     return out[:max_n]
+
+
+def _norm_label(text: Any) -> str:
+    return " ".join(str(text or "").split()).casefold()
+
+
+def annotation_onsets(annotations: "Iterable[dict]") -> "dict[str, list[tuple[str, float]]]":
+    """The starts of the annotations, by label (compared without case or
+    extra spaces): {key: [(label as written, t_start), ...]} in time order.
+    An annotation without a label or a readable start is left out."""
+    out: "dict[str, list[tuple[str, float]]]" = {}
+    for a in annotations or ():
+        try:
+            t = float(a.get("t_start"))
+        except (TypeError, ValueError, AttributeError):
+            continue
+        label = " ".join(str(a.get("label") or "").split())
+        if not label or not math.isfinite(t):
+            continue
+        out.setdefault(_norm_label(label), []).append((label, t))
+    for v in out.values():
+        v.sort(key=lambda x: x[1])
+    return out
+
+
+def _ordinal(n: int) -> str:
+    suf = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suf}"
+
+
+def describe_rule(rule: StimRule) -> str:
+    """'the 1st “Stim” annotation', 'the 2nd train of marker DigMark'."""
+    if rule.kind == "annotation":
+        return f"the {_ordinal(rule.nth)} “{rule.name}” annotation"
+    return f"the {_ordinal(rule.nth)} train of marker {rule.name}"
+
+
+def stim_choices(annotations: "Iterable[dict]", markers: "dict[str, Sequence[float]]",
+                 max_n: int = 50, gap_s: float = 1.0
+                 ) -> "list[tuple[str, float, StimRule]]":
+    """The entries of the "Stim from" picker: (text, time, rule), the
+    annotations first (each occurrence of a label: “Stim #2  1803.0 s”),
+    then the Spike2 marker trains (marker_choices); *max_n* at most."""
+    out: "list[tuple[str, float, StimRule]]" = []
+    for occ in annotation_onsets(annotations).values():
+        name = occ[0][0]
+        for i, (_lb, t) in enumerate(occ, 1):
+            num = f" #{i}" if len(occ) > 1 else ""
+            out.append((f"Annotation  {name}{num}  {t:.1f} s", t,
+                        StimRule("annotation", name, i)))
+    out.sort(key=lambda x: x[1])
+    chans = [(name, marker_onsets(ts, gap_s)) for name, ts in (markers or {}).items()]
+    chans = [(n, o) for n, o in chans if o]
+    room = max_n - len(out)
+    if chans and room > 0:
+        per = max(1, room // len(chans))
+        for name, onsets in chans:
+            for i, (t, n) in enumerate(onsets[:per], 1):
+                extra = f"  ×{n}" if n > 1 else ""
+                out.append((f"{name}  {t:.1f} s{extra}", t, StimRule("marker", str(name), i)))
+    return out[:max_n]
+
+
+def find_stim(rule: StimRule, annotations: "Iterable[dict]",
+              markers: "dict[str, Sequence[float]]", gap_s: float = 1.0
+              ) -> "Optional[float]":
+    """The stim time *rule* names in a recording (its annotations and
+    markers), None when that annotation or marker train is not there."""
+    if rule.kind == "annotation":
+        occ = annotation_onsets(annotations).get(_norm_label(rule.name), [])
+        return occ[rule.nth - 1][1] if 0 < rule.nth <= len(occ) else None
+    if rule.kind == "marker":
+        ts = (markers or {}).get(rule.name)
+        if ts is None:      # the channel's name written differently
+            ts = next((v for k, v in (markers or {}).items()
+                       if _norm_label(k) == _norm_label(rule.name)), None)
+        onsets = marker_onsets(ts or (), gap_s)
+        return onsets[rule.nth - 1][0] if 0 < rule.nth <= len(onsets) else None
+    return None
 
 
 # ── quality of each segment ───────────────────────────────────────────────

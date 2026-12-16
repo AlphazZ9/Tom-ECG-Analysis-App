@@ -1529,6 +1529,7 @@ class SignalController:
         self.app._compare_pending_setup = None
         self.app._compare_setup_getter  = None
         self.app._compare_setup_key     = None
+        self.app._compare_refresh_stim  = None
         self.app.session.dirty        = False
         self.app.session.verified_for_training = False
         self.app._generation           = getattr(self.app, "_generation", 0) + 1  # invalidate async workers

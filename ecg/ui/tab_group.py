@@ -27,6 +27,7 @@ import pandas as pd
 from matplotlib.figure import Figure
 
 from ecg.io import group_compare as gc
+from ecg.io import group_conditions as gcond
 from ecg.io import group_data as gd
 from ecg.io.prism_template import PrismTemplateError, fill_template, write_metric_pzfx
 from ecg.io.subject_name import normalise_sex
@@ -129,12 +130,46 @@ def breathing_rows(app: "Any") -> "list[Any]":
             if k != "br_excluded"]
 
 
-def session_lines(filepath: str) -> "tuple[str, str, dict] | str":
+DEFAULT_BANDS = ((0.0, 0.4), (0.4, 1.5), (1.5, 5.0))
+
+
+def session_segment_row(state: dict, results: dict, subject: str, filepath: str, sex: str,
+                        segments: "Any" = None, bands: "Any" = DEFAULT_BANDS
+                        ) -> "tuple[Optional[pd.DataFrame], str, list[str]]":
+    """The Group-sheet line of a saved session's segments, computed on its
+    beats (group_sessions): (line or None, where the windows come from or
+    why there are none, notes). *segments*: None = the session's own
+    Compare segments rows (group_sessions.AS_SAVED), else a configuration
+    (SegmentTemplate) placed at the session's stim."""
+    from types import SimpleNamespace
+    from ecg.io import group_sessions as gs
+    from ecg.ui.compare_segments import CompareSegmentsMixin
+    got = gs.session_windows(state, None if segments in (None, gs.AS_SAVED) else segments)
+    if isinstance(got, str):
+        return None, got, []
+    windows, how = got
+    cmp = gs.session_comparison(results, state.get("fs"), windows,
+                                gs.session_bands(results, bands), gs.session_block_s(state))
+    if isinstance(cmp, str):
+        return None, cmp, []
+    segs, flags, notes = cmp
+    name = getattr(segments, "name", "") if segments not in (None, gs.AS_SAVED) else ""
+    res = SimpleNamespace(subject=subject, filepath=filepath, segs=segs,
+                          metrics=list(CompareSegmentsMixin._SEGMENT_TABLE_METRICS),
+                          template=name, flags=flags)
+    line = recording_lines(None, [], None, None, comparison=res, sex=sex)[gd.SHEET_SEGMENTS]
+    return line, f"{len(segs)} segment{'s' if len(segs) != 1 else ''}: {how}", notes
+
+
+def session_lines(filepath: str, segments: "Any" = None, bands: "Any" = DEFAULT_BANDS,
+                  review: "Optional[list]" = None) -> "tuple[str, str, dict] | str":
     """(subject, sex, {sheet: lines}) of a recording's saved session: its
     whole-recording metrics and time course (its results), annotations and
-    event-locked results (the registry), without reopening the file. A
-    reason (text) when the session cannot be used. Segments are not in a
-    session (Compare segments → Add to group table for them)."""
+    event-locked results (the registry), without reopening the file, and
+    its segments (session_segment_row: its own Compare segments rows, or
+    the configuration *segments* at its stim). A reason (text) when the
+    session cannot be used. *review* gets one dict per recording read
+    (subject, file, segments: what was done, notes)."""
     from ecg.core.metric_table import build_metric_table
     from ecg.io import db
     from ecg.io.loaders import _deserialise_results
@@ -160,21 +195,34 @@ def session_lines(filepath: str) -> "tuple[str, str, dict] | str":
     fields = state.get("recording_fields") or {}
     subject = str(fields.get("subject") or "").strip() or \
         os.path.splitext(os.path.basename(filepath))[0]
+    sex = normalise_sex(fields.get("sex") or "")
     lines = recording_lines(results, rows, state.get("annotations"), events)
-    return subject, normalise_sex(fields.get("sex") or ""), lines
+    try:
+        seg_line, seg_how, seg_notes = session_segment_row(
+            state, results, subject, filepath, sex, segments, bands)
+    except Exception as exc:              # the other lines still go
+        log.warning("group import: segments of %s: %s", filepath, exc)
+        seg_line, seg_how, seg_notes = None, f"segments not computed ({exc})", []
+    if seg_line is not None:
+        lines[gd.SHEET_SEGMENTS] = seg_line
+    if review is not None:
+        review.append({"subject": subject, "file": os.path.basename(filepath),
+                       "segments": seg_how, "ok": seg_line is not None, "notes": seg_notes})
+    return subject, sex, lines
 
 
-def project_items(project: str) -> "tuple[list, list[str], list[str]]":
+def project_items(project: str, segments: "Any" = None, bands: "Any" = DEFAULT_BANDS,
+                  review: "Optional[list]" = None) -> "tuple[list, list[str], list[str]]":
     """The group-table lines of every saved recording of *project*: (items
     (subject, sex, file, lines), the subjects found, the recordings left out
-    with why)."""
+    with why). *segments*, *bands*, *review*: session_lines."""
     from ecg.io import db
     items: "list" = []
     added: "list[str]" = []
     skipped: "list[str]" = []
     for rec in db.project_recordings(project):
         fp = str(rec.get("filepath") or "")
-        got = session_lines(fp)
+        got = session_lines(fp, segments, bands, review)
         name = os.path.basename(fp)
         if isinstance(got, str):
             skipped.append(f"{name}: {got}")
@@ -185,29 +233,36 @@ def project_items(project: str) -> "tuple[list, list[str], list[str]]":
     return items, added, skipped
 
 
-def project_sheets(project: str) -> "tuple[dict, list[str], list[str]]":
+def project_sheets(project: str, segments: "Any" = None, bands: "Any" = DEFAULT_BANDS,
+                   review: "Optional[list]" = None) -> "tuple[dict, list[str], list[str]]":
     """A group table held in memory, made from the saved sessions of
     *project* (no Excel file): (sheets, subjects, left out)."""
-    items, added, skipped = project_items(project)
+    items, added, skipped = project_items(project, segments, bands, review)
     sheets: "dict" = {}
     for subject, sex, fp, lines in items:
         gd.add_to_sheets(sheets, subject, sex, fp, lines)
     return sheets, added, skipped
 
 
-def import_project(path: str, project: str) -> "tuple[int, list[str], list[str]]":
+def import_project(path: str, project: str, segments: "Any" = None,
+                   bands: "Any" = DEFAULT_BANDS, review: "Optional[list]" = None
+                   ) -> "tuple[int, list[str], list[str]]":
     """Add every saved recording of *project* to the group table at *path*,
     written once. Returns (animals in the table, the recordings added, the
     ones left out with why)."""
-    items, added, skipped = project_items(project)
+    items, added, skipped = project_items(project, segments, bands, review)
     if not items:
         return 0, added, skipped
     n, _replaced = gd.add_recordings(path, items)
     return n, added, skipped
 
 
-def ask_project(parent: "Any", names: "list[str]") -> "Optional[str]":
-    """The project to import, chosen in a small dialog; None when cancelled."""
+def ask_project(parent: "Any", names: "list[str]",
+                configs: "Optional[list[str]]" = None) -> "Any":
+    """The project to import, chosen in a small dialog: its name, or with
+    *configs* (the Compare segments configurations) (name, segments choice:
+    group_sessions.AS_SAVED or a configuration's name). None when cancelled."""
+    from ecg.io.group_sessions import AS_SAVED
     win = ctk.CTkToplevel(parent)
     win.title("Group from saved sessions")
     win.transient(parent.winfo_toplevel())
@@ -218,11 +273,21 @@ def ask_project(parent: "Any", names: "list[str]") -> "Optional[str]":
     cb = ctk.CTkComboBox(win, width=360, values=names, state="readonly", **combo_style())
     cb.set(names[0])
     cb.pack(padx=16, pady=(0, 12))
+    cb_seg = None
+    if configs is not None:
+        ctk.CTkLabel(win, text="Segments: each session's own Compare segments rows, or a "
+                               "configuration placed at each session's stim (its annotation, "
+                               "else its Stim at):", font=FONT_SMALL, text_color=MUTED,
+                     wraplength=360, justify="left").pack(padx=16, pady=(0, 8), anchor="w")
+        cb_seg = ctk.CTkComboBox(win, width=360, values=[AS_SAVED, *configs],
+                                 state="readonly", **combo_style())
+        cb_seg.set(AS_SAVED)
+        cb_seg.pack(padx=16, pady=(0, 12))
     row = ctk.CTkFrame(win, fg_color="transparent")
     row.pack(fill="x", padx=16, pady=(0, 16))
 
     def _ok() -> None:
-        chosen[0] = cb.get()
+        chosen[0] = cb.get() if cb_seg is None else (cb.get(), cb_seg.get())
         win.destroy()
     ctk.CTkButton(row, text="Load", width=0, command=_ok,
                   **button_style("primary")).pack(side="right")
@@ -231,6 +296,33 @@ def ask_project(parent: "Any", names: "list[str]") -> "Optional[str]":
     win.grab_set()
     parent.wait_window(win)
     return chosen[0]
+
+
+def show_session_review(parent: "Any", project: str, review: "list[dict]") -> "Any":
+    """What From saved sessions… did with each recording: its segments
+    (from where, or why none) and the notes (a window beyond the analysed
+    beats), to check before the analysis."""
+    win = ctk.CTkToplevel(parent)
+    win.title(f"{project}: segments from the saved sessions")
+    win.transient(parent.winfo_toplevel())
+    body = ctk.CTkScrollableFrame(win, width=720, height=min(420, 60 + 28 * len(review)),
+                                  fg_color="transparent")
+    body.pack(fill="both", expand=True, padx=12, pady=(12, 4))
+    for c, head in enumerate(("Subject", "File", "Segments")):
+        ctk.CTkLabel(body, text=head, font=FONT_SMALL, text_color=MUTED,
+                     anchor="w").grid(row=0, column=c, sticky="w", padx=(0, SPACE_M))
+    for i, r in enumerate(review, 1):
+        text = r["segments"] + ("  ·  ⚠ " + "; ".join(r["notes"]) if r["notes"] else "")
+        color = GREEN if r["ok"] and not r["notes"] else ORANGE
+        for c, (val, col) in enumerate(((r["subject"], None), (r["file"], None),
+                                        (("✓  " if r["ok"] else "⚠  ") + text, color))):
+            ctk.CTkLabel(body, text=str(val), font=FONT_SMALL, anchor="w", justify="left",
+                         wraplength=420 if c == 2 else 160,
+                         **({"text_color": col} if col else {})).grid(
+                row=i, column=c, sticky="w", padx=(0, SPACE_M), pady=1)
+    ctk.CTkButton(win, text="OK", width=0, command=win.destroy,
+                  **button_style("primary")).pack(anchor="e", padx=12, pady=(4, 12))
+    return win
 
 
 def _float(entry: "Any", default: float) -> float:
@@ -347,7 +439,7 @@ class TabGroupMixin:
         for k, v in (("path", ""), ("name", ""), ("by", gc.BY_GROUP), ("analysis", gc.AN_SEGMENTS),
                      ("a", ""), ("b", ""), ("stim", ""), ("tc_metric", "HR"), ("bin", "60"),
                      ("from", "-10"), ("to", "30"), ("w0", "0"), ("w1", "5"), ("delta", True),
-                     ("lines", False), ("all", False), ("pairs", gc.PAIRS_ONE), ("leave_out", True),
+                     ("lines", False), ("all", False), ("pairs", gc.PAIRS_ONE), ("leave_out", True), ("pct", False),
                      ("event", ALL_EVENTS), ("ev_config", ""), ("fig_metric", "")):
             st.setdefault(k, v)
         tip = getattr(self, "_bind_hover_tip", lambda *a, **k: None)
@@ -389,8 +481,20 @@ class TabGroupMixin:
         an_grid.pack(fill="x")
         help_button(_hdr_an, "Animals",
                     "Group: type a name (Control, CNO…) or pick one.\n"
+                    "Condition: when one animal is recorded several times (two drugs, two "
+                    "days), the condition of each recording (DMX, NA…); By Condition pairs "
+                    "them by animal.\n"
                     "Sex comes from the file name or the Recording sheet.\n"
                     "Unticked animals are left out of every analysis. Saved in the table.")
+
+        btn_guess = ctk.CTkButton(_hdr_an, text="Conditions from file names", width=0,
+                                  command=lambda: _guess_conditions(),
+                                  **button_style("secondary", height=24))
+        btn_guess.pack(side="right", padx=(0, SPACE_S))
+        tip(btn_guess, "For an animal recorded several times, the words of each file name that "
+                       "its other files do not have ('15 - STIM OPTO DMX' / '15 - STIM OPTO "
+                       "NA': DMX, NA) become the Condition of that recording. Only empty "
+                       "conditions are filled; check them, then choose By Condition.")
 
         # ── Compare ──
         _hdr_c, c_body = _card("Compare")
@@ -399,7 +503,8 @@ class TabGroupMixin:
         ctk.CTkLabel(r_by, text="By", font=FONT_SMALL, text_color=MUTED, width=64,
                      anchor="w").pack(side="left")
         # The pills of the other tabs (blue = chosen), not a grey segmented bar.
-        seg_by = PillGroup(r_by, list(gc.BY_CHOICES), command=lambda _v: _changed(), compact=True)
+        seg_by = PillGroup(r_by, [*gc.BY_CHOICES, gcond.BY_CONDITION], command=lambda _v: _changed(),
+                           compact=True)
         seg_by.set(st["by"])
         seg_by.pack(side="left")
         r_an = ctk.CTkFrame(c_body, fg_color="transparent")
@@ -442,19 +547,28 @@ class TabGroupMixin:
 
         # Pre/Post segments
         o_seg = ctk.CTkFrame(opts, fg_color="transparent")
-        cb_pairs = ctk.CTkComboBox(o_seg, width=110, values=[gc.PAIRS_ONE, gc.PAIRS_ALL],
+        cb_pairs = ctk.CTkComboBox(o_seg, width=150, values=list(gc.PAIRS_CHOICES),
                                    state="readonly", command=lambda _v: _changed(),
                                    **combo_style())
-        cb_pairs.set(st["pairs"] if st["pairs"] in (gc.PAIRS_ONE, gc.PAIRS_ALL) else gc.PAIRS_ONE)
+        cb_pairs.set(st["pairs"] if st["pairs"] in gc.PAIRS_CHOICES else gc.PAIRS_ONE)
         cb_pairs.pack(side="left", padx=(0, SPACE_M))
-        tip(cb_pairs, "One pair: the two segments chosen. All pairs: every consecutive pair of "
-                      "segments of the table (B vs A, D vs C, F vs E: Pre / Post 1, 5, 10 min), "
-                      "Holm within each pair; an odd last segment is left out")
+        tip(cb_pairs, "One pair: the two segments chosen. All vs reference: every segment "
+                      "against the reference chosen (Pre / Stim / Post: Stim vs Pre and Post vs "
+                      "Pre), with the Friedman / RM ANOVA over all of them. All pairs: every "
+                      "consecutive pair of segments of the table (B vs A, D vs C, F vs E: "
+                      "Pre / Post 1, 5, 10 min), Holm within each pair; an odd last segment is "
+                      "left out")
         lbl_cmp = ctk.CTkLabel(o_seg, text="Compare", font=FONT_SMALL, text_color=MUTED)
         lbl_cmp.pack(side="left", padx=(0, SPACE_XS))
         cb_a = _combo(o_seg, "a")
-        _lbl(o_seg, "vs")
+        lbl_vs = ctk.CTkLabel(o_seg, text="vs", font=FONT_SMALL, text_color=MUTED)
+        lbl_vs.pack(side="left", padx=(0, SPACE_XS))
         cb_b = _combo(o_seg, "b")
+        chk_pct = _check(o_seg, "Δ % of reference", "pct")
+        tip(chk_pct, "All vs reference: each animal's change as a % of its own reference "
+                     "segment, 100 × (segment − reference) / reference, for the comparisons, "
+                     "the between-group tests, the figure and extra Prism tables. The "
+                     "Friedman / RM ANOVA stay on the values")
         chk_leave = _check(o_seg, "Leave out rows to check", "leave_out")
         tip(chk_leave, "A row with a quality alert, a missing segment, a subject on several "
                        "rows, another template or another duration than the group's is left "
@@ -556,19 +670,21 @@ class TabGroupMixin:
             for w in an_grid.winfo_children():
                 w.destroy()
             an = data["animals"]
-            heads = ("Use", "Subject", "Sex", "Group", "File", "Data · QC")
+            heads = ("Use", "Subject", "Sex", "Group", "Condition", "File", "Data · QC")
             for c, h in enumerate(heads):
                 ctk.CTkLabel(an_grid, text=h, font=FONT_SMALL, text_color=MUTED,
                              anchor="w").grid(row=0, column=c, sticky="w", padx=(0, SPACE_M))
-            an_grid.grid_columnconfigure(4, weight=1)
+            an_grid.grid_columnconfigure(5, weight=1)
             if an is None or an.empty:
                 ctk.CTkLabel(an_grid, text="No group table: Open Excel…, From saved sessions… "
                              "or Add open recording…" if data["sheets"] is None
                              else "No animal left: Add open recording…",
                              font=FONT_SMALL, text_color=MUTED).grid(row=1, column=0,
-                                                                     columnspan=6, sticky="w")
+                                                                     columnspan=7, sticky="w")
                 return
             groups = sorted({str(g) for g in an["group"] if str(g)}, key=str.casefold)
+            conds = sorted({str(c) for c in an.get("condition", pd.Series(dtype=str)) if str(c)},
+                           key=str.casefold)
             for i, (_, r) in enumerate(an.iterrows(), start=1):
                 key = (r["subject"], r["file"])
                 var = tk.BooleanVar(value=bool(r["use"]))
@@ -591,15 +707,23 @@ class TabGroupMixin:
                 cb_g.grid(row=i, column=3, sticky="w", padx=(0, SPACE_M), pady=1)
                 for ev in ("<Return>", "<FocusOut>"):
                     cb_g._entry.bind(ev, lambda _e, k=key, c=cb_g: _set_animal(k, "group", c.get()))
+                cb_c = ctk.CTkComboBox(an_grid, width=110, values=conds or [""],
+                                       command=lambda v, k=key: _set_animal(k, "condition", v),
+                                       **combo_style())
+                cb_c.set(str(r.get("condition", "") or ""))
+                cb_c.grid(row=i, column=4, sticky="w", padx=(0, SPACE_M), pady=1)
+                for ev in ("<Return>", "<FocusOut>"):
+                    cb_c._entry.bind(ev, lambda _e, k=key, c=cb_c:
+                                     _set_animal(k, "condition", c.get()))
                 ctk.CTkLabel(an_grid, text=str(r["file"]), font=FONT_SMALL, text_color=TEXT,
-                             anchor="w").grid(row=i, column=4, sticky="w", padx=(0, SPACE_M))
+                             anchor="w").grid(row=i, column=5, sticky="w", padx=(0, SPACE_M))
                 ctk.CTkLabel(an_grid, text=gd.data_text(r), font=FONT_SMALL,
                              text_color=GREEN if r["use"] else MUTED,
-                             anchor="w").grid(row=i, column=5, sticky="w")
+                             anchor="w").grid(row=i, column=6, sticky="w")
                 b_rm = ctk.CTkButton(an_grid, text="✕", width=26,
                                      command=lambda k=key: _remove_animal(k),
                                      **button_style("link", height=22, text_color=MUTED))
-                b_rm.grid(row=i, column=6, sticky="e", padx=(SPACE_S, 0))
+                b_rm.grid(row=i, column=7, sticky="e", padx=(SPACE_S, 0))
                 tip(b_rm, "Remove this recording from the group table (every sheet)")
 
         def _persist(what: str) -> bool:
@@ -638,21 +762,44 @@ class TabGroupMixin:
                 return
             if field_ == "sex":
                 value = normalise_sex(value)
-            elif field_ == "group":
+            elif field_ in ("group", "condition"):
                 value = str(value).strip()
+            if field_ not in an.columns:
+                an[field_] = ""
             m = (an["subject"] == key[0]) & (an["file"] == key[1])
             if not m.any() or an.loc[m, field_].iloc[0] == value:
                 return
             an.loc[m, field_] = value
-            data["sheets"][gd.SHEET_ANIMALS] = an[["subject", "sex", "group", "use",
-                                                    "file"]].copy()
+            data["sheets"][gd.SHEET_ANIMALS] = an[list(gd.ANIMAL_COLUMNS)].copy()
             _persist(f"{key[0]}: {field_}")
             _summary()
-            if field_ == "group":
+            if field_ in ("group", "condition"):
                 _refresh_animals()
             # Its message is kept through the run it starts (cleared by the
             # next one, so it does not go stale).
             data["keep_msg"] = True
+            _changed()
+
+        def _guess_conditions() -> None:
+            an = data["animals"]
+            if an is None or data["sheets"] is None:
+                _say("Open a group table first", ORANGE)
+                return
+            guess = gcond.guess_conditions(an)
+            if not guess:
+                _say("No condition to guess: no subject has several recordings with an empty "
+                     "Condition whose file names tell them apart. Type them in Animals.", ORANGE)
+                return
+            if "condition" not in an.columns:
+                an["condition"] = ""
+            for (s_, f_), c_ in guess.items():
+                an.loc[(an["subject"] == s_) & (an["file"] == f_), "condition"] = c_
+            data["sheets"][gd.SHEET_ANIMALS] = an[list(gd.ANIMAL_COLUMNS)].copy()
+            found = sorted(set(guess.values()), key=str.casefold)
+            _persist(f"Condition of {len(guess)} recordings from their file names "
+                     f"({', '.join(found)}): check them")
+            data["keep_msg"] = True
+            _refresh_animals()
             _changed()
 
         def _summary() -> None:
@@ -760,11 +907,24 @@ class TabGroupMixin:
                     "sheet (file chip ▾ → Project) and Save Session for each recording.",
                     parent=win)
                 return
-            project = ask_project(win, names)
-            if not project:
-                return
+            from ecg.core import segment_plan as sp
+            from ecg.io.group_sessions import AS_SAVED
             try:
-                sheets, added, skipped = project_sheets(project)
+                cfgs = {t.name: t for t in sp.user_templates(sp.TEMPLATES_PATH)}
+            except Exception as exc:
+                log.warning("configurations not read: %s", exc)
+                cfgs = {}
+            def _bands() -> "Any":
+                get = getattr(self, "_get_freq_bands", None)
+                return get() if get is not None else DEFAULT_BANDS
+            picked = ask_project(win, names, list(cfgs))
+            if not picked:
+                return
+            project, seg_choice = (picked, AS_SAVED) if isinstance(picked, str) else picked
+            review: "list[dict]" = []
+            try:
+                sheets, added, skipped = project_sheets(
+                    project, cfgs.get(seg_choice), _bands(), review)
             except Exception as exc:
                 messagebox.showerror("Group from saved sessions", str(exc), parent=win)
                 return
@@ -776,11 +936,16 @@ class TabGroupMixin:
                 return
             st["path"], st["name"] = "", project
             _show(sheets)
+            n_seg = sum(1 for r in review if r["ok"])
             text = (f"✓  {project}: {len(added)} recording{'s' if len(added) != 1 else ''} "
-                    "from the saved sessions (in memory: Save as Excel… to keep it)")
+                    f"from the saved sessions, {n_seg} with segments "
+                    "(in memory: Save as Excel… to keep it)")
             if skipped:
                 text += "  ·  left out: " + "; ".join(skipped)
-            _say(text, GREEN if not skipped else ORANGE)
+            no_seg = [r for r in review if not r["ok"] or r["notes"]]
+            _say(text, GREEN if not skipped and not no_seg else ORANGE)
+            if review:
+                show_session_review(win, project, review)
 
         def _add_open() -> None:
             if data["sheets"] is not None and not st["path"]:
@@ -893,8 +1058,14 @@ class TabGroupMixin:
             st["lines"] = bool(chk_lines.get())
             st["pairs"] = cb_pairs.get()
             st["leave_out"] = bool(chk_leave.get())
-            for cb in (cb_a, cb_b):
-                cb.configure(state="disabled" if st["pairs"] == gc.PAIRS_ALL else "readonly")
+            st["pct"] = bool(chk_pct.get())
+            ref_mode = st["pairs"] == gc.PAIRS_REF
+            cb_a.configure(state="disabled" if st["pairs"] == gc.PAIRS_ALL else "readonly")
+            cb_b.configure(state="disabled" if st["pairs"] != gc.PAIRS_ONE else "readonly")
+            lbl_cmp.configure(text="Reference" if ref_mode else "Compare")
+            lbl_vs.configure(text_color=MUTED if st["pairs"] == gc.PAIRS_ONE else BORDER2)
+            chk_pct.configure(state="normal" if ref_mode or (
+                st["by"] == gcond.BY_CONDITION and st["pairs"] == gc.PAIRS_ONE) else "disabled")
             st["event"] = cb_ev.get()
             st["ev_config"] = cb_cfg.get()
             src = {gc.AN_SEGMENTS: chk_all_seg, gc.AN_WHOLE: chk_all_wh,
@@ -925,9 +1096,19 @@ class TabGroupMixin:
                 return None
             mode = st["analysis"]
             metrics = "all" if st["all"] else None
+            if st["by"] == gcond.BY_CONDITION:
+                if mode == gc.AN_SEGMENTS:
+                    return gcond.analyse_segments_by_condition(
+                        sheets, an, st["a"], st["b"], metrics, pairs=st["pairs"],
+                        leave_out=st["leave_out"], pct=st["pct"])
+                if mode == gc.AN_WHOLE:
+                    return gcond.analyse_whole_by_condition(sheets, an, metrics)
+                raise ValueError("By Condition works on Pre/Post segments and Whole recording "
+                                 "(not yet on the time course or the event-locked results).")
             if mode == gc.AN_SEGMENTS:
                 return gc.analyse_segments(sheets, an, st["by"], st["a"], st["b"], metrics,
-                                           pairs=st["pairs"], leave_out=st["leave_out"])
+                                           pairs=st["pairs"], leave_out=st["leave_out"],
+                                           pct=st["pct"])
             if mode == gc.AN_WHOLE:
                 return gc.analyse_whole(sheets, an, st["by"], metrics)
             if mode == gc.AN_EVENTS:
@@ -1020,7 +1201,7 @@ class TabGroupMixin:
             txt.configure(height=n_lines + 1, state="disabled")
             lbl_notes.configure(text="\n".join(f"⚠  {n}" for n in res.notes))
             fm = []
-            if res.figure.get("kind") in ("paired", "dots"):
+            if res.figure.get("kind") in ("paired", "dots", "segments"):
                 fm = list(res.figure.get("values", {})) + list(res.figure.get("poincare") or {})
             if fm:
                 cb_fm.configure(values=fm)
@@ -1162,7 +1343,11 @@ class TabGroupMixin:
         lbl_hint = ctk.CTkLabel(r_body, text=(
             "The unit is the animal. Within a group: Wilcoxon signed-rank (paired t beside it); "
             "between groups: Mann-Whitney / Kruskal-Wallis on the change (Welch / ANOVA in the "
-            "workbook); RM ANOVA: mixed, Greenhouse-Geisser for time. Holm over the metrics "
+            "workbook); RM ANOVA: mixed, Greenhouse-Geisser for time. All vs reference: Friedman / "
+            "RM ANOVA over every segment, then each segment vs the reference (Wilcoxon, Holm over "
+            "those comparisons). By Condition: one animal's recordings paired across the "
+            "conditions (Wilcoxon / Friedman), RM ANOVA condition × segment. Holm over the "
+            "metrics "
             "tested (the Data analysed rows — beats, duration, blocks — are described, not "
             "tested): pick your primary metric in advance."), font=FONT_HINT, text_color=MUTED,
             anchor="w", justify="left")

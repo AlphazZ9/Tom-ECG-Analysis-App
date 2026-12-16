@@ -16,6 +16,7 @@ from ecg.ui.widgets import PillGroup
 
 from ecg.io import db
 from ecg.io import group_compare as gc
+from ecg.io import group_conditions as gcond
 from ecg.io import group_data as gd
 from ecg.ui import tab_group as tg
 from ecg.ui.tab_group import TabGroupMixin, recording_lines
@@ -238,6 +239,70 @@ def test_group_prism_leaves_out_the_rows_left_out_and_pairs(root, tmp_path, monk
     assert "few beats" in out.read_text(encoding="utf-8")       # in the project notes
 
 
+def test_all_vs_reference_and_percent_in_the_tab(root, tmp_path, monkeypatch):
+    """All vs reference: the reference list only (the second one off), the
+    Δ % box on, every segment tested against the reference; Prism writes a
+    table per group with every segment and the Δ % tables."""
+    from ecg.io import prism_template as pt
+    from ecg.ui import compare_segments as cs
+    from tests.io.test_group_segments_vs_reference import HR, _table as _ref_table
+    monkeypatch.setattr(pt, "PREFS_PATH", tmp_path / "prism.json")
+    menus = []
+    monkeypatch.setattr(cs, "prism_menu", lambda parent, button, new, fill: menus.append(new))
+    path = tmp_path / "g.xlsx"
+    sh, an = _ref_table(path)
+    gd.save_animals(str(path), an)
+    _app, frame = _page(root, {"path": str(path), "analysis": gc.AN_SEGMENTS,
+                                "by": gc.BY_GROUP, "pairs": gc.PAIRS_REF, "a": "Pre Stim",
+                                "pct": True})
+    text = _results_text(frame)
+    assert "Pre Stim → Stim → Post Stim" in text, text
+    assert "Δ % Post Stim vs Pre Stim" in text and "group × segment" in text
+    combos = [w for w in _walk(frame) if isinstance(w, ctk.CTkComboBox)]
+    ref_box = next(c for c in combos if c.get() == "Pre Stim")
+    assert ref_box.cget("state") == "readonly"
+    pct_box = next(w for w in _walk(frame) if isinstance(w, ctk.CTkCheckBox)
+                   and w.cget("text") == "Δ % of reference")
+    assert pct_box.cget("state") == "normal" and pct_box.get()
+    out = tmp_path / "ref.pzfx"
+    monkeypatch.setattr(tg.filedialog, "asksaveasfilename", lambda *a, **k: str(out))
+    _button(frame, "Prism… (new file / template)").invoke()
+    menus[-1]()
+    got = pt.read_tables(str(out))
+    assert list(got[f"{HR} · Control"]["columns"]) == ["Pre Stim", "Stim", "Post Stim"]
+    assert list(got[f"{gc.pct_name(HR, 'Pre Stim')} · CNO"]["columns"]) == ["Stim", "Post Stim"]
+    assert not root.errors
+
+
+def test_by_condition_pairs_the_recordings_of_one_mouse(root, tmp_path):
+    """Conditions from file names fills the Condition of each recording of a
+    mouse recorded twice, saved in the table; By Condition then pairs them."""
+    from tests.io.test_group_conditions import HR, _table as _cond_table
+    path = tmp_path / "g.xlsx"
+    _cond_table(path, n=4, set_conditions=False)
+    _app, frame = _page(root, {"path": str(path), "analysis": gc.AN_SEGMENTS,
+                                "by": gcond.BY_CONDITION, "pairs": gc.PAIRS_REF,
+                                "a": "Pre Stim"})
+    assert "No animal recorded in two conditions" in _results_text(frame)
+    _button(frame, "Conditions from file names").invoke()
+    frame.update()
+    an = gd.animals_frame(gd.read_sheets(str(path)))
+    assert sorted(set(an["condition"])) == ["DMX", "NA"]          # "NA" stays text
+    text = _results_text(frame)
+    assert f"{HR}: Pre Stim → Stim → Post Stim" in text, text
+    assert "DMX" in text and "NA" in text and "condition × segment" in text
+    assert not root.errors
+
+
+def test_by_condition_refuses_the_time_course_with_a_reason(root, tmp_path):
+    from tests.io.test_group_conditions import _table as _cond_table
+    path = tmp_path / "g.xlsx"
+    _cond_table(path, n=2)
+    _app, frame = _page(root, {"path": str(path), "analysis": gc.AN_TIME,
+                                "by": gcond.BY_CONDITION})
+    assert "not yet on the time course" in _results_text(frame)
+
+
 @pytest.fixture
 def sessions(tmp_path, monkeypatch):
     """A throw-away registry and session folder (never the user's profile)."""
@@ -251,7 +316,7 @@ def sessions(tmp_path, monkeypatch):
     return d
 
 
-def _saved(tmp_path, name, subject, sex, project, analysed=True):
+def _saved(tmp_path, name, subject, sex, project, analysed=True, compare=None):
     from ecg.io.loaders import _serialise_results
     from ecg.io.session import _file_fingerprint, save_session
     fp = tmp_path / name
@@ -262,6 +327,8 @@ def _saved(tmp_path, name, subject, sex, project, analysed=True):
                "rr_valid": np.ones(len(rr), bool), "hr": {}}
     state = {"recording_fields": {"subject": subject, "sex": sex, "project_name": project},
              "annotations": [{"t_start": 100.0, "t_end": 101.0, "label": "Stim"}]}
+    if compare is not None:
+        state["compare_segments"] = compare
     if analysed:
         state["results"] = _serialise_results(results)
     sp = save_session(str(fp), state)
@@ -292,7 +359,8 @@ def test_import_a_project_from_its_saved_sessions(tmp_path, sessions):
 def test_a_group_from_saved_sessions_is_held_in_memory(root, tmp_path, sessions, monkeypatch):
     _saved(tmp_path, "a 1146.smr", "1146", "F", "BNST")
     _saved(tmp_path, "b 206.smr", "206", "m", "BNST")
-    monkeypatch.setattr(tg, "ask_project", lambda parent, names: "BNST")
+    monkeypatch.setattr(tg, "ask_project", lambda parent, names, configs=None: "BNST")
+    monkeypatch.setattr(tg, "show_session_review", lambda *a, **k: None)
     app, frame = _page(root, {"analysis": gc.AN_WHOLE, "by": gc.BY_SEX})
     _button(frame, "From saved sessions…").invoke()
     st = app._grouptab_state
@@ -315,6 +383,51 @@ def test_a_group_from_saved_sessions_is_held_in_memory(root, tmp_path, sessions,
     assert st["path"] == str(out)
     an = gd.animals_frame(gd.read_sheets(str(out)))
     assert len(an) == 2 and "CNO" in set(an["group"])
+
+
+def test_saved_sessions_bring_their_segments(root, tmp_path, sessions, monkeypatch):
+    """From saved sessions… fills the Group sheet too: each session's own
+    Compare segments rows, or a configuration placed at each session's
+    Stim annotation; a review lists what was done with each recording."""
+    from ecg.core import segment_plan as sp
+    from ecg.io import group_sessions as gs
+    rows = {"rows": [["Pre", 40, 100], ["Post", 100, 160]], "stim": "100", "run": None}
+    _saved(tmp_path, "a 1146.smr", "1146", "F", "BNST", compare=rows)
+    _saved(tmp_path, "b 206.smr", "206", "M", "BNST")            # no rows saved
+    review: "list" = []
+    sheets, added, _ = tg.project_sheets("BNST", None, review=review)
+    seg = sheets[gd.SHEET_SEGMENTS]
+    assert list(seg["subject"]) == ["1146"]
+    assert seg.loc[0, "start (s) Pre"] == 40 and seg.loc[0, "SDNN (ms) Post"] > 0
+    by = {r["subject"]: r for r in review}
+    assert by["1146"]["ok"] and "2 segments: rows saved" in by["1146"]["segments"]
+    assert not by["206"]["ok"] and "no Compare segments rows" in by["206"]["segments"]
+    # a configuration at each session's own Stim annotation (100 s in both)
+    cfg = sp.config_from_rows("opto", [("Base", 40, 100), ("Stim", 100, 130)], 100,
+                              sp.StimRule("annotation", "Stim", 1))
+    review = []
+    sheets, _a, _s = tg.project_sheets("BNST", cfg, review=review)
+    seg = sheets[gd.SHEET_SEGMENTS].set_index("subject")
+    assert sorted(seg.index) == ["1146", "206"]
+    assert seg.loc["206", "end (s) Stim"] == 130 and seg.loc["206", "template"] == "opto"
+    assert all("1st “Stim” annotation" in r["segments"] for r in review)
+    # the tab: the configuration chosen in the dialog, the review shown
+    shown = []
+    monkeypatch.setattr(sp, "TEMPLATES_PATH", tmp_path / "templates.json")
+    sp.save_template(cfg, tmp_path / "templates.json")
+    asked = []
+
+    def _ask(parent, names, configs=None):
+        asked.append(configs)
+        return ("BNST", "opto")
+    monkeypatch.setattr(tg, "ask_project", _ask)
+    monkeypatch.setattr(tg, "show_session_review", lambda p, proj, rv: shown.append(rv))
+    app, frame = _page(root, {"analysis": gc.AN_SEGMENTS, "by": gc.BY_SEX})
+    _button(frame, "From saved sessions…").invoke()
+    assert asked == [["opto"]] and gs.AS_SAVED
+    assert len(shown) == 1 and all(r["ok"] for r in shown[0])
+    labels = [str(w.cget("text")) for w in _walk(frame) if isinstance(w, ctk.CTkLabel)]
+    assert any("2 with segments" in t for t in labels), labels
 
 
 def _notes(frame) -> str:
@@ -462,3 +575,18 @@ def test_breathing_metrics_go_to_the_whole_recording_sheet(tmp_path, monkeypatch
     assert len(moved) == len(pk) and breathing_rows(app) == []
     app.detection = NS(rpeaks_ok=pk)
     assert breathing_rows(app)
+
+
+def test_the_session_review_lists_every_recording(root):
+    win = tg.show_session_review(root, "BNST", [
+        {"subject": "1146", "file": "a.smr", "segments": "2 segments: rows saved in the session",
+         "ok": True, "notes": []},
+        {"subject": "206", "file": "b.smr", "segments": "no Compare segments rows saved",
+         "ok": False, "notes": []},
+        {"subject": "300", "file": "c.smr", "segments": "1 segment: 'opto' at 100 s",
+         "ok": True, "notes": ["Post: beyond the analysed beats (0–90 s)"]}])
+    win.update()
+    texts = [str(w.cget("text")) for w in _walk(win) if isinstance(w, ctk.CTkLabel)]
+    assert any(t.startswith("⚠  no Compare segments") for t in texts)
+    assert any("beyond the analysed beats" in t for t in texts)
+    win.destroy()

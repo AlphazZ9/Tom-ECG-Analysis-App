@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 import warnings
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Optional, Sequence
@@ -652,20 +653,27 @@ def display_by_family(display: "pd.DataFrame") -> "list[tuple[str, pd.DataFrame]
 
 PAIRS_ONE = "One pair"
 PAIRS_ALL = "All pairs"
+PAIRS_REF = "All vs reference"
+PAIRS_CHOICES = (PAIRS_ONE, PAIRS_REF, PAIRS_ALL)
 POINCARE = "Poincaré (group)"
 
 
 def analyse_segments(sheets: "Mapping[str, pd.DataFrame]", animals: "pd.DataFrame", by: str,
                      a: str, b: str, metrics: "Optional[Sequence[str]]" = None,
                      names: "tuple[str, str]" = ("", ""), pairs: str = PAIRS_ONE,
-                     leave_out: bool = True) -> GroupResult:
+                     leave_out: bool = True, pct: bool = False) -> GroupResult:
     """Pre/Post segments of the Group sheet, per metric (*metrics* None:
     DEFAULT_METRICS the table holds; "all": all): segment *b* vs *a*, or
     with *pairs* PAIRS_ALL every consecutive pair of segments (B vs A, D vs
     C...; Holm within each pair). Each row is checked for the pair (segment
     missing, quality alert, subject on several rows, another template or
     duration: ecg.io.group_stats.check_rows); with *leave_out* those rows are
-    left out, and listed either way."""
+    left out, and listed either way. With *pairs* PAIRS_REF every segment
+    is compared with *a*, the reference (analyse_segments_vs_reference,
+    *pct*: the Δ % of the reference)."""
+    if pairs == PAIRS_REF:
+        return analyse_segments_vs_reference(sheets, animals, by, a, metrics,
+                                             leave_out=leave_out, pct=pct)
     df = sheets.get(SHEET_SEGMENTS)
     if df is None or df.empty:
         raise ValueError("The group table has no segments (Compare segments → Add to group table).")
@@ -769,11 +777,366 @@ def analyse_segments(sheets: "Mapping[str, pd.DataFrame]", animals: "pd.DataFram
     return res
 
 
+# ── Pre/Post segments: every segment against one reference ───────────────
+
+def pct_name(metric: str, ref: str) -> str:
+    """The name of a metric as a Δ % against *ref* ("SDNN (ms)" ->
+    "SDNN (Δ % vs Pre)"): the unit is dropped, the value is a percentage."""
+    base = re.sub(r"\s*\([^()]*\)\s*$", "", metric).strip() or metric
+    return f"{base} (Δ % vs {ref})"
+
+
+def pct_change(ref: float, value: float) -> float:
+    """100 · (value − ref) / ref; NaN when *ref* is not a positive number
+    (a % of zero or of a negative value means nothing)."""
+    if not (math.isfinite(ref) and math.isfinite(value)) or ref <= 0:
+        return math.nan
+    return 100.0 * (value - ref) / ref
+
+
+def friedman_p(y: "np.ndarray") -> float:
+    """Friedman's p over the columns of *y* (animals × segments, no missing
+    value); NaN with fewer than 3 segments or 2 animals, or no spread."""
+    from scipy import stats
+    y = np.asarray(y, dtype=float)
+    if y.ndim != 2 or y.shape[1] < 3 or y.shape[0] < 2:
+        return math.nan
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        try:
+            p = float(stats.friedmanchisquare(*[y[:, j] for j in range(y.shape[1])]).pvalue)
+        except ValueError:
+            return math.nan
+    return p if math.isfinite(p) else math.nan
+
+
+def _segment_checks(df: "pd.DataFrame", ref: str, tags: "Sequence[str]"
+                    ) -> "dict[tuple[str, str], list[str]]":
+    """Per row (subject, file), the problems of its segments against the
+    reference (quality alert, subject on several rows, another template or
+    duration), every comparison together; a missing segment is not one: the
+    row just has no value there."""
+    out: "dict[tuple[str, str], list[str]]" = {}
+    for t in tags:
+        if t == ref:
+            continue
+        for c in check_rows(df, ref, t):
+            probs = [p for p in c.problems if not p.startswith("no segment")]
+            if probs:
+                have = out.setdefault((c.subject, c.file), [])
+                have.extend(p for p in probs if p not in have)
+    return out
+
+
+def analyse_segments_vs_reference(sheets: "Mapping[str, pd.DataFrame]", animals: "pd.DataFrame",
+                                  by: str, ref: str, metrics: "Optional[Sequence[str]]" = None,
+                                  leave_out: bool = True, pct: bool = False) -> GroupResult:
+    """Every segment of the Group sheet together, against the reference *ref*
+    (Pre / Stim / Post: Stim vs Pre and Post vs Pre).
+
+    Within each group: Friedman and the one-way repeated-measures ANOVA
+    (Greenhouse-Geisser) over all the segments, on the animals that have
+    every one (Holm over the metrics); then each segment against the
+    reference, Wilcoxon signed-rank (paired t beside it), Holm over those
+    comparisons. Between the groups: the change from the reference of each
+    segment (Mann-Whitney / Kruskal-Wallis, Holm over the metrics) and the
+    mixed ANOVA group × segment.
+
+    With *pct* the change is the Δ % of the reference, per animal
+    (100 · (segment − reference) / reference): the comparisons and the
+    between-group tests are on it, the Friedman and ANOVA stay on the values
+    (the % does not change the order of an animal's segments, but would make
+    the reference a column of zeros)."""
+    df = sheets.get(SHEET_SEGMENTS)
+    if df is None or df.empty:
+        raise ValueError("The group table has no segments (Compare segments → Add to group table).")
+    df = df.reset_index(drop=True)
+    tags = segment_tags(df)
+    if len(tags) < 2:
+        raise ValueError("The table holds fewer than two segments.")
+    if ref not in tags:
+        raise ValueError("Choose the reference segment.")
+    others = [t for t in tags if t != ref]
+    gmap, order, notes = animal_groups(animals, by)
+    _need_animals(gmap, by, animals)
+    sexes = _sexes(animals)
+    titles = _titles(list(gmap), sexes)
+    names_k = _names(list(gmap))
+    doubtful = _segment_checks(df, ref, tags)
+    listed = [f"{k[0] or '?'} ({'; '.join(p)})" for k, p in doubtful.items() if k in gmap]
+    if listed:
+        notes.append(f"{'Left out' if leave_out else 'To check (kept)'}: " + ", ".join(listed))
+    available = [m for m in metric_names(df, ref, others[0])
+                 if all(f"{m} {t}" in df.columns for t in others)]
+    if metrics is None:
+        names_m = [m for m in DEFAULT_METRICS if m in available] or available
+    elif metrics == "all":
+        names_m = available
+    else:
+        names_m = [m for m in metrics if m in available]
+    # values[m][key]: the animal's value at each segment, in the table's order.
+    values: "dict[str, dict[tuple, list[float]]]" = {m: {} for m in names_m}
+    for _i, r in df.iterrows():
+        key = (str(r["subject"]), str(r["file"]))
+        if key not in gmap or (leave_out and key in doubtful):
+            continue
+        for m in names_m:
+            v = [_num(r.get(f"{m} {t}")) for t in tags]
+            if any(math.isfinite(x) for x in v):
+                values[m][key] = v
+    seen = {k for v in values.values() for k in v}
+    missing = [names_k[k] for k in gmap if k not in seen and k not in doubtful]
+    if missing:
+        notes.append(f"No segments: {', '.join(missing)}")
+    gaps = sorted({names_k[k] for v in values.values() for k, x in v.items()
+                   if not all(math.isfinite(y) for y in x)})
+    if gaps and len(tags) > 2:
+        notes.append("Not every segment, so left out of the Friedman / RM ANOVA (kept in the "
+                     f"comparisons they have): {', '.join(gaps)}")
+    ir = tags.index(ref)
+    multi = len(order) > 1
+    k_all = len(tags)
+    stat_rows: "list[dict]" = []
+    anova_rows: "list[pd.DataFrame]" = []
+    per_animal: "dict[tuple, dict]" = {}
+    prism: "list[tuple]" = []
+    ns: "list[int]" = []
+    sizes: "list[list[int]]" = []
+    fig_values: "dict[str, dict]" = {}
+    no_pct: "set[str]" = set()
+
+    def change(v: "list[float]", j: int, as_pct: bool) -> float:
+        return pct_change(v[ir], v[j]) if as_pct else v[j] - v[ir]
+
+    for m in names_m:
+        vals = values[m]
+        desc = is_descriptive(m)
+        use_pct = pct and not desc
+        row: "dict[str, Any]" = {"Metric": m, "Tested": not desc}
+        keys = [k for k in gmap if k in vals]
+        row["_dec"] = _decimals([x for k in keys for x in vals[k]])
+        row["_dec_d"] = 1 if use_pct else _decimals(
+            [vals[k][j] - vals[k][ir] for k in keys for j in range(k_all) if j != ir])
+        if use_pct and any(not (math.isfinite(vals[k][ir]) and vals[k][ir] > 0) for k in keys):
+            no_pct.add(m)
+        deltas: "dict[str, dict[str, list[float]]]" = {t: {} for t in others}
+        for g in order:
+            ks = [k for k in keys if gmap[k] == g]
+            for j, t in enumerate(tags):
+                mm, s, n = describe([vals[k][j] for k in ks])
+                row[f"{g} {t} mean"], row[f"{g} {t} SEM"], row[f"{g} {t} n"] = mm, s, n
+            complete = [k for k in ks if all(math.isfinite(x) for x in vals[k])]
+            row[f"{g} n complete"] = len(complete)
+            y = np.array([vals[k] for k in complete], dtype=float).reshape(len(complete), k_all)
+            row[f"{g} Friedman p"] = math.nan if desc else friedman_p(y)
+            row[f"{g} RM ANOVA p GG"] = math.nan
+            if not desc and k_all >= 3 and len(complete) >= 2:
+                an = mixed_anova(y, [g] * len(complete))
+                if len(an):
+                    within = an.loc[an["Source"] == "Within"]
+                    if len(within):
+                        row[f"{g} RM ANOVA p GG"] = float(within["p GG"].iloc[0])
+                    an.insert(0, "Metric", m)
+                    an.insert(0, "Group", g)
+                    an["Source"] = an["Source"].replace({"Within": "Segment"})
+                    anova_rows.append(an)
+            p_cmp: "list[float]" = []
+            for j, t in enumerate(tags):
+                if j == ir:
+                    continue
+                ok = [k for k in ks if math.isfinite(vals[k][ir]) and math.isfinite(vals[k][j])]
+                d = [change(vals[k], j, use_pct) for k in ok]
+                d_ok = [x for x in d if math.isfinite(x)]
+                deltas[t][g] = d_ok
+                mm, s, n = describe(d_ok)
+                row[f"{g} Δ {t} mean"], row[f"{g} Δ {t} SEM"], row[f"{g} Δ {t} n"] = mm, s, n
+                if use_pct:
+                    w = within_test([0.0] * len(d_ok), d_ok)
+                else:
+                    w = within_test([vals[k][ir] for k in ok], [vals[k][j] for k in ok])
+                row[f"{g} {t} vs {ref} n pairs"] = w["n"]
+                row[f"{g} {t} vs {ref} Wilcoxon p"] = math.nan if desc else w["p"]
+                row[f"{g} {t} vs {ref} paired t p"] = math.nan if desc else w["p t"]
+                row[f"{g} {t} vs {ref} dz"] = math.nan if desc else cohen_dz(d_ok)
+                p_cmp.append(row[f"{g} {t} vs {ref} Wilcoxon p"])
+                if not desc:
+                    ns.append(w["n"])
+            for t, q in zip(others, holm(p_cmp)):
+                row[f"{g} {t} vs {ref} Wilcoxon p (Holm, comparisons)"] = q
+            for k in ks:
+                pa = per_animal.setdefault(k, {"subject": k[0], "file": k[1], "group": g})
+                for j, t in enumerate(tags):
+                    pa[f"{m} {t}"] = vals[k][j]
+                    if use_pct and j != ir:
+                        pa[f"{pct_name(m, ref)} {t}"] = change(vals[k], j, True)
+            sub = f" · {g}" if multi else ""
+            prism.append(_paired_table(f"{m}{sub}", [titles[k] for k in ks],
+                                       {t: [vals[k][j] for k in ks] for j, t in enumerate(tags)}))
+            if use_pct:
+                prism.append(_paired_table(
+                    f"{pct_name(m, ref)}{sub}", [titles[k] for k in ks],
+                    {t: [change(vals[k], j, True) for k in ks]
+                     for j, t in enumerate(tags) if j != ir}))
+        if multi:
+            for t in others:
+                if desc:
+                    row[f"{t} between test"], row[f"{t} between p"] = "descriptive", math.nan
+                    continue
+                if len(order) == 2:
+                    sizes.append([_finite_n(deltas[t].get(g, [])) for g in order])
+                bt = between_test([deltas[t].get(g, []) for g in order])
+                row[f"{t} between test"], row[f"{t} between p"] = bt["rank test"], bt["p"]
+                row[f"{t} between param test"] = bt["param test"]
+                row[f"{t} between param p"] = bt["p param"]
+                ex: "dict[str, Any]" = {}
+                _between_extras(ex, {g: deltas[t].get(g, []) for g in order}, order)
+                if "Hedges g" in ex:
+                    row[f"{t} Hedges g"] = ex["Hedges g"]
+                if "post-hoc" in ex:
+                    row[f"{t} post-hoc"] = ex["post-hoc"]
+                    row[f"{t} post-hoc (Mann-Whitney, Holm)"] = ex["post-hoc (Mann-Whitney, Holm)"]
+                title = (f"{pct_name(m, ref)} ({t})" if use_pct else f"Δ {m} ({t} − {ref})")
+                prism.append(_column_table(title, {g: deltas[t].get(g, []) for g in order}))
+            row["group × segment p GG"] = math.nan
+            complete = [k for k in keys if all(math.isfinite(x) for x in vals[k])]
+            if not desc and len(complete) >= len(order) + 1:
+                y = np.array([vals[k] for k in complete], dtype=float)
+                an = mixed_anova(y, [gmap[k] for k in complete])
+                if len(an):
+                    inter = an.loc[an["Source"] == "Group × within"]
+                    if len(inter):
+                        row["group × segment p GG"] = float(inter["p GG"].iloc[0])
+                    an.insert(0, "Metric", m)
+                    an.insert(0, "Group", "all groups")
+                    an["Source"] = an["Source"].replace({"Within": "Segment",
+                                                         "Group × within": "Group × segment"})
+                    anova_rows.append(an)
+        # Δ %: the reference at 0 only where it has one (a reference not
+        # above 0 has no Δ %, so no point at all).
+        fig_values[m] = {k: ([change(v, j, True) if j != ir else
+                              (0.0 if v[ir] > 0 else math.nan) for j in range(k_all)]
+                             if use_pct else list(v)) for k, v in vals.items()}
+        fig_values[m] = {k: v for k, v in fig_values[m].items()
+                         if any(math.isfinite(x) for x in v)}
+        stat_rows.append(row)
+    stats = pd.DataFrame(stat_rows)
+    for g in order:
+        _holm_column(stats, f"{g} Friedman p", f"{g} Friedman p (Holm)")
+    if multi:
+        for t in others:
+            _holm_column(stats, f"{t} between p", f"{t} between p (Holm)")
+    disp: "list[dict]" = []
+    arrow = " → ".join(tags)
+    for _, r in stats.iterrows():
+        m = str(r["Metric"])
+        desc = not bool(r["Tested"])
+        dec, dec_d = int(r["_dec"]), int(r["_dec_d"])
+        use_pct = pct and not desc
+        d1: "dict[str, Any]" = {"Test": f"{m}: {arrow}", "_metric": m}
+        for g in order:
+            cell = " → ".join(
+                fmt_mean(r[f"{g} {t} mean"], r[f"{g} {t} SEM"], int(r[f"{g} {t} n"]), dec)
+                for t in tags)
+            if multi and not desc and k_all >= 3:
+                cell += f"   p = {fmt_p(r[f'{g} Friedman p (Holm)'])}"
+            d1[g] = cell
+        if desc:
+            d1["p"], d1["p Holm"], d1["_p"] = DESCRIPTIVE, "", math.nan
+        elif k_all < 3:
+            d1["p"], d1["p Holm"], d1["_p"] = "two segments: see the comparison", "", math.nan
+        elif multi:
+            d1["p"] = "within group: Friedman (Holm)"
+            d1["p Holm"] = ""
+            d1["_p"] = min([r[f"{g} Friedman p (Holm)"] for g in order
+                            if math.isfinite(r[f"{g} Friedman p (Holm)"])], default=math.nan)
+        else:
+            g = order[0]
+            d1["p"] = (f"{fmt_p(r[f'{g} Friedman p'])} (Friedman) · RM ANOVA "
+                       f"{fmt_p(r[f'{g} RM ANOVA p GG'])}")
+            d1["p Holm"] = fmt_p(r[f"{g} Friedman p (Holm)"])
+            d1["_p"] = r[f"{g} Friedman p (Holm)"]
+        disp.append(d1)
+        if multi and not desc and math.isfinite(r.get("group × segment p GG", math.nan)):
+            d_i = {"Test": "    group × segment (mixed ANOVA, GG)", "_metric": m,
+                   "p": fmt_p(r["group × segment p GG"]), "p Holm": "",
+                   "_p": r["group × segment p GG"]}
+            for g in order:
+                d_i[g] = ""
+            disp.append(d_i)
+        if desc:
+            continue
+        unit = " %" if use_pct else ""
+        for t in others:
+            what = f"Δ % {t} vs {ref}" if use_pct else f"{t} − {ref}"
+            d2: "dict[str, Any]" = {"Test": f"    {what}", "_metric": m}
+            for g in order:
+                cell = fmt_mean(r[f"{g} Δ {t} mean"], r[f"{g} Δ {t} SEM"],
+                                int(r[f"{g} Δ {t} n"]), dec_d)
+                if cell != "—" and unit:
+                    cell = cell.replace(" (", f"{unit} (", 1)
+                if multi:
+                    cell += (f"   p = "
+                             f"{fmt_p(r[f'{g} {t} vs {ref} Wilcoxon p (Holm, comparisons)'])}")
+                d2[g] = cell
+            if multi:
+                text = f"{fmt_p(r[f'{t} between p'])} ({r[f'{t} between test']})"
+                gg = r.get(f"{t} Hedges g", math.nan)
+                if isinstance(gg, float) and math.isfinite(gg):
+                    text += f" · g = {gg:.2f}"
+                d2["p"] = text
+                d2["p Holm"] = fmt_p(r[f"{t} between p (Holm)"])
+                d2["_p"] = r[f"{t} between p (Holm)"]
+            else:
+                g = order[0]
+                d2["p"] = f"{fmt_p(r[f'{g} {t} vs {ref} Wilcoxon p'])} (Wilcoxon)"
+                d2["p Holm"] = fmt_p(r[f"{g} {t} vs {ref} Wilcoxon p (Holm, comparisons)"])
+                d2["_p"] = r[f"{g} {t} vs {ref} Wilcoxon p (Holm, comparisons)"]
+            disp.append(d2)
+            for ph in (r.get(f"{t} post-hoc") if multi else None) or []:
+                d3 = {"Test": f"        post-hoc {ph['pair']}", "_metric": m,
+                      "p": f"{fmt_p(ph['p'])} (Mann-Whitney)", "p Holm": fmt_p(ph["p Holm"]),
+                      "_p": ph["p Holm"]}
+                for g in order:
+                    d3[g] = ""
+                disp.append(d3)
+    stats = stats.drop(columns=["_dec", "_dec_d"] + [c for c in stats.columns
+                                                     if str(c).endswith(" post-hoc")],
+                       errors="ignore")
+    if k_all >= 3:
+        notes.append(f"Friedman / RM ANOVA: all {k_all} segments, on the animals that have "
+                     "every one, Holm over the metrics; each segment vs " + ref +
+                     ": Wilcoxon, Holm over the comparisons"
+                     + ("; between groups: the change, Holm over the metrics" if multi else ""))
+    if pct:
+        notes.append(f"Δ % of {ref} per animal: the comparisons"
+                     + (" and the between-group tests" if multi else "")
+                     + " are on it; the Friedman / RM ANOVA on the values")
+        if no_pct:
+            notes.append(f"No Δ % where {ref} is not above 0: " + ", ".join(sorted(no_pct)))
+    note = _small_n_note(ns, sizes)
+    if note:
+        notes.append(note)
+    anova = pd.concat(anova_rows, ignore_index=True) if anova_rows else pd.DataFrame()
+    res = GroupResult(analysis=AN_SEGMENTS, by=by, groups=order, display=_display(disp, order),
+                      stats=stats, per_animal=pd.DataFrame(list(per_animal.values())),
+                      anova=anova, notes=list(dict.fromkeys(notes)), prism=prism)
+    first = next(iter(fig_values), "")
+    res.figure = {"kind": "segments", "values": fig_values, "gmap": gmap, "tags": list(tags),
+                  "ref": ref, "pct": pct, "metric": first,
+                  "pct_metrics": [m for m in names_m if pct and not is_descriptive(m)]}
+    res.settings = [("Analysis", AN_SEGMENTS), ("By", by),
+                    ("Segments", f"{PAIRS_REF}: {', '.join(others)} vs {ref}"),
+                    ("Change", f"Δ % of {ref}" if pct else f"difference from {ref}"),
+                    ("Rows to check", "left out" if leave_out else "kept (listed)")]
+    return res
+
+
 def whole_metrics(sheets: "Mapping[str, pd.DataFrame]") -> "list[str]":
     df = sheets.get(SHEET_WHOLE)
     if df is None:
         return []
-    return [c for c in df.columns if c not in ("subject", "sex", "group", "use", "file")]
+    return [c for c in df.columns if c not in ("subject", "sex", "group", "condition", "use",
+                                               "file")]
 
 
 def analyse_whole(sheets: "Mapping[str, pd.DataFrame]", animals: "pd.DataFrame", by: str,
