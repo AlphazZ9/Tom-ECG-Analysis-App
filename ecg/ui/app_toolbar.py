@@ -185,6 +185,19 @@ class ToolbarMixin:
         self.btn_save_session = cmd(right, "Save Session", self._save_session,
                                     state="disabled")
         self.btn_save_session.configure(**disabled_style())
+        self._bind_hover_tip(
+            self.btn_save_session,
+            "Keep your work on this recording (peaks, edits, annotations, settings) "
+            "to take it up again later (Ctrl+S). Writes no result file.")
+        # The result files, apart from the session (experiment_controller).
+        self.btn_save_results = cmd(right, "Save results", self._save_results,
+                                    state="disabled")
+        self.btn_save_results.configure(**disabled_style())
+        self._bind_hover_tip(
+            self.btn_save_results,
+            "Write this recording's results (HR, HRV, comparison...) in Excel and Prism "
+            "(Ctrl+Shift+S): in the experiment's folder (the mouse's folder, the group "
+            "and segmentation files), else in a folder you choose.")
 
         # Wide enough for their busy labels: the label swap while a job
         # runs then moves nothing (app_async.freeze_button_width keeps the
@@ -321,6 +334,8 @@ class ToolbarMixin:
     def _set_save_session_enabled(self: ECGApp, enabled: bool) -> None:
         """Enable/disable Save and swap its look to match -- see _set_btn_enabled."""
         self._set_btn_enabled(self.btn_save_session, enabled, "secondary")
+        if getattr(self, "btn_save_results", None) is not None:
+            self._set_btn_enabled(self.btn_save_results, enabled, "secondary")
 
     def _set_check_agreement_enabled(self: ECGApp, enabled: bool) -> None:
         """Enable/disable Check Agreement and swap its look to match."""
@@ -345,6 +360,7 @@ class ToolbarMixin:
         "btn_run_ivl":        "primary",
         "btn_run_arrhythmia": "primary",
         "btn_save_session":   "secondary",
+        "btn_save_results":   "secondary",
     }
 
     def _set_result_btns_enabled(self: ECGApp, enabled: bool, attrs: "tuple[str, ...]") -> None:

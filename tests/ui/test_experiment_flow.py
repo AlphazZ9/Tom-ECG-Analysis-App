@@ -1,6 +1,6 @@
 """The experiment of a recording in the app (ecg.ui.experiment_controller):
-asked when the file is opened, its files written at each Save Session, and
-brought back with the session without asking."""
+asked when the file is opened, its files written by Save results (not by
+Save Session), and brought back with the session without asking."""
 from __future__ import annotations
 
 import os
@@ -106,6 +106,14 @@ def test_experiment_asked_at_open_files_written_at_save_and_restored(
         # Edited while the session is written: still unsaved afterwards.
         app.analysis.noise_regions.append({"t_start": 2.0, "t_end": 3.0, "note": ""})
 
+    def files():
+        return sorted(str(p.relative_to(exp.folder)) for p in Path(exp.folder).rglob("*.*")
+                      if p.name != ex.INFO_FILE)
+
+    isolated = tmp_path / "isolated results"
+    isolated.mkdir()
+    monkeypatch.setattr("tkinter.filedialog.askdirectory", lambda *a, **k: str(isolated))
+
     steps = [
         (lambda: app._load_path(paths[0]), dialog_open),
         (pick(exp.folder), None),
@@ -115,6 +123,9 @@ def test_experiment_asked_at_open_files_written_at_save_and_restored(
         (compare, lambda: app._current_comparison() is not None),
         (save_then_edit, None),
         (lambda: log.append(("unsaved after save", unsaved.has_unsaved_work(app))), None),
+        # Save Session writes no result file; Save results does.
+        (lambda: log.append(("files after Save Session", files())), None),
+        (app._save_results, None),
         # The second recording: no experiment (an isolated recording).
         (lambda: app._load_path(paths[1]), dialog_open),
         (pick(""), None),
@@ -122,6 +133,7 @@ def test_experiment_asked_at_open_files_written_at_save_and_restored(
         (app._preview, lambda: app.detection.rpeaks_ok is not None),
         (app._analyze_all, lambda: getattr(app, "_analyze_all_pipeline", None) is None),
         (app._save_session, None),
+        (app._save_results, None),          # no experiment: the folder asked for
         # The first again: its session brings the experiment back, no question.
         (lambda: app._load_path(paths[0]),
          lambda: app.signal.filepath == paths[0] and app.analysis.results is not None),
@@ -134,6 +146,7 @@ def test_experiment_asked_at_open_files_written_at_save_and_restored(
     assert errors == []
     assert log == [("choices", [exp.folder]), ("header", "Opto BNST"),
                    ("unsaved after save", True),
+                   ("files after Save Session", []),
                    ("choices", [exp.folder]), ("header", "No experiment"),
                    ("restored", "Opto BNST", False)]
     mice = sorted(os.listdir(Path(exp.folder) / "1100 F"))
@@ -147,6 +160,8 @@ def test_experiment_asked_at_open_files_written_at_save_and_restored(
     assert seg_tables and all(set(t["columns"]) == {"Pre", "Post"}
                               for t in seg_tables.values())
     assert read_tables(str(exp.group_path.with_suffix(".pzfx")))
+    assert sorted(os.listdir(isolated)) == ["1111 F - rec1 1111 F.pzfx",
+                                            "1111 F - rec1 1111 F.xlsx"]
     group = gd.read_sheets(str(exp.group_path))
     assert list(group[gd.SHEET_ANIMALS]["subject"].astype(str)) == ["1100"]
     assert gd.SHEET_SEGMENTS not in group and len(group[gd.SHEET_WHOLE]) == 1

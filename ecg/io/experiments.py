@@ -84,15 +84,23 @@ class Experiment:
         return Path(self.folder) / f"{safe_name(self.name)} - segments {safe_name(config)}.xlsx"
 
     def mouse_segments_stem(self, subject: str, sex: str, recording: str, config: str) -> str:
-        """The mouse's file of one comparison, in its folder (mouse_dir)."""
-        return safe_name(f"{self.mouse_stem(subject, sex, recording)} - segments {config}",
-                         max_len=120)
+        return mouse_segments_stem(subject, sex, recording, config)
 
     def mouse_stem(self, subject: str, sex: str, recording: str) -> str:
-        who = " ".join(x for x in (str(subject or "").strip(), str(sex or "").strip()) if x)
-        base = re.split(r"[\\/]", str(recording or ""))[-1]     # a Windows path too
-        stem = os.path.splitext(base)[0]
-        return safe_name(f"{who} - {stem}" if who else stem)
+        return mouse_stem(subject, sex, recording)
+
+
+def mouse_stem(subject: str, sex: str, recording: str) -> str:
+    """The name of a recording's result files: "<subject> <sex> - <file>"."""
+    who = " ".join(x for x in (str(subject or "").strip(), str(sex or "").strip()) if x)
+    base = re.split(r"[\\/]", str(recording or ""))[-1]     # a Windows path too
+    stem = os.path.splitext(base)[0]
+    return safe_name(f"{who} - {stem}" if who else stem)
+
+
+def mouse_segments_stem(subject: str, sex: str, recording: str, config: str) -> str:
+    """The name of the file of one comparison of the recording."""
+    return safe_name(f"{mouse_stem(subject, sex, recording)} - segments {config}", max_len=120)
 
 
 def comparison_tag(rows: "Sequence[tuple[str, float, float]]", stim: "Optional[float]") -> str:

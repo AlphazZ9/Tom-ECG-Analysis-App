@@ -58,7 +58,7 @@ exclusions, artifact correction) is listed in **Report → Provenance**.
 
 The window opens on the **Signal & Detection** tab with no file loaded. The
 header along the top (the file chip, **Open** with its **▾** recent files,
-**Save Session**, **Detect Peaks**, **Analyze all**, **Export…**, undo / redo
+**Save Session**, **Save results**, **Detect Peaks**, **Analyze all**, **Export…**, undo / redo
 and the **⋯** menu with Parameters, Theme, light / dark mode, keyboard
 shortcuts (F1), reset to mouse defaults and clear session cache) stays visible
 no matter which tab you're on — everything downstream of loading a file
@@ -1625,9 +1625,16 @@ data for your strain and experimental conditions.
 
 ## Exporting & saving your work
 
-- **Save Session** (header, or `Ctrl+S`) writes a `.ecgsession` file with
-  every result computed so far, so reopening it later restores the exact
-  state — no need to re-run detection or analysis.
+- **Save Session** (header, or `Ctrl+S`) keeps your **work**: it writes a
+  `.ecgsession` file with every result computed so far, so reopening it
+  later restores the exact state — no need to re-run detection or analysis.
+  It writes no result file.
+- **Save results** (header, or `Ctrl+Shift+S`) writes the **results** (HR,
+  HRV, the comparison, breathing...) as Excel and Prism files: in the
+  experiment's folder when the recording has one (see *Experiments* below),
+  else in a folder it asks for (the recording's folder first). The two are
+  apart: save the session as often as you like, and the results once the
+  recording is cleaned and analysed.
 - **Nothing lost by mistake.** Opening another recording (Open, the recent
   files, **Choose…** for another channel) or closing the window first asks
   **Save the session?** when the recording open has work its saved session
@@ -1676,7 +1683,8 @@ one); click it to change. The experiment is the recording's *Project*
 brings its experiment back without asking, and a recording that lies in an
 experiment's folder is put in it without asking.
 
-Each **Save Session** then keeps the experiment's folder up to date:
+Each **Save results** (`Ctrl+Shift+S`) then keeps the experiment's folder
+up to date (**Save Session** only keeps your work, it writes none of these):
 
 ```
 2026-12-16 Opto BNST/
@@ -1724,7 +1732,7 @@ files are written there, beside the recording.
   recording; whether its recordings are paired is decided in the Group tab
   (*By: Condition*).
 - A file open in Excel cannot be replaced: the status line names it (close
-  it and save the session again).
+  it and click Save results again).
 
 ---
 

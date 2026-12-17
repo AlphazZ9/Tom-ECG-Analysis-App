@@ -1401,13 +1401,6 @@ class SessionController:
             self.app._saved_work = saved_work     # what was written, not what is now
         else:
             unsaved.mark_saved(self.app)
-        # The experiment's files (this mouse, the group, the segmentation).
-        try:
-            from ecg.ui import experiment_controller
-            experiment_controller.write_files(self.app)
-        except Exception as exc:
-            log.warning("experiment files not written: %s", exc, exc_info=True)
-            self.app._set_status(f"Session saved — experiment files not written: {exc}", ORANGE)
         if then is not None:
             # Edited while the session was written: ask again rather than
             # leave with the edit unsaved.
