@@ -41,7 +41,8 @@ from ecg.ui.widgets import FamilyCombo, PillGroup, autohide_scrollbar
 from ecg.ui.theme import (
     BG, BORDER, BORDER2, CARD, GREEN, MUTED, ORANGE, RED, TEXT, THEME, BLUE, CARD_PAD,
     FONT_HINT, FONT_SECTION_HDR, FONT_SMALL, PAGE_GAP, PAGE_PAD_X, PAGE_PAD_Y, SPACE_M,
-    SPACE_S, SPACE_XS, button_style, card_style, combo_style, input_style, publication_style,
+    SPACE_S, SPACE_XS, STRIP_BG, STRIP_EDGE, button_style, card_style, combo_style,
+    input_style, publication_style,
 )
 
 # Mixin of ECGApp: `self: ECGApp` shows pyright the whole app surface, so a
@@ -353,6 +354,29 @@ def _bin_size(entry: "Any", default: float = 60.0) -> float:
     return v
 
 
+GROUP_INTRO = ("Group works on a group table, one row per recording: no recording needs "
+               "to be open or analysed here. Start with From saved sessions… (the sessions "
+               "saved for a project) or Open Excel… (a group table).")
+
+
+def recording_open_name(app: "Any") -> str:
+    """The file name of the recording open, or '' when none is."""
+    sig = getattr(app, "signal", None)
+    if sig is None or (getattr(sig, "raw", None) is None
+                       and getattr(sig, "filtered", None) is None):
+        return ""
+    return os.path.basename(str(getattr(sig, "filepath", "") or ""))
+
+
+def recording_line(name: str) -> str:
+    """The intro's line on the recording open (Add open recording… needs one)."""
+    if not name:
+        return ("No recording open: none is needed. Add open recording… is for adding "
+                "a recording you are analysing.")
+    return (f"Recording open: {name}. Add open recording… writes its results to the table "
+            f"(the table's other recordings need not be open).")
+
+
 class TabGroupMixin:
     """ECGApp Group tab construction and handlers."""
 
@@ -366,6 +390,17 @@ class TabGroupMixin:
         holder.grid(row=0, column=0, sticky="nsew")
         autohide_scrollbar(holder)
         self._build_group_page(holder)
+
+    def _refresh_group_recording(self: ECGApp) -> None:
+        """A recording opened or closed while the Group tab is shown: its
+        intro line and Add open recording… follow (a shell tick)."""
+        name = recording_open_name(self)
+        if name == getattr(self, "_grouptab_recording", None):
+            return
+        self._grouptab_recording = name
+        on_open = getattr(self, "_grouptab_on_open", None)
+        if on_open is not None:
+            on_open()
 
     # ── the recording open → the group table ─────────────────────────────
 
@@ -458,8 +493,21 @@ class TabGroupMixin:
                          text_color=MUTED).pack(side="left")
             return hdr, body
 
+        # ── Across recordings: this tab needs no recording open ──
+        intro = ctk.CTkFrame(win, fg_color=STRIP_BG, corner_radius=8, border_width=1,
+                             border_color=STRIP_EDGE)
+        intro.pack(fill="x", padx=PAGE_PAD_X, pady=(PAGE_PAD_Y, PAGE_GAP))
+        ctk.CTkLabel(intro, text="ACROSS RECORDINGS", font=FONT_SECTION_HDR, text_color=MUTED,
+                     anchor="w").pack(fill="x", padx=CARD_PAD, pady=(CARD_PAD - 4, 0))
+        ctk.CTkLabel(intro, text=GROUP_INTRO, font=FONT_SMALL, text_color=TEXT, anchor="w",
+                     justify="left", wraplength=900).pack(fill="x", padx=CARD_PAD,
+                                                          pady=(SPACE_XS, 0))
+        lbl_rec = ctk.CTkLabel(intro, text="", font=FONT_SMALL, text_color=MUTED, anchor="w",
+                               justify="left")
+        lbl_rec.pack(fill="x", padx=CARD_PAD, pady=(SPACE_XS, CARD_PAD - 4))
+
         # ── Group table ──
-        _hdr, body = _card("Group table", first=True)
+        _hdr, body = _card("Group table")
         row = ctk.CTkFrame(body, fg_color="transparent")
         row.pack(fill="x")
         lbl_file = ctk.CTkLabel(row, text="No group table open", font=FONT_SMALL,
@@ -1024,10 +1072,13 @@ class TabGroupMixin:
 
         def _buttons_state() -> None:
             have = data["sheets"] is not None
-            for key, on in (("reload", bool(st["path"])), ("save", have), ("close", have)):
+            rec = recording_open_name(self)
+            for key, on in (("reload", bool(st["path"])), ("save", have), ("close", have),
+                            ("add", bool(rec))):
                 b = btns.get(key)
                 if b is not None:
                     b.configure(state="normal" if on else "disabled")
+            lbl_rec.configure(text=recording_line(rec))
 
         for key, text, cmd, tiptext in (
                 ("open", "Open Excel…", _open,
@@ -1378,6 +1429,9 @@ class TabGroupMixin:
         _refresh_animals()
         _buttons_state()
         self._grouptab_reload = _reload
+        # Opening the tab says again whether a recording is open (Add open
+        # recording… needs one; nothing else on the page does).
+        self._grouptab_on_open = _buttons_state
         # Compare segments' 'Open the Group tab' opens the table its group
         # Poincaré shows, so the two tabs show the same table.
         self._grouptab_open = lambda path: _load(path, quiet=True)

@@ -19,9 +19,13 @@ TAB_BREATHING     = "Breathing"
 TAB_GROUP         = "Group"
 TAB_REPORT        = "Report"
 
-# Left-to-right order in the tab bar.
+# Left-to-right order in the tab bar. Every tab but Group works on the
+# recording open; Group works on a group table (several recordings, read
+# from Excel or from saved sessions) and needs no recording open: it comes
+# last, set apart (TABS_APART: a rule before it, a tinted head).
 TAB_ORDER = (TAB_DETECTION, TAB_HRV, TAB_TIME_COURSE, TAB_COMPARE, TAB_MORPHOLOGY,
-             TAB_EVENTS, TAB_BREATHING, TAB_GROUP, TAB_REPORT)
+             TAB_EVENTS, TAB_BREATHING, TAB_REPORT, TAB_GROUP)
+TABS_APART = (TAB_GROUP,)
 
 # The modules (ecg.ui.freshness) behind each tab's state. Signal & Detection is
 # not listed: its state is that of the peaks (ecg.ui.context_strip.tab_states),

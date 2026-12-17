@@ -70,7 +70,7 @@ from ecg.ui.tab_morphology import TabMorphologyMixin
 from ecg.ui.tab_report import TabReportMixin
 from ecg.ui.tab_group import TabGroupMixin
 from ecg.ui.tab_breathing import BreathingTabMixin
-from ecg.ui.tab_keys import TAB_ORDER
+from ecg.ui.tab_keys import TAB_ORDER, TABS_APART
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.tabbar import TabBar
 from ecg.ui.context_strip import ContextStripMixin
@@ -242,7 +242,7 @@ class ECGApp(
         self.tabs = TabBar(parent, command=self._on_main_tab_changed)
         self.tabs.pack(fill="both", expand=True)
         for name in TAB_ORDER:
-            self.tabs.add(name)
+            self.tabs.add(name, apart=name in TABS_APART)
         self._build_status_label(self.status_bar)
 
         # Tabs whose widgets nothing else reads are built when first opened:

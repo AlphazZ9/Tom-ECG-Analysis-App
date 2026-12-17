@@ -208,6 +208,8 @@ def test_add_open_asks_where_when_the_remembered_table_did_not_open(root, tmp_pa
     monkeypatch.setattr(tg.filedialog, "asksaveasfilename",
                         lambda *a, **k: asked.append(k) or "")
     app, frame = _page(root, {"path": str(gone)})
+    app.signal = NS(raw=np.zeros(3), filtered=None, filepath="/data/243.smr")
+    app._grouptab_on_open()
     app._add_open_recording_to_group_table = lambda *a, **k: pytest.fail("written")
     _button(frame, "Add open recording…").invoke()
     assert asked and not gone.exists()
@@ -248,7 +250,7 @@ def test_all_vs_reference_and_percent_in_the_tab(root, tmp_path, monkeypatch):
     from tests.io.test_group_segments_vs_reference import HR, _table as _ref_table
     monkeypatch.setattr(pt, "PREFS_PATH", tmp_path / "prism.json")
     menus = []
-    monkeypatch.setattr(cs, "prism_menu", lambda parent, button, new, fill: menus.append(new))
+    monkeypatch.setattr(cs, "prism_menu", lambda parent, button, new, fill, **_k: menus.append(new))
     path = tmp_path / "g.xlsx"
     sh, an = _ref_table(path)
     gd.save_animals(str(path), an)
@@ -541,6 +543,8 @@ def test_the_added_message_is_cleared_by_the_next_user_run(root, tmp_path, monke
     app, frame = _page(root, {"path": "", "analysis": gc.AN_WHOLE, "by": gc.BY_NONE})
     app._add_open_recording_to_group_table = (
         lambda path, **k: TabGroupMixin._add_open_recording_to_group_table(rec, path, **k))
+    app.signal = NS(raw=np.zeros(3), filtered=None, filepath=rec.signal.filepath)
+    app._grouptab_on_open()
     _button(frame, "Add open recording…").invoke()
     assert any("added to g.xlsx" in t for t in _labels(frame, "✓"))
     seg = next(w for w in _walk(frame) if isinstance(w, PillGroup)
@@ -590,3 +594,35 @@ def test_the_session_review_lists_every_recording(root):
     assert any(t.startswith("⚠  no Compare segments") for t in texts)
     assert any("beyond the analysed beats" in t for t in texts)
     win.destroy()
+
+
+# ── the tab needs no recording open, and says so ──
+
+def _label_text(frame) -> str:
+    return "\n".join(w.cget("text") for w in _walk(frame) if isinstance(w, ctk.CTkLabel))
+
+
+def test_the_page_says_no_recording_is_needed(root, tmp_path):
+    p = _table(tmp_path)
+    app, frame = _page(root, {"path": p, "analysis": gc.AN_WHOLE, "by": gc.BY_GROUP})
+    text = _label_text(frame)
+    assert "ACROSS RECORDINGS" in text and tg.GROUP_INTRO in text
+    assert tg.recording_line("") in text
+    # the whole group analysis runs with no recording open ...
+    assert "Control" in _results_text(frame) and not root.errors
+    # ... and only Add open recording… waits for one
+    assert _button(frame, "Add open recording…").cget("state") == "disabled"
+    for b in ("Open Excel…", "From saved sessions…"):
+        assert _button(frame, b).cget("state") == "normal"
+
+
+def test_a_recording_opened_while_the_tab_is_shown_is_followed(root, tmp_path):
+    app, frame = _page(root, {"path": ""})
+    app.signal = NS(raw=None, filtered=None, filepath="")
+    TabGroupMixin._refresh_group_recording(app)
+    assert _button(frame, "Add open recording…").cget("state") == "disabled"
+    app.signal = NS(raw=np.zeros(3), filtered=None, filepath="/data/15 - STIM OPTO NA.smr")
+    TabGroupMixin._refresh_group_recording(app)
+    frame.update()
+    assert _button(frame, "Add open recording…").cget("state") == "normal"
+    assert tg.recording_line("15 - STIM OPTO NA.smr") in _label_text(frame)

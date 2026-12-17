@@ -56,10 +56,10 @@ _SHELL_REFRESHES = ("_refresh_tab_states", "_refresh_context_strip", "_refresh_q
                     "_refresh_time_banner", "_refresh_morphology", "_refresh_events_readout",
                     "_refresh_status_lines", "_update_topbar_filename", "_refresh_report",
                     "_refresh_compare_if_open", "_refresh_empty_states",
-                    "_refresh_compute_states")
+                    "_refresh_compute_states", "_refresh_group_recording")
 
 # Empty states (CanvasSlot.prerequisite): the first step still to do.
-EMPTY_NO_RECORDING = "Open a recording to start: Open, top right"
+EMPTY_NO_RECORDING = "Open a recording to start: Open, top right (the Group tab needs none)"
 EMPTY_NO_PEAKS = "Find the R peaks first: Detect Peaks or Analyze all, top right"
 
 TONE_HEAD = "head"
