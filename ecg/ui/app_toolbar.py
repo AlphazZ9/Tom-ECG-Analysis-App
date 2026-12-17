@@ -201,7 +201,7 @@ class ToolbarMixin:
 
         self.btn_toolbar_export = cmd(right, "Export…", self._show_export)
         self._bind_hover_tip(self.btn_toolbar_export,
-                             "Report tab: what goes in the exports, and the formats")
+                             "Export this recording: Excel, Prism or PDF (what goes in: Report tab)")
 
         # ── Undo / Redo (Ctrl+Z / Ctrl+Y) ─────────────────────────────────
         self.btn_toolbar_undo = cmd(right, "↩ Undo", self._undo_edit, state="disabled")

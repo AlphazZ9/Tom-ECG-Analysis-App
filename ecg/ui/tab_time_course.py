@@ -354,7 +354,7 @@ class TabTimeCourseMixin:
         box.grid(row=row + 3, column=0, sticky="ew", padx=SPACE_M, pady=(0, SPACE_S))
         btn = ctk.CTkButton(
             bar,
-            text="Copy for Excel",
+            text="Copy table",
             width=160,
             command=lambda: self._copy_tsv(box),
             **button_style("secondary"),
@@ -574,7 +574,7 @@ class TabTimeCourseMixin:
                      text_color=MUTED).pack(side="left")
         btn_copy = ctk.CTkButton(
             hdr,
-            text="Copy for Excel",
+            text="Copy table",
             width=160,
             command=lambda: self._copy_tsv(self.txt_autonomic),
             **button_style("secondary"),
@@ -743,10 +743,10 @@ class TabTimeCourseMixin:
             "method and window are replaced.")
         btn_csv = ctk.CTkButton(
             bar2,
-            text="Export CSV…",
+            text="CSV…",
             command=self._export_event_locked_csv,
             width=110,
-            **button_style("secondary"),
+            **button_style("accent"),
         )
         btn_csv.pack(side="left", padx=(0, SPACE_S))
         self._bind_hover_tip(btn_csv, "Save the per-event table as CSV (one line per event)")
@@ -777,7 +777,7 @@ class TabTimeCourseMixin:
         self.btn_evt_details.pack(side="left")
         btn_copy = ctk.CTkButton(
             hdr,
-            text="Copy for Excel",
+            text="Copy table",
             width=160,
             command=lambda: self._copy_tsv(self.txt_event_locked),
             **button_style("secondary"),

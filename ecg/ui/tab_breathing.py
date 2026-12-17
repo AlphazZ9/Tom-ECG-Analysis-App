@@ -746,9 +746,9 @@ class BreathingTabMixin:
         self._add_compute_state(
             self.btn_br_run,
             lambda: COMPUTING if getattr(self, "_br_busy", False) else self._breathing_state())
-        self.btn_br_csv = ctk.CTkButton(bar, text="Export CSV…", width=0, state="disabled",
+        self.btn_br_csv = ctk.CTkButton(bar, text="CSV…", width=0, state="disabled",
                                         command=self._export_breathing_csv,
-                                        **button_style("secondary", **small))
+                                        **button_style("accent", **small))
         self.btn_br_csv.pack(side="left", padx=(0, 4))
         self.btn_br_help = ctk.CTkButton(bar, text="?", width=26,
                                          command=self._toggle_breathing_help,
@@ -854,9 +854,9 @@ class BreathingTabMixin:
             e.pack(side="left", padx=(0, 8))
             e.bind("<Return>", lambda _e: self._draw_breathing())
             self._br_evt_ent[key] = e
-        self.btn_br_evt_csv = ctk.CTkButton(self._br_evt_nav, text="Export events CSV…", width=0,
+        self.btn_br_evt_csv = ctk.CTkButton(self._br_evt_nav, text="Events CSV…", width=0,
                                             command=self._export_breathing_events_csv,
-                                            **button_style("secondary", **small))
+                                            **button_style("accent", **small))
         self.btn_br_evt_csv.pack(side="left")
         # Editing the breaths: on, a click on the trace adds or removes one
         self._br_nav_end = ctk.CTkFrame(nav, fg_color="transparent", width=1, height=1)

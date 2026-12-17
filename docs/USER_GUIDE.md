@@ -357,7 +357,7 @@ SD1/SD2 ellipse sits next to it.
 The metric table gives each value with its unit and what it was computed on.
 **Show all NeuroKit metrics** adds the extra metrics (SDANN, TINN, HTI...) to the
 table and opens the raw NeuroKit tables at the bottom of the page, one under the
-other, each with its **Copy for Excel**. No protocol-specific reference-range status
+other, each with its **Copy table**. No protocol-specific reference-range status
 markers are shown.
 
 Next to the table, a Welch power spectral density plot with mouse-specific VLF/LF/HF band
@@ -843,13 +843,13 @@ metrics off) a single list is shown instead, in family order. With n ≤ 5 per g
 2 / 2ⁿ (0.125 at n = 4), nor a Mann-Whitney below 2 / C(n₁ + n₂, n₁) (0.1 for
 3 vs 3), and a note says so. With tied values in small groups both p are the
 exact permutation p (every arrangement of the animals), not the normal
-approximation, so a p is never below the smallest one the note gives. **Statistics… (Excel)** saves the
+approximation, so a p is never below the smallest one the note gives. **Excel… (statistics)** saves the
 results (in the order of the analysis; the Statistics sheet has a **Family**
 column after Metric), every number behind them (means, SEM, n, Welch / one-way ANOVA
 beside the rank tests), the ANOVA, the per-animal values and the settings.
 With three segments or more in *One pair* or *All pairs*, **Pair / All segments** beside the metric chooses the figure: the pair tested, or every segment of the table in order (a square per group mean ± SEM, a thin line per animal; the default); the tests stay those of the pair(s).
-**Figure…** saves the figure shown (300 dpi PNG, PDF or SVG). **Prism… (new file /
-template)** writes, per group, one table per metric (one row per animal, Pre and Post or
+**Figure…** saves the figure shown (300 dpi PNG, PDF or SVG). **Prism…** (new file /
+template) writes, per group, one table per metric (one row per animal, Pre and Post or
 baseline and window), the changes by group (one column per group), and the time
 course as XY tables (time in min, one column per animal); or pours them into
 your template (see above).
@@ -985,7 +985,7 @@ Choose **Event-locked** in the selector of Time course.
    event, the onset, HR Δ, CSI and CPI pre → post and whether it is valid.
    **Every series and the within-recording test** opens the full list: pre, post
    and delta for HR, D, SD1, SD2, CSI, CPI (and LF / HF), and the Wilcoxon;
-   **Copy for Excel** copies one row per event. An
+   **Copy table** copies one row per event. An
    event is **valid** when **no other annotation starts inside its pre or
    post window or at its onset** (the paper's minimum duration per
    condition; every annotation counts, also those the Events filter leaves
@@ -1014,7 +1014,7 @@ Choose **Event-locked** in the selector of Time course.
    replaces this recording's previously saved events of the same method
    and window (so a deleted annotation does not linger); saving one label
    only adds or updates that label's events. The status bar confirms how
-   many events were written. **Export CSV…** saves the same rows to a
+   many events were written. **CSV…** saves the same rows to a
    file.
 
 Changing the annotations, the peaks or the Autonomic parameters drops the
@@ -1441,7 +1441,7 @@ WARNING) and **premature run ≥3** (ALERT). The header of the event list
 and the action-bar status give the counts and **per-hour rates** — per
 hour of the analysed span (first to last analysed beat), so a rate from a
 short window is an extrapolation; the span is shown next to it. The same
-counts, rates, span and definition go to "Copy for Excel", the Excel
+counts, rates, span and definition go to "Copy table", the Excel
 export (`Premature_Beats` and `Abnormal_Events` sheets, Cover rows), the
 PDF report's abnormal-events panel, the first page of the abnormal-event
 strips PDF, and the Prism project notes.
@@ -1730,7 +1730,7 @@ earlier ones (**Find breaths** again).
 
 The tab shows, on one line, the settings (band, blanking, k, **Subtract
 beat**), **Auto-tune**,
-**Find breaths**, **Export CSV…** and **?** (how the breaths are found, the
+**Find breaths**, **CSV…** and **?** (how the breaths are found, the
 settings chosen, the rules below); then the summary tiles (breaths, median
 rate, interval CV and RMSSD, burst duration, **HR swing / breath**, doubts)
 and one view at a time:
@@ -1757,7 +1757,7 @@ and one view at a time:
   duration shaded; each graph's title gives the median before → after, the
   median change and the paired two-sided Wilcoxon test (an event counts for a
   rate when 80 % of both windows have it; the excluded intervals are left
-  out). **Export events CSV…** writes one line per event (before, after,
+  out). **Events CSV…** writes one line per event (before, after,
   change, whether it counts).
 
 **The heart with the breathing.** The **HR swing / breath** tile is the

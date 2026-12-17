@@ -71,6 +71,18 @@ class HeaderMenusMixin:
 
         self.recent_menu = Popover(self, on_open=self._fill_recent_menu)
 
+        # The header's Export…: the recording's exports in one click (the
+        # same as the Report tab's), each tab keeping its own for its table.
+        self.export_menu = Popover(self)
+        e = self.export_menu.body
+        run_e = lambda command: self._menu_command(self.export_menu, command)  # noqa: E731
+        menu_section(e, "This recording", first=True)
+        menu_button(e, "Excel…", run_e(self._export_excel))
+        menu_button(e, "Prism…", run_e(self._export_prism))
+        menu_button(e, "PDF report…", run_e(self._export_pdf_report))
+        menu_separator(e)
+        menu_button(e, "Choose what goes in (Report tab)", run_e(self._open_report_tab))
+
     def _open_log_folder(self: ECGApp) -> None:
         """The folder of the log file (ecg.logging_setup): what to send with a
         bug report."""
@@ -234,6 +246,13 @@ class HeaderMenusMixin:
 
     def _toggle_more_menu(self: ECGApp) -> None:
         self.more_menu.toggle(self.btn_more_menu)
+
+    def _toggle_export_menu(self: ECGApp) -> None:
+        self.export_menu.toggle(self.btn_toolbar_export)
+
+    def _open_report_tab(self: ECGApp) -> None:
+        from ecg.ui.tab_keys import TAB_REPORT
+        self.tabs.set(TAB_REPORT)
 
     def _toggle_recent_menu(self: ECGApp) -> None:
         self.recent_menu.toggle(self.btn_recent)

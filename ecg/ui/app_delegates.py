@@ -1055,8 +1055,13 @@ class DelegatesMixin:
         self.plot_ctrl.reset_kpis()
 
     def _show_export(self: ECGApp) -> None:
-        """The header's Export…: the Report tab, where the choices and formats are."""
-        self.tabs.set(TAB_REPORT)
+        """The header's Export…: a menu of the recording's exports (Excel,
+        Prism, PDF) and the Report tab, where what goes in is chosen."""
+        menu = getattr(self, "export_menu", None)
+        if menu is None:
+            self.tabs.set(TAB_REPORT)
+            return
+        self._toggle_export_menu()
 
     def _update_kpis(self: ECGApp) -> None:
         self.plot_ctrl.update_kpis()

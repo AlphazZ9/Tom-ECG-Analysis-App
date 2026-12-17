@@ -107,7 +107,7 @@ class TabEventsMixin:
 
         ctk.CTkButton(
             bar,
-            text="Copy for Excel",
+            text="Copy table",
             command=self._copy_arrhythmia_tsv,
             **button_style("secondary"),
         ).pack(side="right")

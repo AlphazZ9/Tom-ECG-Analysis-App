@@ -289,7 +289,7 @@ class TabHrvMixin:
         hdr, sec = self._rhythm_section(page, row, "RR distribution (valid intervals)")
         ctk.CTkButton(
             hdr,
-            text="Copy for Excel",
+            text="Copy table",
             width=140,
             command=lambda: self._copy_tsv(self.txt_rr),
             **button_style("secondary"),
@@ -319,7 +319,7 @@ class TabHrvMixin:
             ctk.CTkLabel(head, text=title, font=FONT_SMALL, text_color=MUTED).pack(side="left")
             ctk.CTkButton(
                 head,
-                text="Copy for Excel",
+                text="Copy table",
                 width=120,
                 command=lambda a=attr: self._copy_tsv(getattr(self, a)),
                 **button_style("secondary"),

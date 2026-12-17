@@ -231,7 +231,7 @@ def test_group_prism_leaves_out_the_rows_left_out_and_pairs(root, tmp_path, monk
                                 "by": gc.BY_NONE, "pairs": gc.PAIRS_ALL})
     out = tmp_path / "pairs.pzfx"
     monkeypatch.setattr(tg.filedialog, "asksaveasfilename", lambda *a, **k: str(out))
-    _button(frame, "Prism… (new file / template)").invoke()
+    _button(frame, "Prism…").invoke()
     menus[-1]()
     got = pt.read_tables(str(out))
     t1, t2 = f"{SEG_HR} · Post 1 vs Pre 1", f"{SEG_HR} · Post 5 vs Pre 5"
@@ -268,7 +268,7 @@ def test_all_vs_reference_and_percent_in_the_tab(root, tmp_path, monkeypatch):
     assert pct_box.cget("state") == "normal" and pct_box.get()
     out = tmp_path / "ref.pzfx"
     monkeypatch.setattr(tg.filedialog, "asksaveasfilename", lambda *a, **k: str(out))
-    _button(frame, "Prism… (new file / template)").invoke()
+    _button(frame, "Prism…").invoke()
     menus[-1]()
     got = pt.read_tables(str(out))
     assert list(got[f"{HR} · Control"]["columns"]) == ["Pre Stim", "Stim", "Post Stim"]
