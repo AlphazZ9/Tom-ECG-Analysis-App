@@ -17,7 +17,7 @@ import customtkinter as ctk  # type: ignore[import-untyped]
 
 from ecg.ui.freshness import COMPUTING, NOT_COMPUTED, OUT_OF_DATE, UP_TO_DATE
 from ecg.ui.theme import (
-    THEME, PANEL, BG, BORDER, TEXT, MUTED, BLUE, GREEN, ORANGE, ACCENT_TEXT, TAB_H,
+    THEME, PANEL, BG, BORDER, BORDER2, TEXT, MUTED, BLUE, GREEN, ORANGE, ACCENT_TEXT, STRIP_BG, TAB_H,
     SPACE_XS, SPACE_S, SPACE_M, FONT_BODY, FONT_CARD_TITLE, FONT_HINT,
 )
 
@@ -35,6 +35,9 @@ HEAD_GAP = 4
 HEAD_PAD_TIGHT = 10
 # ... and when even that is too wide (nine tabs on a 1280 px screen).
 HEAD_PAD_MIN = 6
+# Room each side of the rule that sets a tab apart (add(apart=True)): the
+# rule and its margins belong to no head.
+APART_MARGIN = 12
 
 
 def state_color(state: str) -> str:
@@ -110,13 +113,23 @@ class TabBar(ctk.CTkFrame):
 
     # ── CTkTabview API ───────────────────────────────────────────────────
 
-    def add(self, name: str) -> ctk.CTkFrame:
+    def add(self, name: str, apart: bool = False) -> ctk.CTkFrame:
+        """A tab head at the end of the row. *apart*: a tab that does not work
+        on the recording open (Group): a vertical rule sets it off from the
+        heads before it, and its head stands on a tinted ground."""
         if name in self._frames:
             raise ValueError(f"tab {name!r} already exists")
         self._frames[name] = ctk.CTkFrame(self._body, fg_color=BG, corner_radius=0)
 
-        gap = 0 if not self._heads else HEAD_GAP
-        head = ctk.CTkFrame(self._bar, fg_color="transparent", corner_radius=0)
+        rule = None
+        if apart and self._heads:
+            # A plain tk.Frame: a CTkFrame 1 px wide draws nothing.
+            rule = tk.Frame(self._bar, width=1, bg=BORDER2, highlightthickness=0, bd=0)
+            rule.pack(side="left", fill="y", pady=SPACE_S, padx=APART_MARGIN)
+        gap = 0 if not self._heads or apart else HEAD_GAP
+        ground = STRIP_BG if apart else PANEL
+        head = ctk.CTkFrame(self._bar, fg_color=ground if apart else "transparent",
+                            corner_radius=0)
         head.pack(side="left", fill="y", padx=(HEAD_PAD if not self._heads else 0, 0))
         row = ctk.CTkFrame(head, fg_color="transparent", corner_radius=0)
         row.pack(side="top", fill="both", expand=True, padx=(gap + HEAD_PAD, HEAD_PAD))
@@ -149,11 +162,12 @@ class TabBar(ctk.CTkFrame):
             label.configure(width=int(math.ceil(drawn / scale)) + 2)
         # width=1: a CTkFrame otherwise holds its parent at 200 px. The
         # underline starts after the gap, as when the gap sat between heads.
-        line = ctk.CTkFrame(head, width=1, height=3, fg_color=PANEL, corner_radius=0)
+        line = ctk.CTkFrame(head, width=1, height=3, fg_color=ground, corner_radius=0)
         line.pack(side="bottom", fill="x", padx=(gap, 0))
         self._heads[name] = {"head": head, "row": row, "gap": gap,
                              "glyph": glyph, "label": label, "line": line,
-                             "state": NOT_COMPUTED, "reasons": ()}
+                             "state": NOT_COMPUTED, "reasons": (),
+                             "apart": bool(apart), "ground": ground, "rule": rule}
         self._bind_head(name)
         if self._current is None:
             self.set(name)
@@ -170,6 +184,10 @@ class TabBar(ctk.CTkFrame):
 
     def names(self) -> "list[str]":
         return list(self._frames)
+
+    def is_apart(self, name: str) -> bool:
+        """Whether the tab was added apart (a rule before it)."""
+        return bool(self._heads[name]["apart"])
 
     def set(self, name: str) -> None:
         self._select(name, feedback=False)
@@ -259,7 +277,8 @@ class TabBar(ctk.CTkFrame):
                 return
             n = len(self._heads)
             content = sum(h["head"].winfo_reqwidth() for h in self._heads.values()) \
-                - 2 * n * self._head_pad + HEAD_PAD
+                - 2 * n * self._head_pad + HEAD_PAD \
+                + sum(1 + 2 * APART_MARGIN for h in self._heads.values() if h["rule"] is not None)
             glyphs = sum(g.winfo_reqwidth() + SPACE_S + SPACE_XS for g, _t in self._legend) + 24
             texts = sum(t.winfo_reqwidth() for _g, t in self._legend)
 
@@ -353,4 +372,4 @@ class TabBar(ctk.CTkFrame):
         head = self._heads[name]
         head["label"].configure(font=FONT_CARD_TITLE if selected else FONT_BODY,
                                 text_color=ACCENT_TEXT if selected else TEXT)
-        head["line"].configure(fg_color=BLUE if selected else PANEL)
+        head["line"].configure(fg_color=BLUE if selected else head["ground"])

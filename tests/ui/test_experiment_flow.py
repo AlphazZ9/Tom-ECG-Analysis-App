@@ -145,3 +145,38 @@ def test_experiment_asked_at_open_kept_by_the_session_and_grouped(
     sheets, added, _skipped = tg.project_sheets("Opto BNST")
     assert added == ["1100"]
     assert list(gd.animals_frame(sheets)["subject"].astype(str)) == ["1100"]
+
+
+def test_rename_and_delete_in_the_dialog(monkeypatch):
+    import tkinter as tk
+    from tkinter import messagebox
+
+    import customtkinter as ctk
+    from ecg.ui.experiment_dialog import NONE, ExperimentDialog
+    ex.create("Opto", "2026-12-16")
+    ex.create("Pilot", "")
+    try:
+        root = ctk.CTk()
+    except tk.TclError:
+        pytest.skip("no display")
+    got: "list" = []
+    try:
+        d = ExperimentDialog(root, "a.smr", "Opto", on_choose=got.append,
+                             on_rename=lambda o, n: got.append(("renamed", o, n)))
+        root.update()
+        assert d._var.get() == "Opto"
+        d._edit(d._rows["Opto"], d._exps["Opto"])
+        ent_n, ent_d, ok = d._editing
+        ent_n.delete(0, "end")
+        ent_n.insert(0, "Opto BNST")
+        ok()
+        assert got == [("renamed", "Opto", "Opto BNST")]
+        assert d._var.get() == "Opto BNST"                     # still the one picked
+        assert [e.name for e in ex.known()] == ["Pilot", "Opto BNST"]
+        monkeypatch.setattr(messagebox, "askyesno", lambda *a, **k: True)
+        d._delete(d._exps["Opto BNST"])
+        assert list(d._exps) == ["Pilot"] and d._var.get() == NONE
+        d._ok()
+        assert got[-1] is None                                  # no experiment
+    finally:
+        root.destroy()

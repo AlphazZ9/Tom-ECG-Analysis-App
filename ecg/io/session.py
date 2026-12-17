@@ -123,6 +123,33 @@ def save_session(filepath: str, state: dict) -> Path:
     return out_path
 
 
+def set_project_in_session_file(path: "str | Path", old: str, new: str) -> bool:
+    """The saved Project (Recording sheet) of the session file *path* set to
+    *new* when it is *old* (case and spaces ignored); written atomically,
+    nothing else changed. True when changed."""
+    sp = Path(path)
+    try:
+        with open(sp, "r", encoding="utf-8") as fh:
+            payload = json.load(fh)
+        fields = (payload.get("state") or {}).get("recording_fields")
+        if not isinstance(fields, dict):
+            return False
+        cur = str(fields.get("project_name") or "")
+        if cur.strip().casefold() != str(old or "").strip().casefold():
+            return False
+        fields["project_name"] = new
+        tmp = sp.with_suffix(sp.suffix + ".tmp")
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, indent=2, ensure_ascii=False)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, sp)
+        return True
+    except (OSError, ValueError, AttributeError) as exc:
+        log.warning("session project not renamed (%s)", type(exc).__name__)
+        return False
+
+
 def load_session(filepath: str) -> "Optional[dict]":
     """Load a previously-saved session for *filepath*, or return None.
 

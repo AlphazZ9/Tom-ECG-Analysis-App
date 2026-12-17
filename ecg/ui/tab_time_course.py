@@ -29,7 +29,7 @@ from ecg.ui.plots import CanvasSlot
 from ecg.ui.popover import help_button
 from ecg.ui.tab_keys import (
     MODE_AUTONOMIC, MODE_EPOCHS, MODE_EVENT_LOCKED, MODE_MODULES, MODE_SLIDING,
-    TAB_BREATHING, TAB_COMPARE, TAB_REPORT, TAB_TIME_COURSE, TIME_COURSE_MODES, time_course_mode,
+    TAB_BREATHING, TAB_COMPARE, TAB_GROUP, TAB_REPORT, TAB_TIME_COURSE, TIME_COURSE_MODES, time_course_mode,
 )
 from ecg.ui.theme import (
     THEME, PANEL, CARD, BORDER, BORDER2, TEXT, MUTED, BLUE, ORANGE,
@@ -179,6 +179,10 @@ class TabTimeCourseMixin:
             self._refresh_report()
         elif self.tabs.get() == TAB_BREATHING:
             self._breathing_on_open()
+        elif self.tabs.get() == TAB_GROUP:
+            on_open = getattr(self, "_grouptab_on_open", None)
+            if on_open is not None:
+                on_open()
 
     def _flush_shown_slots(self: ECGApp) -> None:
         for slot in list(getattr(self, "_slots", {}).values()):

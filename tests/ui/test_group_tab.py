@@ -208,6 +208,8 @@ def test_add_open_asks_where_when_the_remembered_table_did_not_open(root, tmp_pa
     monkeypatch.setattr(tg.filedialog, "asksaveasfilename",
                         lambda *a, **k: asked.append(k) or "")
     app, frame = _page(root, {"path": str(gone)})
+    app.signal = NS(raw=np.zeros(3), filtered=None, filepath="/data/243.smr")
+    app._grouptab_on_open()
     app._add_open_recording_to_group_table = lambda *a, **k: pytest.fail("written")
     _button(frame, "Add open recording…").invoke()
     assert asked and not gone.exists()
@@ -248,7 +250,7 @@ def test_all_vs_reference_and_percent_in_the_tab(root, tmp_path, monkeypatch):
     from tests.io.test_group_segments_vs_reference import HR, _table as _ref_table
     monkeypatch.setattr(pt, "PREFS_PATH", tmp_path / "prism.json")
     menus = []
-    monkeypatch.setattr(cs, "prism_menu", lambda parent, button, new, fill: menus.append(new))
+    monkeypatch.setattr(cs, "prism_menu", lambda parent, button, new, fill, **_k: menus.append(new))
     path = tmp_path / "g.xlsx"
     sh, an = _ref_table(path)
     gd.save_animals(str(path), an)
@@ -541,6 +543,8 @@ def test_the_added_message_is_cleared_by_the_next_user_run(root, tmp_path, monke
     app, frame = _page(root, {"path": "", "analysis": gc.AN_WHOLE, "by": gc.BY_NONE})
     app._add_open_recording_to_group_table = (
         lambda path, **k: TabGroupMixin._add_open_recording_to_group_table(rec, path, **k))
+    app.signal = NS(raw=np.zeros(3), filtered=None, filepath=rec.signal.filepath)
+    app._grouptab_on_open()
     _button(frame, "Add open recording…").invoke()
     assert any("added to g.xlsx" in t for t in _labels(frame, "✓"))
     seg = next(w for w in _walk(frame) if isinstance(w, PillGroup)
@@ -590,3 +594,102 @@ def test_the_session_review_lists_every_recording(root):
     assert any(t.startswith("⚠  no Compare segments") for t in texts)
     assert any("beyond the analysed beats" in t for t in texts)
     win.destroy()
+
+
+# ── the tab needs no recording open, and says so ──
+
+def _label_text(frame) -> str:
+    return "\n".join(w.cget("text") for w in _walk(frame) if isinstance(w, ctk.CTkLabel))
+
+
+def test_the_page_says_no_recording_is_needed(root, tmp_path):
+    p = _table(tmp_path)
+    app, frame = _page(root, {"path": p, "analysis": gc.AN_WHOLE, "by": gc.BY_GROUP})
+    text = _label_text(frame)
+    assert "ACROSS RECORDINGS" in text and tg.GROUP_INTRO in text
+    assert tg.recording_line("") in text
+    # the whole group analysis runs with no recording open ...
+    assert "Control" in _results_text(frame) and not root.errors
+    # ... and only Add open recording… waits for one
+    assert _button(frame, "Add open recording…").cget("state") == "disabled"
+    for b in ("Open Excel…", "From an experiment…"):
+        assert _button(frame, b).cget("state") == "normal"
+
+
+def test_a_recording_opened_while_the_tab_is_shown_is_followed(root, tmp_path):
+    app, frame = _page(root, {"path": ""})
+    app.signal = NS(raw=None, filtered=None, filepath="")
+    TabGroupMixin._refresh_group_recording(app)
+    assert _button(frame, "Add open recording…").cget("state") == "disabled"
+    app.signal = NS(raw=np.zeros(3), filtered=None, filepath="/data/15 - STIM OPTO NA.smr")
+    TabGroupMixin._refresh_group_recording(app)
+    frame.update()
+    assert _button(frame, "Add open recording…").cget("state") == "normal"
+    assert tg.recording_line("15 - STIM OPTO NA.smr") in _label_text(frame)
+
+
+# ── recordings chosen one by one, and the segment files of each mouse ──
+
+def test_recordings_chosen_one_by_one_make_a_group(root, tmp_path, sessions, monkeypatch):
+    """Choose recordings…: ticked saved sessions, whatever their experiment,
+    make a group in memory; chosen again later, they join the table open."""
+    rows = {"rows": [["Pre", 40, 100], ["Post", 100, 160]], "stim": "100", "run": None}
+    a = _saved(tmp_path, "a 1146.smr", "1146", "F", "BNST", compare=rows)
+    b = _saved(tmp_path, "b 206.smr", "206", "M", "Other", compare=rows)
+    _saved(tmp_path, "c 300.smr", "300", "M", "BNST")
+    from ecg.io.group_sessions import AS_SAVED
+    offered = []
+
+    def _ask(parent, recs, configs):
+        offered.append(sorted(os.path.basename(r["filepath"]) for r in recs))
+        return [str(a)], AS_SAVED
+    monkeypatch.setattr(tg, "ask_recordings", _ask)
+    monkeypatch.setattr(tg, "show_session_review", lambda *a, **k: None)
+    app, frame = _page(root, {"analysis": gc.AN_SEGMENTS, "by": gc.BY_SEX})
+    _button(frame, "Choose recordings…").invoke()
+    assert offered == [["a 1146.smr", "b 206.smr", "c 300.smr"]]
+    st = app._grouptab_state
+    assert st["path"] == "" and not list(tmp_path.glob("*.xlsx"))
+    sheets = st["mem_sheets"]
+    assert list(gd.animals_frame(sheets)["subject"]) == ["1146"]
+    monkeypatch.setattr(tg, "ask_recordings", lambda parent, recs, configs: ([str(b)], AS_SAVED))
+    _button(frame, "Choose recordings…").invoke()
+    sheets = st["mem_sheets"]
+    assert sorted(gd.animals_frame(sheets)["subject"]) == ["1146", "206"]
+    assert len(sheets[gd.SHEET_SEGMENTS]) == 2
+    assert not root.errors
+
+
+def test_segment_files_of_each_mouse_fill_the_group_sheet(root, tmp_path, monkeypatch):
+    import copy
+    from ecg.io import segment_export as se
+    from tests.io.test_segment_export import _result
+    res = _result(2)
+    paths = []
+    for i, (subject, dt, extra) in enumerate((("M1", 0.0, 0.0), ("M2", 500.0, 0.0),
+                                               ("M3", 0.0, 90.0))):
+        r = copy.deepcopy(res)
+        for s in r.segs:
+            s["t_lo"] += dt
+            s["t_hi"] += dt
+        r.segs[1]["t_hi"] += extra
+        r.subject, r.filepath = subject, f"D:/x/{subject}.mat"
+        p = tmp_path / f"{subject} - segments.xlsx"
+        se.write_xlsx(r, str(p))
+        paths.append(str(p))
+    shown = []
+    monkeypatch.setattr(tg.filedialog, "askopenfilenames", lambda *a, **k: tuple(paths))
+    monkeypatch.setattr(tg, "show_session_review", lambda p, t, rv: shown.append(rv))
+    app, frame = _page(root, {"analysis": gc.AN_SEGMENTS, "by": gc.BY_NONE})
+    _button(frame, "Add segment files…").invoke()
+    sheets = app._grouptab_state["mem_sheets"]
+    seg = sheets[gd.SHEET_SEGMENTS]
+    assert list(seg["subject"]) == ["M1", "M2", "M3"]
+    assert "Mean HR (bpm) After" in seg.columns
+    # M3's After is 90 s longer: said, but added all the same
+    (rv,) = shown
+    assert [bool(r["notes"]) for r in rv] == [False, False, True]
+    assert any("1 with other windows" in str(w.cget("text")) for w in _walk(frame)
+               if isinstance(w, ctk.CTkLabel))
+    # the whole group analysis runs on them, with no recording open
+    assert "Before" in _results_text(frame) and not root.errors

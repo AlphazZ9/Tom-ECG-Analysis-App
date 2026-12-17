@@ -113,6 +113,67 @@ def create(name: str, day: str, path: "Optional[Path]" = None) -> Experiment:
     return exp
 
 
+def _store(exps: "list[Experiment]", path: "Optional[Path]" = None) -> None:
+    d = _read_registry(path)
+    d["experiments"] = [{"name": e.name, "date": e.date} for e in exps]
+    d.pop("folders", None)
+    _write_registry(d, path)
+
+
+def rename(old: str, name: str, day: "Optional[str]" = None,
+           path: "Optional[Path]" = None) -> Experiment:
+    """Experiment *old* renamed *name* (and dated *day* when given), at its
+    place in the list; its saved recordings follow: the registry and each
+    session's Project. ValueError without a name, when *old* is not in the
+    list, or when another experiment is called *name*."""
+    name = str(name or "").strip()
+    if not name:
+        raise ValueError("Give the experiment a name.")
+    exps = known(path)
+    i = next((k for k, e in enumerate(exps) if _same(e.name, old)), None)
+    if i is None:
+        raise ValueError(f"No experiment “{old}”.")
+    if any(_same(e.name, name) for k, e in enumerate(exps) if k != i):
+        raise ValueError(f"The experiment “{name}” already exists.")
+    was = exps[i]
+    new = Experiment(name, was.date if day is None else str(day).strip())
+    exps[i] = new
+    _store(exps, path)
+    if was.name != new.name:
+        _rename_recordings(was.name, new.name)
+    return new
+
+
+def _rename_recordings(old: str, new: str) -> int:
+    """The saved recordings of *old* put in *new* (registry and sessions)."""
+    from ecg.io import db
+    from ecg.io.session import set_project_in_session_file
+    n = 0
+    for sp in db.rename_project(old, new):
+        n += bool(set_project_in_session_file(sp, old, new))
+    return n
+
+
+def delete(name: str, path: "Optional[Path]" = None) -> bool:
+    """Experiment *name* taken out of the list. Its recordings keep their
+    sessions and their Project (nothing is deleted): pick or create the
+    experiment again to find them. True when it was in the list."""
+    exps = known(path)
+    keep = [e for e in exps if not _same(e.name, name)]
+    if len(keep) == len(exps):
+        return False
+    _store(keep, path)
+    return True
+
+
+def recordings_of(name: str) -> int:
+    """How many saved recordings belong to experiment *name*."""
+    from ecg.io import db
+    key = str(name or "").strip().casefold()
+    return sum(len(db.project_recordings(p)) for p in db.project_names()
+               if p.strip().casefold() == key)
+
+
 def find(name: str, path: "Optional[Path]" = None) -> "Optional[Experiment]":
     """The known experiment called *name* (the recording's Project)."""
     name = str(name or "").strip()
