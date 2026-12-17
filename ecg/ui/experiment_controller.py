@@ -149,14 +149,14 @@ def write_files(app: Any, folder: "Optional[str]" = None) -> "list[str]":
                 app.export_ctrl.write_excel(tmp)
             written.append(str(xlsx))
         except Exception as exc:
-            log.warning("results: %s not written: %s", xlsx, exc)
+            log.warning("results: mouse Excel file not written (%s)", type(exc).__name__)
             failed.append(xlsx.name)
         try:
             with replacing(str(pzfx)) as tmp:
                 app.export_ctrl.write_prism(tmp, subject or stem)
             written.append(str(pzfx))
         except Exception as exc:
-            log.warning("results: %s not written: %s", pzfx, exc)
+            log.warning("results: mouse Prism file not written (%s)", type(exc).__name__)
             failed.append(pzfx.name)
     comparison = getattr(app, "_current_comparison", lambda: None)()
     seg_name = None
@@ -169,7 +169,7 @@ def write_files(app: Any, folder: "Optional[str]" = None) -> "list[str]":
         try:
             written += ex.write_tables(exp, subject, sex, filepath, lines, seg_name)
         except Exception as exc:
-            log.warning("experiment: group files not written: %s", exc)
+            log.warning("experiment: group files not written (%s)", type(exc).__name__)
             failed.append("group / segments (close them in Excel)")
     where = f"experiment {exp.name}" if exp is not None else os.path.basename(root) or root
     names = ", ".join(os.path.relpath(p, root) for p in written)
@@ -208,7 +208,7 @@ def _write_mouse_segments(app: Any, mdir: Path, subject: str, sex: str,
                 write(comparison, tmp, exported_at=stamp)
             written.append(str(path))
         except Exception as exc:
-            log.warning("experiment: %s not written: %s", path, exc)
+            log.warning("results: comparison %s file not written (%s)", ext, type(exc).__name__)
             failed.append(path.name)
     return written, failed
 
