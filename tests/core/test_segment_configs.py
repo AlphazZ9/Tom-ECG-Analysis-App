@@ -169,3 +169,10 @@ def test_stim_choices_list_a_stim_once():
     assert sp.find_stim(sp.StimRule("annotation", "STIM SUB (2 markers)", 2),
                         [{"t_start": 1800.3, "label": "STIM SUB (2 markers)"},
                          {"t_start": 2000.0, "label": "STIM SUB (2 markers)"}], mk) == 2000.0
+
+
+def test_stim_choices_keep_an_annotation_of_one_marker_code():
+    mk = {"Keyboard": [100.0, 200.0]}
+    anns = [{"t_start": 200.0, "label": "Keyboard '2'"}]
+    ch = sp.stim_choices(anns, mk)
+    assert [c[0] for c in ch] == ["Annotation  Keyboard '2'  200.0 s", "Keyboard  100.0 s"]
