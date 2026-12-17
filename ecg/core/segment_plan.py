@@ -320,29 +320,53 @@ def describe_rule(rule: StimRule) -> str:
     return f"the {_ordinal(rule.nth)} train of marker {rule.name}"
 
 
+SAME_STIM_S = 0.5     # an annotation this close to a marker train's onset is that train
+
+
+def _auto_label(label: str, channel: str) -> bool:
+    """*label* is the one Annotations > Suggest from channels… gives a train
+    of *channel*: the channel's name, then its code and/or "(n markers…)"."""
+    lb, ch = _norm_label(label), _norm_label(channel)
+    return lb == ch or lb.startswith(ch + " (") or lb.startswith(ch + " '")
+
+
 def stim_choices(annotations: "Iterable[dict]", markers: "dict[str, Sequence[float]]",
                  max_n: int = 50, gap_s: float = 1.0
                  ) -> "list[tuple[str, float, StimRule]]":
     """The entries of the "Stim from" picker: (text, time, rule), the
     annotations first (each occurrence of a label: “Stim #2  1803.0 s”),
-    then the Spike2 marker trains (marker_choices); *max_n* at most."""
+    then the Spike2 marker trains (marker_choices); *max_n* at most.
+
+    A stim is listed once: an annotation made from a marker train (its
+    label the channel's, as Suggest from channels… writes it, and its start
+    at the train's onset) is left out for that train, found by the marker
+    channel in the next recording too; an annotation the user named
+    otherwise (“Stim”) stays, and the train at its start is left out."""
+    chans = [(str(name), marker_onsets(ts, gap_s)) for name, ts in (markers or {}).items()]
+    chans = [(n, o) for n, o in chans if o]
+    dropped_trains: "set[tuple[str, int]]" = set()
     out: "list[tuple[str, float, StimRule]]" = []
     for occ in annotation_onsets(annotations).values():
         name = occ[0][0]
         for i, (_lb, t) in enumerate(occ, 1):
+            same = [(ch, k) for ch, onsets in chans for k, (t0, _n) in enumerate(onsets, 1)
+                    if abs(t0 - t) <= SAME_STIM_S]
+            if any(_auto_label(name, ch) for ch, _k in same):
+                continue                    # the marker entry stands for it
+            dropped_trains.update(same)
             num = f" #{i}" if len(occ) > 1 else ""
             out.append((f"Annotation  {name}{num}  {t:.1f} s", t,
                         StimRule("annotation", name, i)))
     out.sort(key=lambda x: x[1])
-    chans = [(name, marker_onsets(ts, gap_s)) for name, ts in (markers or {}).items()]
-    chans = [(n, o) for n, o in chans if o]
     room = max_n - len(out)
     if chans and room > 0:
         per = max(1, room // len(chans))
         for name, onsets in chans:
-            for i, (t, n) in enumerate(onsets[:per], 1):
+            kept = [(i, t, n) for i, (t, n) in enumerate(onsets, 1)
+                    if (name, i) not in dropped_trains]
+            for i, t, n in kept[:per]:
                 extra = f"  ×{n}" if n > 1 else ""
-                out.append((f"{name}  {t:.1f} s{extra}", t, StimRule("marker", str(name), i)))
+                out.append((f"{name}  {t:.1f} s{extra}", t, StimRule("marker", name, i)))
     return out[:max_n]
 
 

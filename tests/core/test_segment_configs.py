@@ -146,3 +146,26 @@ def test_a_configuration_keeps_its_stim_rule(tmp_path):
     path.write_text(json.dumps(data), encoding="utf-8")
     ts = {t.name: t for t in sp.user_templates(path)}
     assert ts["c"].stim is None and ts["d"].stim is None and len(ts["c"].windows) == 2
+
+
+def test_stim_choices_list_a_stim_once():
+    # Annotations made by Suggest from channels… from the STIM SUB markers:
+    # the marker entries stand for them (found by channel in the next file).
+    mk = {"STIM SUB": [1800.3, 1800.35, 1936.3, 2000.0, 2000.05]}
+    anns = [{"t_start": 1800.3, "label": "STIM SUB (2 markers)"},
+            {"t_start": 1936.3, "label": "STIM SUB"},
+            {"t_start": 2000.0, "label": "STIM SUB (2 markers)"}]
+    ch = sp.stim_choices(anns, mk)
+    assert [c[0] for c in ch] == ["STIM SUB  1800.3 s  ×2", "STIM SUB  1936.3 s",
+                                  "STIM SUB  2000.0 s  ×2"]
+    assert ch[2][2] == sp.StimRule("marker", "STIM SUB", 3)
+    # An annotation named by the user stays; the train at its start goes.
+    anns = [{"t_start": 1936.3, "label": "Stim"}]
+    ch = sp.stim_choices(anns, mk)
+    assert [c[0] for c in ch] == ["Annotation  Stim  1936.3 s", "STIM SUB  1800.3 s  ×2",
+                                  "STIM SUB  2000.0 s  ×2"]
+    assert ch[2][2] == sp.StimRule("marker", "STIM SUB", 3)
+    # Saved annotation rules are still found.
+    assert sp.find_stim(sp.StimRule("annotation", "STIM SUB (2 markers)", 2),
+                        [{"t_start": 1800.3, "label": "STIM SUB (2 markers)"},
+                         {"t_start": 2000.0, "label": "STIM SUB (2 markers)"}], mk) == 2000.0
