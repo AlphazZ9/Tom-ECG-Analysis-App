@@ -325,9 +325,11 @@ SAME_STIM_S = 0.5     # an annotation this close to a marker train's onset is th
 
 def _auto_label(label: str, channel: str) -> bool:
     """*label* is the one Annotations > Suggest from channels… gives a train
-    of *channel*: the channel's name, then its code and/or "(n markers…)"."""
+    of *channel*: the channel's name, alone or with "(n markers…)". One with
+    a marker code (“Keyboard '1'”) is not: the channel's trains mix its
+    codes, so that annotation names the stim better and is kept."""
     lb, ch = _norm_label(label), _norm_label(channel)
-    return lb == ch or lb.startswith(ch + " (") or lb.startswith(ch + " '")
+    return lb == ch or lb.startswith(ch + " (")
 
 
 def stim_choices(annotations: "Iterable[dict]", markers: "dict[str, Sequence[float]]",
