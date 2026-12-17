@@ -442,7 +442,10 @@ class PlotController:
             else:
                 ax.plot(rr[0], rr[1], color=PLOT["signal"], lw=0.8, zorder=2)
                 # On a panel-coloured backing: it was written over the trace.
-                ax.text(0.004, 0.94, f"RR · whole recording · {rr[2]:.0f}–{rr[3]:.0f} ms",
+                # The RR range itself (not the axis limits, which pad it and
+                # can go below 0 ms).
+                _lo, _hi = np.nanmin(rr[1]), np.nanmax(rr[1])
+                ax.text(0.004, 0.94, f"RR · whole recording · {_lo:.0f}–{_hi:.0f} ms",
                         transform=ax.transAxes, ha="left", va="top", fontsize=7,
                         color=PLOT["muted"], zorder=8,
                         bbox=dict(boxstyle="round,pad=0.2", fc=PLOT["axes"], ec="none",

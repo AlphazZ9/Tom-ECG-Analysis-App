@@ -14,7 +14,7 @@ import customtkinter as ctk  # type: ignore[import-untyped]
 import tkinter as tk
 from ecg.ui.theme import (
     BG, TEXT, MUTED, LIGHT, PLOT, ORANGE, GREEN, RED, SPACE_XS, SPACE_S, SPACE_M, SPACE_L,
-    FONT_LABEL, FONT_SMALL, FONT_MONO, FONT_HINT, FONT_CARD_TITLE,
+    FONT_LABEL, FONT_SMALL, FONT_HINT, FONT_CARD_TITLE,
     FONT_KPI_LABEL, FONT_SUBSECTION,
 )
 from ecg.ui.theme import (
@@ -234,7 +234,7 @@ class TabDetectionMixin:
         readout_chip = self._toolbar_chip(nav)
         readout_chip.pack(side="right", padx=(SPACE_S, 0))
         self.lbl_sig_duration = ctk.CTkLabel(
-            readout_chip, text="", font=FONT_MONO, text_color=MUTED, anchor="w")
+            readout_chip, text="", font=FONT_SMALL, text_color=MUTED, anchor="w")
         self.lbl_sig_duration.pack(side="left", padx=SPACE_S)  # type: ignore[union-attr]
 
         # Separator

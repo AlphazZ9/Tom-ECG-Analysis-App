@@ -72,6 +72,19 @@ def renamed(app: Any, old: str, new: str) -> None:
         unsaved.mark_saved(app)               # its session file says *new* already
 
 
+def should_ask(app: Any, path: str) -> bool:
+    """True when opening *path* will ask for its experiment (not yet asked
+    for this file)."""
+    return getattr(app, "_experiment_asked_for", None) != path
+
+
+def chosen_at_open(app: Any, path: str, choice: str) -> None:
+    """The experiment chosen in the channel window (ecg.ui.channel_dialog):
+    an experiment's name, EXP_NONE or EXP_NEW. Applied by after_open once the
+    file is loaded, unless its saved session names one."""
+    app._experiment_choice_at_open = (path, choice)
+
+
 def after_open(app: Any, project: "Optional[str]" = None) -> None:
     """A recording was opened (*project*: the one its restored session holds).
     Its experiment, when the session names a known one; else asked, once per
@@ -94,4 +107,17 @@ def after_open(app: Any, project: "Optional[str]" = None) -> None:
     if getattr(app, "_experiment_asked_for", None) == fp:
         return
     app._experiment_asked_for = fp
+    pending = getattr(app, "_experiment_choice_at_open", None)
+    app._experiment_choice_at_open = None
+    if pending is not None and pending[0] == fp:
+        from ecg.ui.channel_dialog import EXP_NEW, EXP_NONE
+        choice = pending[1]
+        if choice == EXP_NONE:
+            set_experiment(app, None)
+            return
+        if choice != EXP_NEW:
+            exp = ex.find(choice)
+            if exp is not None:
+                set_experiment(app, exp)
+                return
     app.after(50, lambda: ask(app) if getattr(app.signal, "filepath", None) == fp else None)

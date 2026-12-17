@@ -73,7 +73,7 @@ NO_BREATHS = ("No breaths for these segments: open the Breathing tab "
 
 
 _NO_CONFIG = "(no configuration saved)"
-_MARKER_PROMPT = "Stim from ▾"
+_MARKER_PROMPT = "Stim from a marker"
 
 
 def _templates_path() -> "Any":
@@ -1243,9 +1243,19 @@ class CompareSegmentsMixin:
             x_btn.pack(side="left", padx=(0, 2))
             up_b.pack(side="left", padx=(0, 2))
             dn_b.pack(side="left", padx=(0, SPACE_M))
+            # The quality notes wrap in the room left on the row (one long
+            # line used to run off the right edge of the window).
             qc_l = ctk.CTkLabel(f, text="", font=FONT_SMALL, text_color=MUTED, anchor="w",
-                                justify="left")
+                                justify="left", wraplength=480)
             qc_l.pack(side="left", fill="x", expand=True)
+            _wrap = {"w": 480}
+
+            def _rewrap(e, w=qc_l) -> None:
+                want = max(200, e.width - 8)
+                if abs(want - _wrap["w"]) > 4:
+                    _wrap["w"] = want
+                    w.configure(wraplength=want)
+            qc_l.bind("<Configure>", _rewrap)
             r["qc"] = qc_l
 
             def _upd_len(_e=None) -> None:
@@ -1272,7 +1282,13 @@ class CompareSegmentsMixin:
             except ValueError:
                 last_hi, last_d = 0.0, 300.0
             lo = min(max(last_hi, 0.0), dur)
-            _add_row(f"Segment {chr(65 + len(seg_rows))}", lo, min(lo + max(last_d, 1.0), dur))
+            name = f"Segment {chr(65 + len(seg_rows))}"
+            if dur - lo < 1.0:
+                # No room after the last segment (the default two fill the
+                # recording): empty times to type, not an invalid segment.
+                _add_row(name, "", "")
+            else:
+                _add_row(name, lo, min(lo + max(last_d, 1.0), dur))
             _refresh_add_btn()
             _refresh_rows()
 

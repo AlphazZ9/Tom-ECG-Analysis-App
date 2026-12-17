@@ -56,7 +56,7 @@ from ecg.ui.autonomic_view import (
 from ecg.ui.theme import (
     PLOT, CHART, RED, RED_MID, RED_LIGHT, AMBER, BLUE, BLUE_MID,
     GREEN, ORANGE, ORANGE_DEEP,
-    PURPLE, CORAL, NAVY, GRAY_LIGHT, CYAN_BRIGHT, MUTED, TEXT, LIGHT,
+    PURPLE, CORAL, GRAY_LIGHT, CYAN_BRIGHT, MUTED, TEXT, LIGHT,
     CARD, BORDER, BORDER2, NK_AVAILABLE, FONT_SIDEBAR_HDR, FONT_BADGE, FONT_HINT, FONT_SUBSECTION, FONT_KPI_LABEL,
     FONT_SMALL,
     SPACE_XS, SPACE_S, SPACE_L,
@@ -1019,10 +1019,11 @@ class AnalysisController:
                 ax.axvline(ev.t_start, color=c, lw=0.7, ls="--",
                            alpha=0.55, zorder=3)
             if (brady_events or not bl_reliable) and np.isfinite(bl_info["baseline_hr"]):
-                ax.legend(loc="upper right", fontsize=7,
-                          facecolor=PLOT.get("bg",NAVY),
-                          labelcolor=PLOT.get("text",GRAY_LIGHT),
-                          edgecolor=PLOT.get("border","#333"))
+                # Above the plot, on one row: inside it, the legend covered
+                # the right end of the RR series.
+                ax.legend(loc="lower right", bbox_to_anchor=(1.0, 1.0), ncol=4,
+                          fontsize=7, frameon=False, borderaxespad=0.2,
+                          labelcolor=PLOT.get("text", GRAY_LIGHT))
 
         slot.update(draw_rr_timeline)
 

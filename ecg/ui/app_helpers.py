@@ -178,8 +178,8 @@ class HelpersMixin:
         # Detection method reset
         try:
             if self.cb_det_method is not None:
-                self.cb_det_method.set("SG + Derivative (10 kHz)")  # type: ignore[union-attr]
-                self._on_det_method_change("SG + Derivative (10 kHz)")
+                self.cb_det_method.set("SG + Derivative")  # type: ignore[union-attr]
+                self._on_det_method_change("SG + Derivative")
         except Exception as e:
             log.debug("cb_det_method reset failed: %s", e)
 

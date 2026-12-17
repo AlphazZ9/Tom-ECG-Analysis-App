@@ -502,7 +502,7 @@ labels for every animal so the group table lines up.
 
 **Stim at, Stim from and Configuration.** A configuration keeps the rows as
 offsets from the stimulus: type its time in **Stim at (s)**, or pick it in
-**Stim from ▾**, which lists the recording's annotations (each occurrence of
+**Stim from a marker**, which lists the recording's annotations (each occurrence of
 a label: *Stim #1*, *Stim #2*…) and the Spike2 marker trains. **Save as…**
 stores the rows relative to that time. When the time was picked in
 **Stim from**, the configuration also remembers *how* it was found (for

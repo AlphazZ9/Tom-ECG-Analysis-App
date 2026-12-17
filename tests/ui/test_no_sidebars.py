@@ -66,7 +66,7 @@ def _app(**over):
         ent_project_name=_Entry(""), sw_show_raw=_Switch(True), ui=SimpleNamespace(show_raw=True),
         ent_sg_target_fs=_Entry("10000"), ent_channel=_Entry("ECG"), ent_fs=_Entry("1000"),
         ent_t_start=_Entry("0"), ent_t_end=_Entry("0"), sw_artifact=_Switch(False),
-        cb_det_method=_Combo("SG + Derivative (10 kHz)"),
+        cb_det_method=_Combo("SG + Derivative"),
         _on_det_method_change=methods.append, _on_project_name_change=lambda: None)
     for k, v in over.items():
         setattr(app, k, v)
@@ -106,7 +106,7 @@ def test_detection_widgets_are_restored_from_the_saved_keys_only():
                       t_start=5.0, t_end=60.0, artifact_correction=True)
     app, methods = _app()
     SessionController(app).restore_detection_widgets(fp, ())       # older session
-    assert app.cb_det_method.value == "SG + Derivative (10 kHz)" and methods == []
+    assert app.cb_det_method.value == "SG + Derivative" and methods == []
     assert app.ent_channel.text == "ECG" and app.sw_artifact.on is False
 
     SessionController(app).restore_detection_widgets(fp, fp.to_dict().keys())

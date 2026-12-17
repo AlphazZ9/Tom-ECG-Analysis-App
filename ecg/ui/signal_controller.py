@@ -144,8 +144,19 @@ class SignalController:
                     current = ent.get()
                 except Exception:
                     current = ""
-            ChannelChoiceDialog(self.app, name, choices, on_choose=_take,
-                                on_cancel=_cancel, current=current)
+            # The experiment is asked in the same window when the file has
+            # none yet (ecg.ui.experiment_controller): one window, not two.
+            from ecg.io import experiments as ex
+            from ecg.ui import experiment_controller
+            ask_exp = experiment_controller.should_ask(self.app, path)
+            ent_p = getattr(self.app, "ent_project_name", None)
+            ChannelChoiceDialog(
+                self.app, name, choices, on_choose=_take, on_cancel=_cancel,
+                current=current,
+                experiments=ex.known() if ask_exp else None,
+                experiment_current=ent_p.get().strip() if ent_p is not None else "",
+                on_experiment=lambda choice: experiment_controller.chosen_at_open(
+                    self.app, path, choice))
 
         self.app._start_async(
             self.app.btn_preview, "Reading…", f"Reading the channels of {name}…",
