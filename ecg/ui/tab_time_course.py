@@ -609,7 +609,7 @@ class TabTimeCourseMixin:
 
     def _build_time_view_event_locked(self: ECGApp, parent: ctk.CTkFrame) -> None:
         """Per-event 30 s pre / post means of CSI, CPI, HR, D, SD1, SD2 (and LF /
-        HF) around the annotations, the median ± MAD traces, the cohort registry
+        HF) around the annotations, the median ± MAD traces, the calibration registry
         and the way to the Compare segments tab; the ks / kp calibration is on
         the Autonomic part above.
         Logic in EventLockedController, pure helpers in
@@ -729,7 +729,7 @@ class TabTimeCourseMixin:
         bar2.grid(row=3, column=0, sticky="ew")
         btn_save = ctk.CTkButton(
             bar2,
-            text="Save to cohort registry",
+            text="Save for calibration",
             command=self._save_event_locked,
             **button_style("secondary"),
         )
@@ -737,7 +737,7 @@ class TabTimeCourseMixin:
         self._bind_hover_tip(
             btn_save,
             "Store this recording's per-event pre / post / delta values in the "
-            "local registry with the Subject ID, the Project name and the "
+            "local registry with the Subject ID, the Experiment and the "
             "method / window / ks / kp — the cohort the calibration runs on. "
             "With the 'All' filter, this recording's earlier events of the same "
             "method and window are replaced.")

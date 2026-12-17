@@ -188,11 +188,11 @@ class HeaderMenusMixin:
         for seq in ("<FocusOut>", "<Return>"):      # the file chip shows it
             self.ent_subject.bind(seq, lambda _e: self._update_topbar_filename())  # type: ignore[union-attr]
             self.ent_sex.bind(seq, lambda _e: self._normalise_sex_entry())
-        # Project name: a label spanning the whole working session (many
+        # Project name (shown as the Experiment, ecg.ui.experiment_controller): a label spanning the whole working session (many
         # recordings), not per-recording metadata like Subject ID --
         # reset_for_new_file() never touches it, so it survives opening a
         # different recording in the same session.
-        self._sheet_entry(g, 1, 1, "Project", "project_name", "")
+        self._sheet_entry(g, 1, 1, "Experiment", "project_name", "")
         self.ent_project_name.bind("<FocusOut>", self._on_project_name_change)  # type: ignore[union-attr]
         self.ent_project_name.bind("<Return>", self._on_project_name_change)  # type: ignore[union-attr]
         # Crop: what part of the file is read at all (0 = start / end), unlike

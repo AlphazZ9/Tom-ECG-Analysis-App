@@ -1876,7 +1876,7 @@ class CohortTrendsDialog(ctk.CTkToplevel):
         ctk.CTkLabel(
             self, text="Heart rate, SDNN, and RMSSD across every saved "
                       "recording in the registry, ordered by save time and "
-                      "coloured by Project name.",
+                      "coloured by Experiment.",
             font=FONT_SMALL, text_color=MUTED, anchor="w"
         ).pack(fill="x", padx=16, pady=(0, 10))
 
@@ -1978,7 +1978,7 @@ class CalibrationDialog(ctk.CTkToplevel):
     Autonomic > Calibrate ks/kp...), after Candia-Rivera et al.,
     J Physiol 2025.
 
-    Reads the event-locked rows saved to the cohort registry (label and
+    Reads the event-locked rows saved to the calibration registry (label and
     project filters, one method / window configuration at a time), and
     shows, per event or per subject mean: the paired Wilcoxon Z(k) of CSI
     (from ΔD and ΔSD2) and of CPI (from ΔD and ΔSD1) for k = 1..20 with
@@ -2001,7 +2001,7 @@ class CalibrationDialog(ctk.CTkToplevel):
                  config: "Optional[tuple]" = None, project: str = "",
                  on_apply: "Optional[Callable[[float, float], None]]" = None) -> None:
         super().__init__(parent)
-        self.title("Calibrate ks / kp — cohort registry")
+        self.title("Calibrate ks / kp — calibration registry")
         self.geometry("1080x860")
         self.minsize(820, 620)
         self.resizable(True, True)
@@ -2024,7 +2024,7 @@ class CalibrationDialog(ctk.CTkToplevel):
     # ── UI ───────────────────────────────────────────────────────────────
 
     def _build(self, project: str) -> None:
-        ctk.CTkLabel(self, text="Calibrate ks / kp on the cohort registry",
+        ctk.CTkLabel(self, text="Calibrate ks / kp on the calibration registry",
                      font=FONT_BTN_PRIMARY, text_color=TEXT, anchor="w"
                      ).pack(fill="x", padx=16, pady=(14, 2))
         ctk.CTkLabel(
@@ -2112,7 +2112,7 @@ class CalibrationDialog(ctk.CTkToplevel):
         ).pack(side="left", padx=(8, 0))
         ctk.CTkButton(
             bottom,
-            text="Export cohort CSV…",
+            text="Calibration data CSV…",
             command=self._export,
             **button_style("secondary"),
         ).pack(side="left", padx=(8, 0))
@@ -2209,9 +2209,9 @@ class CalibrationDialog(ctk.CTkToplevel):
             label, project = self._filters()
             filt = " matching the filters" if (label or project) else ""
             self._set_text(
-                f"  No valid event-locked row in the cohort registry{filt}.\n\n"
+                f"  No valid event-locked row in the calibration registry{filt}.\n\n"
                 "  For each recording: Time course > Autonomic > Compute, then below it "
-                "Compute event-locked, then Save to cohort registry (with the "
+                "Compute event-locked, then Save for calibration (with the "
                 "Subject ID and Project set in the Recording sheet: click the file name in the header).")
         else:
             self._set_text(calibration_text(cal))

@@ -99,15 +99,15 @@ WITHIN_RECORDING_NOTE = (
     "Within-recording statistics: the events of ONE animal are repeated "
     "measures of that animal, not independent samples of a population: "
     "the Wilcoxon p-values below describe this recording only and are not "
-    "population inference. Save the events to the cohort registry and test "
+    "population inference. Save the events to the calibration registry and test "
     "across animals (Calibrate ks/kp... > Per subject mean).")
 
 # The compact table beside the traces (TabTimeCourseMixin._fill_event_rows).
 EVENT_TABLE_TITLE = "PER EVENT · MEAN BEFORE VS AFTER"
 EVENT_TABLE_COLUMNS = ("Onset", "HR Δ", "CSI pre → post", "CPI pre → post", "Valid")
 EVENT_TABLE_NOTE = (
-    "The events of one animal describe this recording only. Group statistics (Wilcoxon, "
-    "one value per animal) run on the cohort registry.")
+    "The events of one animal describe this recording only: compare animals in the "
+    "Group tab (Event-locked analysis), one value per animal.")
 
 VALIDITY_NOTE = (
     "An event is valid when no other annotation starts inside its pre or "

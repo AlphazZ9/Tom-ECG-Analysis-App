@@ -1002,7 +1002,7 @@ Choose **Event-locked** in the selector of Time course.
    not population inference. **p** is the test's p (exact for small
    samples), **p(z)** the normal p of the z shown (MATLAB `signrank`'s
    approximate p); near 0.05 they can disagree.
-6. **Save to cohort registry.** Fill in **Subject ID** and **Project** in
+6. **Save for calibration.** Fill in **Subject ID** and **Project** in
    the Recording sheet (click the file chip) first: they are stored with
    every event, together with the method, window, ks, kp and pre / post
    windows. **Set the Subject ID for each animal**: the Recording sheet keeps
@@ -1675,7 +1675,7 @@ data for your strain and experimental conditions.
   Report tab. Time course > Autonomic
   results add their own Excel sheets and Prism tables (see
   [Exports](#exports) in the Autonomic section).
-- **Save to cohort registry** (Time course > Event-locked) keeps
+- **Save for calibration** (Time course > Event-locked) keeps
   each recording's per-event autonomic results in the local registry, for
   the cohort calibration of ks / kp.
 - If you're building a training set for the ML R-peak detector, **Add
