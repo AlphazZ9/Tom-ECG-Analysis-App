@@ -1512,7 +1512,7 @@ class TabGroupMixin:
         def _fig_choices(res: "gc.GroupResult") -> None:
             """The view pills (shown when the result has an all-segments
             figure) and the metric list of the figure shown."""
-            has_all = bool(res.figure.get("all_segments"))
+            has_all = _with_all_segments(res)
             if has_all and not seg_view.winfo_manager():
                 seg_view.pack(side="left", padx=(SPACE_M, 0))
             elif not has_all and seg_view.winfo_manager():
@@ -1529,6 +1529,47 @@ class TabGroupMixin:
                     cb_fm.pack(side="right")
             elif cb_fm.winfo_manager():
                 cb_fm.pack_forget()
+
+        def _segment_count() -> int:
+            seg = (data["sheets"] or {}).get(gd.SHEET_SEGMENTS)
+            try:
+                return len(gc.segment_tags(seg)) if seg is not None and len(seg) else 0
+            except Exception:
+                return 0
+
+        def _with_all_segments(res: "gc.GroupResult") -> bool:
+            """Whether the figure can show every segment at once (Pre/Post
+            segments tested by pair, the table holding 3 segments or more).
+            Its figure (that of All vs reference, the tests left aside) is
+            made the first time that view is shown, then kept with *res*."""
+            if res.figure.get("all_segments"):
+                return True
+            if (st["analysis"] != gc.AN_SEGMENTS or st["pairs"] == gc.PAIRS_REF
+                    or res.figure.get("kind") not in ("paired", "segments")
+                    or _segment_count() < 3):
+                return False
+            if not st["fig_all"]:
+                return True                      # made when chosen
+            sheets, an = data["sheets"], data["animals"]
+            seg = sheets.get(gd.SHEET_SEGMENTS)
+            tags = gc.segment_tags(seg)
+            ref = st["a"] if st["a"] in tags else tags[0]
+            metrics = "all" if st["all"] else None
+            try:
+                if st["by"] == gcond.BY_CONDITION:
+                    whole = gcond.analyse_segments_by_condition(
+                        sheets, an, ref, "", metrics, pairs=gc.PAIRS_REF,
+                        leave_out=st["leave_out"])
+                else:
+                    whole = gc.analyse_segments_vs_reference(
+                        sheets, an, st["by"], ref, metrics, leave_out=st["leave_out"])
+            except Exception as exc:
+                log.debug("all-segments figure not made: %s", exc)
+                return False
+            if whole.figure.get("kind") != "segments":
+                return False
+            res.figure["all_segments"] = whole.figure
+            return True
 
         def _fig_view(v: str) -> None:
             st["fig_all"] = v == FIG_ALL_SEGMENTS

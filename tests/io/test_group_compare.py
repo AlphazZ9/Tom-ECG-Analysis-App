@@ -831,21 +831,3 @@ def test_hedges_g_is_nan_when_both_groups_have_no_spread_up_to_rounding():
     b = [0.6, 0.6, 0.6000000000000001]
     assert math.isnan(hedges_g(a, b))
     assert math.isfinite(hedges_g([1.0, 2.0, 3.0], [2.0, 3.0, 5.0]))
-
-
-def test_three_segments_or_more_give_an_all_segments_figure(tmp_path):
-    """One pair / All pairs test a pair, but with 3 segments or more the
-    figure can show every segment at once (group mean ± SEM of each)."""
-    sh, an = _segments_table(tmp_path / "g.xlsx")
-    for pairs in (gc.PAIRS_ONE, gc.PAIRS_ALL):
-        out = gc.analyse_segments(sh, an, gc.BY_NONE, "Pre 1", "Post 1", pairs=pairs)
-        whole = out.figure["all_segments"]
-        assert out.figure["kind"] == "paired" and whole["kind"] == "segments"
-        assert whole["tags"] == ["Pre 1", "Post 1", "Pre 5", "Post 5"]
-        assert all(len(v) == 4 for v in whole["values"][SEG_HR].values())
-    two = {k: v for k, v in sh.items()}
-    seg = sh[gd.SHEET_SEGMENTS]
-    two[gd.SHEET_SEGMENTS] = seg[[c for c in seg.columns
-                                  if not (str(c).endswith(" Pre 5") or str(c).endswith(" Post 5"))]]
-    out = gc.analyse_segments(two, an, gc.BY_NONE, "Pre 1", "Post 1")
-    assert "all_segments" not in out.figure

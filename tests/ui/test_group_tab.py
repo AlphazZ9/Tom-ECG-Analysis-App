@@ -695,15 +695,9 @@ def test_segment_files_of_each_mouse_fill_the_group_sheet(root, tmp_path, monkey
     assert "Before" in _results_text(frame) and not root.errors
 
 
-def test_the_figure_shows_every_segment_or_the_pair(root, tmp_path):
-    """Three segments or more in One pair: the figure shows them all at
-    once (a square per segment: the group mean ± SEM), or the pair."""
-    from tests.io.test_group_compare import _segments_table
-    p = tmp_path / "g.xlsx"
-    _segments_table(p)
-    app = NS(_bind_hover_tip=lambda *a, **k: None, _slots={}, _grouptab_state={
-        "path": str(p), "analysis": gc.AN_SEGMENTS, "by": gc.BY_NONE,
-        "pairs": gc.PAIRS_ONE, "a": "Pre 1", "b": "Post 1"})
+
+def _slot_page(root, state):
+    app = NS(_bind_hover_tip=lambda *a, **k: None, _slots={}, _grouptab_state=state)
     frame = ctk.CTkFrame(root)
     frame.pack(fill="both", expand=True)
     TabGroupMixin._build_group_page(app, frame)
@@ -711,12 +705,56 @@ def test_the_figure_shows_every_segment_or_the_pair(root, tmp_path):
     slot = app._slots["group_tab"]
     pills = next(w for w in _walk(frame) if isinstance(w, PillGroup)
                  and tg.FIG_ALL_SEGMENTS in w._buttons)
-    assert pills.winfo_manager() and app._grouptab_state["fig_all"]
 
-    def _ticks():
+    def ticks():
         slot.flush()
         return [t.get_text() for t in slot.fig.axes[0].get_xticklabels()]
-    assert _ticks() == ["Pre 1", "Post 1", "Pre 5", "Post 5"]
+    return app, frame, pills, ticks
+
+
+def test_the_figure_shows_every_segment_or_the_pair(root, tmp_path):
+    """Three segments or more in One pair: the figure shows them all at
+    once (a square per segment: the group mean ± SEM), or the pair."""
+    from tests.io.test_group_compare import _segments_table
+    p = tmp_path / "g.xlsx"
+    _segments_table(p)
+    app, frame, pills, ticks = _slot_page(root, {
+        "path": str(p), "analysis": gc.AN_SEGMENTS, "by": gc.BY_NONE,
+        "pairs": gc.PAIRS_ONE, "a": "Pre 1", "b": "Post 1"})
+    assert pills.winfo_manager() and app._grouptab_state["fig_all"]
+    assert ticks() == ["Pre 1", "Post 1", "Pre 5", "Post 5"]
     pills._click(tg.FIG_PAIR)
     assert not app._grouptab_state["fig_all"]
-    assert len(_ticks()) == 2
+    assert len(ticks()) == 2
+
+
+def test_the_pair_view_does_not_compute_every_segment(root, tmp_path, monkeypatch):
+    from tests.io.test_group_compare import _segments_table
+    p = tmp_path / "g.xlsx"
+    _segments_table(p)
+    calls = []
+    real = gc.analyse_segments_vs_reference
+    monkeypatch.setattr(gc, "analyse_segments_vs_reference",
+                        lambda *a, **k: calls.append(1) or real(*a, **k))
+    app, frame, pills, ticks = _slot_page(root, {
+        "path": str(p), "analysis": gc.AN_SEGMENTS, "by": gc.BY_NONE,
+        "pairs": gc.PAIRS_ALL, "fig_all": False})
+    assert pills.winfo_manager() and not calls and len(ticks()) == 2
+    pills._click(tg.FIG_ALL_SEGMENTS)
+    assert calls == [1] and len(ticks()) == 4
+
+
+def test_by_condition_one_pair_shows_every_segment(root, tmp_path):
+    """15 DMX / 15 NA by condition, One pair on Pre Stim / Stim: the figure
+    can still show Pre Stim, Stim and Post Stim at once."""
+    from tests.io.test_group_conditions import _table as _cond_table
+    path = tmp_path / "g.xlsx"
+    _cond_table(path, n=4)
+    app, frame, pills, ticks = _slot_page(root, {
+        "path": str(path), "analysis": gc.AN_SEGMENTS, "by": gcond.BY_CONDITION,
+        "pairs": gc.PAIRS_ONE, "a": "Pre Stim", "b": "Stim"})
+    assert pills.winfo_manager()
+    assert ticks() == ["Pre Stim", "Stim", "Post Stim"]
+    pills._click(tg.FIG_PAIR)
+    assert ticks() == ["Pre Stim", "Stim"]
+    assert not root.errors
