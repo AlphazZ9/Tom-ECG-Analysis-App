@@ -159,9 +159,19 @@ def breathing_from_session(state: dict) -> dict:
                       "ok": None if d.get("ok") is None else bool(d["ok"])}
                      for d in raw.get("review") or []
                      if isinstance(d, dict) and "kind" in d and "t" in d]
-    out["edits"] = [{"op": str(d["op"]), "t": float(d["t"])}
-                    for d in raw.get("edits") or []
-                    if isinstance(d, dict) and d.get("op") in ("add", "remove") and "t" in d]
+    out["edits"] = []
+    for d in raw.get("edits") or []:
+        if not isinstance(d, dict):
+            continue
+        try:
+            if d.get("op") in ("add", "remove") and "t" in d:
+                out["edits"].append({"op": str(d["op"]), "t": float(d["t"]),
+                                     **({"exact": True} if d.get("exact") else {})})
+            elif d.get("op") == "noise" and "t_start" in d and "t_end" in d:
+                out["edits"].append({"op": "noise", "t_start": float(d["t_start"]),
+                                     "t_end": float(d["t_end"])})
+        except (TypeError, ValueError):
+            continue
     return out
 
 
