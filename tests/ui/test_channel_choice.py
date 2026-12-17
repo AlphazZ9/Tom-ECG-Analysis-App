@@ -170,3 +170,41 @@ def test_without_the_preference_the_list_is_shown(monkeypatch):
     got = []
     SignalController(_app()).choose_channel(got.append)
     assert got == [] and len(shown) == 1
+
+
+def test_the_same_window_asks_for_the_experiment():
+    from ecg.io.experiments import Experiment
+    try:
+        root = ctk.CTk()
+    except tk.TclError as exc:
+        pytest.skip(f"no display: {exc}")
+    try:
+        events = []
+        exps = [Experiment("Opto BNST", "2026-12-01"), Experiment("Pilot", "")]
+        dlg = channel_dialog.ChannelChoiceDialog(
+            root, "rec.smr", CHOICES, on_choose=lambda n: events.append(("channel", n)),
+            current="", experiments=exps,
+            on_experiment=lambda c: events.append(("experiment", c)))
+        root.update()
+        assert dlg.cb_experiment.cget("values") == (
+            ["Opto BNST (2026-12-01)", "Pilot", channel_dialog.EXP_NONE, channel_dialog.EXP_NEW])
+        dlg.cb_experiment.set("Opto BNST (2026-12-01)")
+        assert dlg.chosen_experiment() == "Opto BNST"
+        dlg.btn_load.invoke()
+        assert events == [("experiment", "Opto BNST"), ("channel", "BIP")]
+    finally:
+        root.destroy()
+
+
+def test_without_experiments_the_window_asks_only_the_channel():
+    try:
+        root = ctk.CTk()
+    except tk.TclError as exc:
+        pytest.skip(f"no display: {exc}")
+    try:
+        dlg = channel_dialog.ChannelChoiceDialog(root, "rec.smr", CHOICES,
+                                                 on_choose=lambda n: None, current="")
+        root.update()
+        assert dlg.cb_experiment is None and dlg.chosen_experiment() is None
+    finally:
+        root.destroy()

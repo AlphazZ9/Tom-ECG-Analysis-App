@@ -1,7 +1,7 @@
 """Tables shown as text in the app (Epoch table, Window table, RR
 distribution): columns with no value at all left out, whole numbers without
 decimals, the others with two, a missing value as "—". Display only: the
-Copy for Excel / TSV of each table keeps every column at full precision."""
+Copy table (TSV) of each table keeps every column at full precision."""
 from __future__ import annotations
 
 import math

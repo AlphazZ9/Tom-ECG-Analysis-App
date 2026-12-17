@@ -170,6 +170,21 @@ def test_typed_rows_without_a_run_restore_without_running(root):
     assert app2.analysis.last_comparison is None
 
 
+def test_add_segment_after_a_full_recording_leaves_times_to_type(root):
+    # The default two segments end at the end of the recording: the third
+    # one has empty times instead of a segment that starts at the end.
+    app = _app()
+    frame = _build(app, root)
+    rows = _rows(frame)
+    add = next(w for w in _walk(frame) if isinstance(w, ctk.CTkButton)
+               and "Add segment" in w.cget("text"))
+    add.invoke()
+    frame.update()
+    third = _rows(frame)[2]
+    assert third[0] == "Segment C"
+    assert third[1:] == ("", ""), rows
+
+
 def test_old_session_without_the_block_keeps_the_defaults(root):
     app = _app()
     app._compare_pending_setup = None
