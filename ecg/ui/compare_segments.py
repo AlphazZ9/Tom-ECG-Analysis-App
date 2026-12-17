@@ -1873,7 +1873,7 @@ class CompareSegmentsMixin:
             # the beats removed by artifact correction (excluded spans).
             rr_lo, rr_hi = self.analysis_ctrl.hrv_rr_bounds()
             seg_breaks   = self.analysis_ctrl.hrv_breaks(rp)
-            seg_ivl      = (self.analysis.results or {}).get("intervals")
+            seg_ivl      = (getattr(self.analysis, "results", None) or {}).get("intervals")
             import threading as _th
 
             def _worker():
