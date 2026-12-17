@@ -1,0 +1,2 @@
+### Results
+- **The QRS onset no longer jumps between two troughs.** When two troughs of about the same depth come before R, the QRS now starts at the leading edge of the earliest one, whichever is deeper on a given row. On 15 - STIM OPTO NA (BIP), PR and QRS jumped 4 to 6 ms between two levels in blocks of rows (PR 34 / 40 ms, QRS 14 / 8 ms) on an unchanged beat; they now read 34.0–34.6 ms and 14.1–14.4 ms on every 2-minute window tested, with an IQR of about 0.2 ms.

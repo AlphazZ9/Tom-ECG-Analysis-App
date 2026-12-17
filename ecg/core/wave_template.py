@@ -813,6 +813,47 @@ def edge_baseline_crossing(
     return float(t[k] + (level - y[k]) / s)
 
 
+QRS_FLAT_MS: float = 1.0       # band time that separates the QRS from an earlier wave
+QRS_EARLIER_FRAC: float = 0.5   # an earlier wave: at least this x the first wave walked
+QRS_EARLIER_MAX_MS: float = 8.0  # and starting at most this much before it
+
+
+def _qrs_onset_through_earlier_waves(
+    dev: "np.ndarray", k: int, start: int, stop: int, thr: float, dt_ms: float,
+) -> "tuple[int, int]":
+    """(k, start) of the QRS onset walk extended through the earlier
+    deflections of the complex. *k* - 1 is the sample before the wave whose
+    extremum is *start* where the walk stopped (in the band, or on the other
+    sign). While a sample of the QRS_FLAT_MS before it is out of the band
+    (|deviation| > *thr*), that earlier deflection belongs to the complex,
+    provided it lasts 2 samples, reaches QRS_EARLIER_FRAC of the first wave
+    walked and starts within QRS_EARLIER_MAX_MS of it (noise and the P wave
+    are not QRS): *start* moves to its extremum and *k* to its own first
+    sample. Never past *stop*."""
+    gap = max(2, int(round(QRS_FLAT_MS / dt_ms)))
+    floor = max(stop, k - int(round(QRS_EARLIER_MAX_MS / dt_ms)))
+    big = max(thr, QRS_EARLIER_FRAC * abs(float(dev[start])))
+    while k - 1 - gap >= floor:
+        lo = k - 1 - gap
+        # k - 1 itself included: the walk stops on a sample of the other
+        # sign as well as on a band sample (Q running straight out of a spike).
+        out = np.nonzero(np.abs(dev[lo:k]) > thr)[0]
+        if not len(out):
+            break
+        e = lo + int(out[-1])
+        sign = 1.0 if dev[e] > 0 else -1.0
+        kk = e
+        while kk > floor and sign * dev[kk - 1] > thr:
+            kk -= 1
+        if e - kk + 1 < 2 or kk <= floor:
+            break
+        i_ext = kk + int(np.argmax(sign * dev[kk:e + 1]))
+        if abs(float(dev[i_ext])) < big:
+            break
+        start, k = i_ext, kk
+    return k, start
+
+
 def qrs_bounds(
     beat_time: "np.ndarray",
     beat:      "np.ndarray",
@@ -924,6 +965,18 @@ def qrs_bounds(
     stop = max(0, start - max_walk)
     while k > stop and inside(dev[k - 1]):
         k -= 1
+    # An earlier deflection of the complex, beyond the R threshold (a small
+    # initial wave below it is the initial-wave rule's, decided on wide
+    # medians) and less than QRS_FLAT_MS of band away, is still the QRS: walk back through it
+    # and start the QRS at ITS leading edge. With two troughs of about the
+    # same depth before R, Q (the deeper one) was one or the other from row to
+    # row, and the QRS onset jumped 4-6 ms between the two with them (15 -
+    # STIM OPTO NA, 1790-1910 s: PR 34 / 39 ms, QRS 14 / 9.5 ms in blocks).
+    if k > stop:
+        k_ext, start_ext = _qrs_onset_through_earlier_waves(dev, k, start, stop, thr, dt_ms)
+        if k_ext != k:
+            k, start = k_ext, start_ext
+            from_q = bool(dev[start] < 0)
     if k > stop:                       # left the QRS: k-1 is back at baseline
         t_on = _tangent(k - 1, start, start)
         onset = float(np.clip(t_on, float(bt[k - 1]) - _QRS_MAX_EXTRAP_MS,

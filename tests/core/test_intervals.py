@@ -607,3 +607,25 @@ def test_prism_writes_the_interval_timeline_from_r_peak_times(tmp_path):
     assert "ECG Intervals — Timeline" in xml
     assert "1.22" in xml
 
+
+
+@pytest.mark.parametrize("deeper", ["first", "second"])
+def test_qrs_onset_does_not_follow_the_deeper_of_two_troughs(deeper):
+    # 15 - STIM OPTO NA: two troughs of about the same depth before R (-4.5 and
+    # -1.5 ms) with a spike between them. Q was the deeper one, and the QRS
+    # onset jumped 6 ms between the two from row to row (PR 34 / 40 ms).
+    from ecg.core.wave_template import qrs_bounds
+    fs = 2000.0
+    t = np.arange(-60.0, 60.0, 1000.0 / fs)
+    knots = [(-60, 0), (-6.5, 0), (-4.5, -1.4), (-3.0, -0.25), (-2.0, 1.2),
+             (-1.5, -1.3), (-1.0, -1.0), (0.0, 6.7), (3.5, -5.0), (6.0, 0), (60, 0)]
+    if deeper == "first":
+        knots[2] = (-4.5, -1.5)
+    else:
+        knots[5] = (-1.5, -1.6)
+    kt, kv = zip(*knots)
+    beat = np.interp(t, kt, kv)
+    q_t = -4.5 if deeper == "first" else -1.5
+    onset, offset = qrs_bounds(t, beat, q_t, 3.5, None, -25.0, -15.0)
+    assert onset == pytest.approx(-6.5, abs=0.5)
+    assert offset == pytest.approx(6.0, abs=0.5)
