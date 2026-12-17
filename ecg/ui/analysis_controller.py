@@ -2713,6 +2713,7 @@ class AnalysisController:
             self.app.analysis.results["intervals"] = df
             self._stamp_basis("intervals", basis)
             self.note_intervals_measured(df)
+            self._refresh_interval_consumers()
 
             lbl_tmpl = getattr(self.app, "lbl_template_info", None)
             if lbl_tmpl is not None:
@@ -2733,6 +2734,18 @@ class AnalysisController:
                     f"Interval delineation done — {n_ok}/{n_total} beats", note_color))
 
         self.app._start_async_result(self.app.btn_run_ivl, "Delineating…", _worker, _done)  # type: ignore[arg-type]
+
+    def _refresh_interval_consumers(self) -> None:
+        """New intervals: the results that carry their PR / QRS were computed
+        without them (or from older ones). The event-locked result is marked
+        stale, the epochs (cheap) are computed again, and the Compare
+        segments run drops out of the exports until it is run again
+        (_current_comparison). Main thread only."""
+        a = self.app.analysis
+        if getattr(a, "event_locked", None) is not None:
+            self._invalidate_event_locked("intervals")
+        if (a.windowed_view or {}).get("epochs"):
+            self._when_idle(self.app._compute_epochs)
 
     def refresh_epoch_feasibility(self) -> None:
         """Proactively warn if the current Epoch (s) value can't fit the

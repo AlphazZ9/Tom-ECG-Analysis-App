@@ -168,3 +168,20 @@ def test_main_exports_take_a_comparison_only_while_its_basis_is_current():
     app.analysis.last_comparison_basis = None
     sig["now"] = None
     assert CompareSegmentsMixin._current_comparison(app) is None
+
+
+def test_main_exports_leave_out_a_comparison_run_before_the_intervals():
+    """Intervals measured after the run: it lacks their PR / QRS, so the
+    main exports wait for it to be run again."""
+    from types import SimpleNamespace
+    from ecg.ui.compare_segments import CompareSegmentsMixin
+    res, old_ivl, new_ivl = _result(), object(), object()
+    analysis = SimpleNamespace(last_comparison=res, last_comparison_basis=("peaks", 1),
+                               last_comparison_intervals=old_ivl,
+                               results={"intervals": old_ivl})
+    app = SimpleNamespace(analysis=analysis, _compare_signature=lambda: ("peaks", 1))
+    assert CompareSegmentsMixin._current_comparison(app) is res
+    analysis.results["intervals"] = new_ivl                    # measured again
+    assert CompareSegmentsMixin._current_comparison(app) is None
+    analysis.last_comparison_intervals = new_ivl               # compared again
+    assert CompareSegmentsMixin._current_comparison(app) is res

@@ -675,7 +675,13 @@ class CompareSegmentsMixin:
         if res is None:
             return None
         basis = getattr(self.analysis, "last_comparison_basis", None)
-        return res if basis is not None and basis == self._compare_signature() else None
+        if basis is None or basis != self._compare_signature():
+            return None
+        # Intervals measured since: the run lacks their PR / QRS.
+        ivl = (getattr(self.analysis, "results", None) or {}).get("intervals")
+        if ivl is not getattr(self.analysis, "last_comparison_intervals", None):
+            return None
+        return res
 
     def _refresh_compare_tab(self: ECGApp) -> None:
         """Build the tab's content for the current recording, unless it is
@@ -1874,6 +1880,7 @@ class CompareSegmentsMixin:
             rr_lo, rr_hi = self.analysis_ctrl.hrv_rr_bounds()
             seg_breaks   = self.analysis_ctrl.hrv_breaks(rp)
             seg_ivl      = (getattr(self.analysis, "results", None) or {}).get("intervals")
+            _state["ivl"] = seg_ivl     # what the run read (_current_comparison)
             import threading as _th
 
             def _worker():
@@ -1948,6 +1955,7 @@ class CompareSegmentsMixin:
             # built for, not the app's now (peaks may have been edited
             # on another tab while the worker ran).
             self.analysis.last_comparison_basis = built_for
+            self.analysis.last_comparison_intervals = _state.get("ivl")
             self.analysis.last_comparison_run = run_spec
             for b, kind in _export_btns:
                 self._set_btn_enabled(b, True, kind)
@@ -2263,6 +2271,7 @@ class CompareSegmentsMixin:
             if (res_ is not None and getattr(res_, "segs", None)
                     and getattr(self.analysis, "last_comparison_basis", None) == built_for
                     and getattr(self.analysis, "last_comparison_run", None) == run):
+                _state["ivl"] = getattr(self.analysis, "last_comparison_intervals", None)
                 _on_done(res_.segs, [tuple(r) for r in run["rows"]], run["block_s"])
             else:
                 _run_compare(run)
