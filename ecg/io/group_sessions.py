@@ -190,7 +190,7 @@ def session_comparison(results: dict, fs: "Optional[float]",
         segs.append(compute_segment_stats(
             np.zeros(0), b["rpeaks"], b["fs"], lo, hi, label, lf_band=lf, hf_band=hf,
             vlf_band=vlf, rr_min_ms=b["rr_min_ms"], rr_max_ms=b["rr_max_ms"],
-            breaks=b["breaks"], block_s=block_s))
+            breaks=b["breaks"], block_s=block_s, intervals=results.get("intervals")))
     comps = reference_comparators(len(segs), ref)
     for j, k in comparison_pairs(comps):
         compare_segments(segs[j], segs[k])

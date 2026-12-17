@@ -38,12 +38,13 @@ from ecg.core.analysis import (
     mean_hr_bpm, poincare_sd1_sd2,
     recompute_qtc_column, rr_bounds_label, rr_bounds_text, rr_exclusion_text,
     noise_breaks, rr_interval_series, slow_rhythm_beyond_max_rr, spectrum_segments_text,
-    successive_valid_pairs,
+    segment_interval_stats, successive_valid_pairs,
     dfa_seconds_estimate, window_dfa,
 )
 from ecg.core.autonomic import COV_METHODS, METHOD_NOTES, compute_autonomic_indices
 from ecg.core.filtering import break_line_at_gaps, delineation_signal
-from ecg.core.metric_table import MISSING, format_metric
+from ecg.core.metric_table import (MISSING, artifact_rows_text, format_metric,
+                                    intervals_artifact_rows)
 from ecg.core.spwvd import spwvd_lf_hf
 from ecg.core.wave_template import WaveTemplate
 from ecg.io.session import session_exists
@@ -2606,23 +2607,30 @@ class AnalysisController:
         n_ok    = int((~ivl[interval_cols].isna().any(axis=1)).sum()) if interval_cols else 0  # type: ignore[arg-type]
         n_total = len(ivl)
         pct     = 100.0 * n_ok / n_total if n_total else 0.0
+        n_art   = intervals_artifact_rows(ivl)
+        readable = n_total - n_art
+        pct_read = 100.0 * n_ok / readable if readable > 0 else 0.0
         # Graded by completion ratio, not "any beat succeeded" -- a
         # measurement drawn from a small, possibly-biased subset (wave
         # delineation tends to fail on exactly the abnormal beats) is a
         # very different result from a near-complete one, and both used
         # to render identically as plain green.
-        if pct >= 90:
+        # (of the rows that could be read: artifact rows, often the breaths,
+        # are left out on purpose, not failures).
+        if pct_read >= 90:
             note_color = GREEN
-        elif pct >= 50:
+        elif pct_read >= 50:
             note_color = ORANGE
         else:
             note_color = RED
         tmpl_note = f"  ·  template: {provenance}" if provenance else ""
         note = f"  {n_ok}/{n_total} beats measured ({pct:.0f}%){tmpl_note}"
-        if n_ok < n_total:
+        if n_art:
+            note += f"  — {artifact_rows_text(n_art)}"
+        if n_ok < readable:
             remedy = ("check template / filters" if n_ok == 0
                       else "try Permissive Bounds or adjust Landmarks")
-            note += f"  — {n_total - n_ok} outside bounds: {remedy}"
+            note += f"  — {readable - n_ok} outside bounds: {remedy}"
         return note, note_color, n_ok, n_total
 
     def _intervals_status(self, ivl: "pd.DataFrame | None") -> "tuple[str, str]":
@@ -2843,6 +2851,12 @@ class AnalysisController:
                     text_color=ORANGE)
             return
 
+        # PR / QRS per epoch once the intervals are measured (read here, on
+        # the main thread).
+        ivl_ep = (self.app.analysis.results or {}).get("intervals")
+        if ivl_ep is not None and ("PR_ms" not in getattr(ivl_ep, "columns", ())):
+            ivl_ep = None
+
         def _worker():
             """Runs on background thread — no Tkinter access allowed."""
             rows = []
@@ -2906,6 +2920,12 @@ class AnalysisController:
                     row.update(LF_nu=round(lf_nu, 1) if np.isfinite(lf_nu) else np.nan,
                                HF_nu=round(hf_nu, 1) if np.isfinite(hf_nu) else np.nan,
                                LF_HF=round(lf_hf, 3) if np.isfinite(lf_hf) else np.nan)
+                if ivl_ep is not None:
+                    st = segment_interval_stats(ivl_ep, t0, t1)
+                    row.update(PR_median=round(st["pr_median"], 1)
+                               if np.isfinite(st["pr_median"]) else np.nan,
+                               QRS_median=round(st["qrs_median"], 1)
+                               if np.isfinite(st["qrs_median"]) else np.nan)
                 rows.append({k: v for k, v in row.items()
                              if k not in self.EPOCH_OPTIONAL or k in extra})
                 # Progress via after() — safe cross-thread call, throttled to every 5%
@@ -2986,6 +3006,11 @@ class AnalysisController:
         }
         panels = [specs[m] for m in (view.get("active") or self.EPOCH_BASE_METRICS)
                   if m in specs and specs[m][0] in df.columns]
+        # PR / QRS: there whenever the intervals were measured when the
+        # epochs were computed.
+        panels += [p for p in (("PR_median", "PR (ms)", CHART["GREEN_DARK"], "PR per Epoch"),
+                               ("QRS_median", "QRS (ms)", CHART["BLUE_DARK"], "QRS per Epoch"))
+                   if p[0] in df.columns and df[p[0]].notna().any()]
         self.app._slots["epochs"].update(lambda fig: draw_windowed_panels(
             fig, t_mid, df, panels, low_n, step * 1.5, list(self.app.analysis.annotations)))
         table_text = df.to_string(index=False) + old_note

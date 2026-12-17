@@ -24,13 +24,13 @@ from openpyxl.utils import get_column_letter
 from ecg.core.models import (
     AnalysisResults, PREMATURE_DEFINITION_TEXT, event_kind_label,
 )
-from ecg.core.models import QT_REPORTED, reported_intervals
+from ecg.core.models import QT_REPORTED, reported_interval_columns, reported_intervals
 from ecg.core.detection import premature_summary_rows
 from ecg.core.analysis import (
     HR_RANGE_TEXT, LEGACY_SPECTRAL_TEXT, SPECTRAL_METHOD_TEXT, spectrum_segments_text,
     analysed_duration_s, analysis_provenance_rows, analysis_window_span,
     ensemble_short_text, hrv_freq_is_legacy, hrv_freq_withheld_reason,
-    interval_disclosure_rows,
+    interval_bins, interval_disclosure_rows, interval_sheet_frames,
     nonlinear_subset_text, qtc_formula_text, rr_exclusion_report,
     RR_ASYMMETRY_TEXT,
     rr_timeseries,
@@ -699,7 +699,17 @@ class ExcelExporter:
             ("HRV_Time",      results.get("hrv_time"),    "1565C0"),
             ("HRV_Frequency", hrv_freq_sheet_frame(cast(dict, results)), "6A1B9A"),
             ("HRV_NonLinear", results.get("hrv_nonlin"),  "00695C"),
-            ("ECG_Intervals", reported_intervals(results.get("intervals")), "AD1457"),
+        ]
+        # The intervals: their values per beat / row, a median per minute,
+        # and the wave positions on a sheet of their own.
+        ivl_vals, ivl_marks = interval_sheet_frames(reported_intervals(results.get("intervals")))
+        sheet_specs += [
+            ("ECG_Intervals", ivl_vals, "AD1457"),
+            ("ECG_Intervals_per_min", interval_bins(reported_intervals(results.get("intervals")),
+                                                    columns=reported_interval_columns(
+                                                        ("PR_ms", "QRS_ms", "QT_ms", "QTc_ms"))),
+             "AD1457"),
+            ("ECG_Landmarks", ivl_marks, "AD1457"),
         ]
         for name, df, color in sheet_specs:
             if df is None or df.empty:
@@ -1141,11 +1151,11 @@ class PrismExporter:
     Tables exported
     ───────────────
     XY        — RR intervals & HR tachogram (+ its HRV-validity flag),
-                ECG intervals timeline, Rolling HRV timeline, Epoch HRV
+                ECG intervals (median per minute, + rows per minute),
+                Rolling HRV timeline, Epoch HRV
                 (+ their per-window / per-epoch interval counts)
     Column    — HRV time-domain summary, frequency-domain summary,
                 non-linear summary  (with named row titles)
-    OneWay    — ECG intervals per beat (PR / QRS / QT / QTc distributions)
     """
 
     @staticmethod
@@ -1364,52 +1374,19 @@ class PrismExporter:
                                   index=pd.Index(list(rows_nl.keys())))
                 _add("HRV — Non-Linear", df, x_col=0, row_name=True)
 
-        # ── 5. ECG intervals per beat (OneWay — distributions) ───────────
+        # ── 5. ECG intervals per minute (XY) ────────────────────────────
+        # One median per minute of PR / QRS (QT / QTc when reported): what a
+        # Prism graph of the recording needs. The rows themselves (thousands,
+        # and overlapping when they are rolling medians) stay in the Excel
+        # export, where n and SEM of a column of them are not offered.
         ivl = reported_intervals(results.get("intervals"))
-        if ivl is not None and not ivl.empty:
-            col_map = [
-                ("PR_ms",  "PR (ms)"),
-                ("QRS_ms", "QRS (ms)"),
-                ("QT_ms",  "QT (ms)"),
-                ("QTc_ms", "QTc (ms)"),
-            ]
-            ivl_cols = {
-                label: ivl[col].dropna().values
-                for col, label in col_map
-                if col in ivl.columns and ivl[col].notna().sum() > 0
-            }
-            if ivl_cols:
-                # OneWay: pad shorter columns with NaN so DataFrame is rectangular
-                max_len = max(len(v) for v in ivl_cols.values())
-                df = pd.DataFrame({
-                    k: pd.Series(
-                        np.pad(np.asarray(v, dtype=float),
-                               (0, max_len - len(v)),
-                               constant_values=np.nan)
-                    )
-                    for k, v in ivl_cols.items()
-                })
-                # Rows of a rolling median are not one value per beat.
-                _add("ECG Intervals (rolling median)" if ensemble_short_text(ivl)
-                     else "ECG Intervals per Beat", df, x_col=0, row_name=False)
-
-        # ── 6. ECG intervals timeline (XY) ──────────────────────────────
-        # analyse_intervals times each beat by its R peak (R_peak_s); it has
-        # no Time_s column, so keying on Time_s alone never wrote this table.
-        _ivl_t = next((c for c in ("Time_s", "R_peak_s")
-                       if ivl is not None and c in ivl.columns), None)
-        if ivl is not None and not ivl.empty and _ivl_t is not None:
-            tl_cols = {
-                label: ivl[col].fillna(np.nan).values
-                for col, label in [
-                    ("PR_ms",  "PR (ms)"), ("QRS_ms", "QRS (ms)"),
-                    ("QT_ms",  "QT (ms)"), ("QTc_ms", "QTc (ms)"),
-                ]
-                if col in ivl.columns
-            }
-            if tl_cols:
-                tl_df = pd.DataFrame({"Time (s)": ivl[_ivl_t].values, **tl_cols})
-                _add("ECG Intervals — Timeline", tl_df, x_col="Time (s)")
+        ivl_min = interval_bins(ivl, columns=reported_interval_columns(
+            ("PR_ms", "QRS_ms", "QT_ms", "QTc_ms")))
+        if ivl_min is not None and not ivl_min.empty:
+            _add("ECG Intervals — median per minute",
+                 ivl_min.drop(columns=["n"]), x_col="Time (min)")
+            _add("ECG Intervals — rows per minute", ivl_min[["Time (min)", "n"]],
+                 x_col="Time (min)")
 
         # Per-window / per-epoch bookkeeping counts: kept out of the metric
         # XY tables (Prism would plot them as data sets next to HR/SDNN...)
@@ -1444,7 +1421,8 @@ class PrismExporter:
             df_e.insert(0, "Time (s)",
                         ((df_e["Epoch_start_s"] + df_e["Epoch_end_s"]) / 2).round(2))
             rename_e = {"HR_mean": "HR (bpm)", "MeanNN": "MeanNN (ms)",
-                        "SDNN": "SDNN (ms)", "RMSSD": "RMSSD (ms)"}
+                        "SDNN": "SDNN (ms)", "RMSSD": "RMSSD (ms)",
+                        "PR_median": "PR (ms)", "QRS_median": "QRS (ms)"}
             df_e = df_e.rename(columns={k: v for k, v in rename_e.items()
                                         if k in df_e.columns})
             # Keep only numeric columns

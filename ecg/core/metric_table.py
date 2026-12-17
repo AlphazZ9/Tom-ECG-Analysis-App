@@ -251,6 +251,24 @@ def intervals_measured(ivl: "Optional[pd.DataFrame]") -> "tuple[int, int]":
     return n_ok, len(ivl)
 
 
+def intervals_artifact_rows(ivl: "Optional[pd.DataFrame]") -> int:
+    """Rows of a rolling-median frame left empty because their beat is an
+    artifact (``ensemble_n`` 0: noise burst, movement, very often a breath
+    of an anaesthetised mouse): no landmark was searched on them, so they
+    are not a delineation failure. 0 for a per-beat frame."""
+    if ivl is None or ivl.empty or "ensemble_n" not in ivl.columns:
+        return 0
+    return int((pd.to_numeric(ivl["ensemble_n"], errors="coerce") == 0).sum())
+
+
+def artifact_rows_text(n_art: int) -> str:
+    """'109 rows left out as artifacts (often breaths)', or ''."""
+    if n_art <= 0:
+        return ""
+    return (f"{n_art} row{'s' if n_art != 1 else ''} left out as artifacts "
+            "(noise or movement, often on breaths)")
+
+
 # ── sections ─────────────────────────────────────────────────────────────
 
 def _rr_basis(n: "Optional[int]", total: "Optional[int]") -> str:

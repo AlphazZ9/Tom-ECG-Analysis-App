@@ -141,6 +141,43 @@ def overview_rr(time: "np.ndarray", peaks: "Optional[np.ndarray]", fs: float,
     return t, rr, float(c - half), float(c + half)
 
 
+def interval_time_series(ivl: "Optional[pd.DataFrame]"
+                         ) -> "dict[str, tuple[np.ndarray, np.ndarray, str]]":
+    """{name: (R peak time s, value ms, CHART colour key)} for PR and QRS,
+    the rows that have them; {} before Measure intervals."""
+    if ivl is None or getattr(ivl, "empty", True) or "R_peak_s" not in ivl.columns:
+        return {}
+    t = pd.to_numeric(ivl["R_peak_s"], errors="coerce").to_numpy(dtype=float)
+    out = {}
+    for name, col, color in (("PR", "PR_ms", "GREEN_DARK"), ("QRS", "QRS_ms", "BLUE_DARK")):
+        if col in ivl.columns:
+            v = pd.to_numeric(ivl[col], errors="coerce").to_numpy(dtype=float)
+            ok = np.isfinite(t) & np.isfinite(v)
+            if ok.sum() > 1:
+                out[name] = (t[ok], v[ok], color)
+    return out
+
+
+def measured_landmarks(ivl: "Optional[pd.DataFrame]") -> "dict[str, float]":
+    """{label: ms from R} of the landmarks the intervals were measured at,
+    each the median of the rows that have it (P onset, QRS onset, J point;
+    T end too when QT is reported); {} before Measure intervals. Drawn on the
+    mean beat so the landmarks can be checked where they were placed, not
+    only the windows they were searched in."""
+    if ivl is None or getattr(ivl, "empty", True):
+        return {}
+    cols = [("P on", "P_onset_ms"), ("QRS on", "QRS_onset_ms"), ("J", "QRS_offset_ms")]
+    if QT_REPORTED:
+        cols.append(("T end", "T_offset_ms"))
+    out: "dict[str, float]" = {}
+    for label, col in cols:
+        if col in ivl.columns:
+            v = pd.to_numeric(ivl[col], errors="coerce").dropna()
+            if len(v):
+                out[label] = float(v.median())
+    return out
+
+
 def qtc_rr_fit(ivl: "pd.DataFrame") -> "Optional[dict]":
     """QT-RR regression diagnostic: whether the currently selected QTc formula
     (Mitchell/Bazett/Fridericia) actually removed rate-dependence. A well-corrected
@@ -1954,6 +1991,7 @@ class PlotController:
         diagnostic on its own on the Morphology & Intervals page."""
         ivl   = r["intervals"]
         self._plot_qtc_rr(ivl)
+        self._plot_interval_time(ivl)
         refresh = getattr(self.app, "_refresh_morphology", None)
         if refresh is not None:
             refresh()
@@ -2140,6 +2178,34 @@ class PlotController:
 
         self.app._slots["intervals"].update(draw_intervals)
 
+    def _plot_interval_time(self, ivl: "Optional[pd.DataFrame]") -> None:
+        """PR and QRS of every row against its R peak time (the page's
+        check that the landmarks hold through the recording)."""
+        slot = self.app._slots.get("ivl_time")
+        if slot is None:
+            return
+        series = interval_time_series(ivl)
+        if not series:
+            slot._draw_fn = None
+            slot._show_placeholder()
+            return
+
+        def draw(fig):
+            axes = fig.subplots(len(series), 1, sharex=True, squeeze=False)[:, 0]
+            for ax, (name, (t, v, color)) in zip(axes, series.items()):
+                style_axes(ax)
+                ax.plot(t, v, ".", ms=2, color=CHART[color], alpha=0.7)
+                ax.set_ylabel(f"{name} (ms)", fontsize=8)
+                ax.tick_params(labelsize=7)
+                fin = v[np.isfinite(v)]
+                if len(fin) > 3:
+                    lo, hi = np.percentile(fin, [1, 99])
+                    pad = max(0.5, 0.3 * (hi - lo))
+                    ax.set_ylim(lo - pad, hi + pad)
+            axes[-1].set_xlabel("Time (s)", fontsize=8)
+
+        slot.update(draw)
+
     def _plot_qtc_rr(self, ivl: "Optional[pd.DataFrame]") -> None:
         """The QTc-RR diagnostic of the page, with its numbers in words below."""
         slot = self.app._slots.get("qtc_rr")
@@ -2240,6 +2306,16 @@ class PlotController:
                         transform=ax.get_xaxis_transform(), ha="center", va="bottom",
                         color=col, fontsize=fontsize, fontweight="bold", zorder=7,
                         bbox=dict(boxstyle="square,pad=0.05", fc=PLOT["bg"], ec="none", alpha=0.75))
+
+            # ── Where the beats were measured (median of the rows) ──
+            measured = measured_landmarks(r.get("intervals"))
+            for i, (label, t_ms) in enumerate(measured.items()):
+                ax.axvline(t_ms, color=PLOT["text"], lw=1.6, ls="-", alpha=0.9, zorder=8,
+                           label="Measured (median of rows)" if i == 0 else None)
+                ax.text(t_ms, 0.98, label, transform=ax.get_xaxis_transform(), ha="center",
+                        va="top", color=PLOT["text"], fontsize=fontsize, fontweight="bold",
+                        zorder=9, bbox=dict(boxstyle="square,pad=0.1", fc=PLOT["bg"],
+                                            ec="none", alpha=0.85))
 
             ax.set_xlabel("Time relative to R peak (ms)")
             ax.set_ylabel("Amplitude (norm.)")
@@ -2593,7 +2669,7 @@ class PlotController:
         result_slots = (
             "rr", "rr_hist",
             "poincare", "psd",
-            "intervals", "qtc_rr",
+            "intervals", "qtc_rr", "ivl_time",
             "beat", "beat_dist",
             "epochs", "rolling_hrv", "autonomic", "event_locked",
             "arr_detail", "arr_ribbon",

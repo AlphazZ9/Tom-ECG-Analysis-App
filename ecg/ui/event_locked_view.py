@@ -65,7 +65,7 @@ ALL_LABELS = "All"
 UNLABELLED = "(unlabelled)"
 
 # Series of the per-event table, in display order.
-EVENT_KEYS = ("hr", "d", "sd1", "sd2", "csi", "cpi", "lf", "hf")
+EVENT_KEYS = ("hr", "d", "sd1", "sd2", "csi", "cpi", "lf", "hf", "pr", "qrs")
 # The CSI family. D, SD1, SD2 and the indices built from them share one NaN
 # mask (a withheld Poincaré window blanks all of them), so an event's
 # validity -- the table's ``valid`` column, the registry's valid flag -- is
@@ -73,11 +73,15 @@ EVENT_KEYS = ("hr", "d", "sd1", "sd2", "csi", "cpi", "lf", "hf")
 # carry their own ``k_valid`` flag and never cost an event its CSI / CPI.
 POINCARE_KEYS = ("d", "sd1", "sd2", "csi", "cpi")
 SPWVD_KEYS = ("lf", "hf")
+# PR / QRS of the measured intervals (Morphology & Intervals), judged on their
+# own 1 s grid like LF / HF: they never cost an event its CSI / CPI.
+INTERVAL_KEYS = ("pr", "qrs")
+INTERVAL_GRID_S = 1.0
 
 KEY_LABELS = {"hr": "HR", "d": "D (CCD)", "sd1": "SD1", "sd2": "SD2",
-              "csi": "CSI", "cpi": "CPI", "lf": "LF", "hf": "HF"}
+              "csi": "CSI", "cpi": "CPI", "lf": "LF", "hf": "HF", "pr": "PR", "qrs": "QRS"}
 KEY_UNITS = {"hr": "bpm", "d": "ms", "sd1": "ms", "sd2": "ms",
-             "csi": "a.u.", "cpi": "a.u.", "lf": "a.u.", "hf": "a.u."}
+             "csi": "a.u.", "cpi": "a.u.", "lf": "a.u.", "hf": "a.u.", "pr": "ms", "qrs": "ms"}
 
 DEFAULT_PRE_S = 30.0          # the paper's condition windows
 DEFAULT_POST_S = 30.0
@@ -362,6 +366,10 @@ class EventLockedResult:
     def has_lfhf(self) -> bool:
         return "lf" in self.keys
 
+    @property
+    def has_intervals(self) -> bool:
+        return "pr" in self.keys or "qrs" in self.keys
+
 
 _EVENT_COLS = ("label", "onset_s", "valid", "coverage_pre", "coverage_post", "any_valid",
                "isolated", "prev_gap_s", "next_gap_s")
@@ -382,6 +390,38 @@ def _merge_tables(base: pd.DataFrame, extra: pd.DataFrame,
     return out
 
 
+def interval_grid_series(intervals: "Optional[pd.DataFrame]"
+                         ) -> "Optional[tuple[np.ndarray, dict[str, np.ndarray]]]":
+    """(t, {"pr": ..., "qrs": ...}) on a regular INTERVAL_GRID_S grid: the
+    median of the interval rows whose R peak falls in each step, NaN where
+    none (the breaths' rows, a stretch not measured). None without measured
+    intervals."""
+    if (intervals is None or getattr(intervals, "empty", True)
+            or "R_peak_s" not in intervals.columns):
+        return None
+    t = pd.to_numeric(intervals["R_peak_s"], errors="coerce").to_numpy(dtype=float)
+    ok = np.isfinite(t)
+    if ok.sum() < 2:
+        return None
+    step = INTERVAL_GRID_S
+    k0, k1 = int(np.floor(t[ok].min() / step)), int(np.floor(t[ok].max() / step))
+    grid = (np.arange(k0, k1 + 1) + 0.5) * step
+    idx = np.floor(t / step).astype(np.int64) - k0
+    series: "dict[str, np.ndarray]" = {}
+    for key, col in (("pr", "PR_ms"), ("qrs", "QRS_ms")):
+        if col not in intervals.columns:
+            continue
+        v = pd.to_numeric(intervals[col], errors="coerce").to_numpy(dtype=float)
+        sel = ok & np.isfinite(v)
+        if sel.sum() < 2:
+            continue
+        out = pd.Series(v[sel]).groupby(idx[sel]).median()
+        y = np.full(len(grid), np.nan)
+        y[out.index.to_numpy(dtype=np.int64)] = out.to_numpy(dtype=float)
+        series[key] = y
+    return (grid, series) if series else None
+
+
 def compute_event_locked(res: AutonomicResult,
                          events: "Sequence[tuple[float, str]]",
                          pre_s: float = DEFAULT_PRE_S,
@@ -389,7 +429,8 @@ def compute_event_locked(res: AutonomicResult,
                          spwvd: "Optional[Mapping]" = None,
                          label_filter: str = ALL_LABELS,
                          min_coverage: float = MIN_COVERAGE,
-                         other_onsets: "Iterable[float]" = ()) -> EventLockedResult:
+                         other_onsets: "Iterable[float]" = (),
+                         intervals: "Optional[pd.DataFrame]" = None) -> EventLockedResult:
     """Pre / post window means and event-locked traces of every series of
     *res* (and of *spwvd*'s LF / HF when it is a computed result) around
     the *events* ((onset_s, label) pairs, e.g. ``select_events()``).
@@ -449,6 +490,17 @@ def compute_event_locked(res: AutonomicResult,
                          "hf_band": list(sp.get("hf_band", ()) or ()),
                          "spwvd_fs_hz": sp.get("fs_resample"),
                          "spwvd_fbins": sp.get("fbins")}
+
+    ivl_series = interval_grid_series(intervals)
+    if ivl_series is not None:
+        ti, series = ivl_series
+        table = _merge_tables(table, event_window_means(
+            ti, series, onsets, labels, pre_s, post_s, min_coverage, **iso), tuple(series))
+        _, tr = event_locked_traces(ti, series, onsets, pre_s, post_s, fs_out, zscore=False)
+        _, tr_z = event_locked_traces(ti, series, onsets, pre_s, post_s, fs_out, zscore=True)
+        traces.update(tr)
+        traces_z.update(tr_z)
+        keys += list(series)
 
     ordered = [k for k in EVENT_KEYS if k in keys]
     cols = list(_EVENT_COLS) + [f"{k}{s}" for k in ordered for s in _KEY_SUFFIXES]
@@ -518,7 +570,7 @@ def within_recording_tests(el: EventLockedResult) -> pd.DataFrame:
     return paired_tests(el.table, keys=list(el.keys))
 
 
-_DECIMALS = {"hr": 1, "d": 2, "sd1": 3, "sd2": 3, "csi": 2, "cpi": 2}
+_DECIMALS = {"hr": 1, "d": 2, "sd1": 3, "sd2": 3, "csi": 2, "cpi": 2, "pr": 1, "qrs": 1}
 # The SPWVD band powers span orders of magnitude between recordings and
 # settings (unnormalised a.u.): one fixed scientific format, so a column
 # never switches between plain and exponent notation.
@@ -1418,7 +1470,8 @@ def _key_color(key: str) -> str:
     chart = _theme.CHART   # the chart palette, read at draw time
     return {"cpi": chart["GREEN_DARK"], "hr": chart["ORANGE_DARK"],
             "lf": chart["PURPLE"], "hf": chart["TEAL"], "d": chart["NAVY"],
-            "sd1": chart["CORAL"], "sd2": chart["BLUE_DARK"]}.get(key, chart["BLUE"])
+            "sd1": chart["CORAL"], "sd2": chart["BLUE_DARK"], "pr": chart["GREEN_DARK"],
+            "qrs": chart["BLUE_DARK"]}.get(key, chart["BLUE"])
 
 
 def draw_event_locked(fig: Any, el: EventLockedResult, zscore: bool = True,
@@ -1432,6 +1485,8 @@ def draw_event_locked(fig: Any, el: EventLockedResult, zscore: bool = True,
         ("CSI", ("csi",)), ("CPI", ("cpi",)), ("HR", ("hr",))]
     if el.has_lfhf:
         panels.append(("LF / HF", SPWVD_KEYS))
+    if el.has_intervals:
+        panels.append(("PR / QRS (ms)", tuple(k for k in INTERVAL_KEYS if k in el.keys)))
     axes = list(np.atleast_1d(fig.subplots(len(panels), 1, sharex=True)))
     for ax in axes:
         style_axes(ax)

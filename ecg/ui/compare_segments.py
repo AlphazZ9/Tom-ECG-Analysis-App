@@ -633,6 +633,12 @@ class CompareSegmentsMixin:
         ("sd2",           "Poincaré SD2",               "ms"),
         ("sd_ratio",      "SD1/SD2",                    ""),
     ]
+    # Shown once the recording's intervals are measured (Morphology &
+    # Intervals): median of the rows whose R peak is in the segment.
+    _SEGMENT_INTERVAL_METRICS: "list[tuple[str, str, str]]" = [
+        ("pr_median",     "PR (median)",                "ms"),
+        ("qrs_median",    "QRS (median)",               "ms"),
+    ]
 
     def _open_compare_segments(self: ECGApp) -> None:
         """Show the Compare Segments tab (Ctrl+M, Time course > Autonomic)."""
@@ -1483,9 +1489,13 @@ class CompareSegmentsMixin:
             carry them (breaths found on the Breathing tab)."""
             from ecg.experimental.breath_hr import COUPLING_METRICS
             from ecg.experimental.respiration import BREATH_METRICS
+            out = list(_METRICS)
+            if any(np.isfinite(s_.get("pr_median", np.nan))
+                   or np.isfinite(s_.get("qrs_median", np.nan)) for s_ in segs):
+                out += list(self._SEGMENT_INTERVAL_METRICS)
             if any("br_n" in s_ for s_ in segs):
-                return _METRICS + list(BREATH_METRICS) + list(COUPLING_METRICS)
-            return list(_METRICS)
+                out += list(BREATH_METRICS) + list(COUPLING_METRICS)
+            return out
 
         def _add_breathing(segs: "list[dict]") -> bool:
             """Each segment's breathing metrics, from the breaths of the
@@ -1863,6 +1873,7 @@ class CompareSegmentsMixin:
             # the beats removed by artifact correction (excluded spans).
             rr_lo, rr_hi = self.analysis_ctrl.hrv_rr_bounds()
             seg_breaks   = self.analysis_ctrl.hrv_breaks(rp)
+            seg_ivl      = (self.analysis.results or {}).get("intervals")
             import threading as _th
 
             def _worker():
@@ -1870,7 +1881,8 @@ class CompareSegmentsMixin:
                     from ecg.core.analysis import compute_segment_stats
                     seg_kw = dict(lf_band=lf, hf_band=hf, vlf_band=vlf,
                                   rr_min_ms=rr_lo, rr_max_ms=rr_hi,
-                                  breaks=seg_breaks, block_s=block_s)
+                                  breaks=seg_breaks, block_s=block_s,
+                                  intervals=seg_ivl)
                     segs = [compute_segment_stats(sig, rp, fs, lo, hi, lbl, **seg_kw)
                             for lbl, lo, hi in windows]
                 except Exception as exc:

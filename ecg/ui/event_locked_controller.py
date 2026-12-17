@@ -274,7 +274,8 @@ class EventLockedController:
             el = compute_event_locked(res, events, p["pre_s"], p["post_s"],
                                       spwvd=a.autonomic_spwvd, label_filter=p["label"],
                                       other_onsets=other_annotation_onsets(a.annotations,
-                                                                           events))
+                                                                           events),
+                                      intervals=(a.results or {}).get("intervals"))
         except ValueError as exc:
             self._fail(str(exc))
             return

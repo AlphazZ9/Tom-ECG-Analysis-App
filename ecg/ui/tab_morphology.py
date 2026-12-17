@@ -18,7 +18,8 @@ from ecg.core.analysis import (
     ENSEMBLE_BEATS_DEFAULT, INTERVAL_DEFINITIONS, ensemble_hint_text, ensemble_short_text,
 )
 from ecg.core.metric_table import (
-    INTERVAL_COLUMNS, MISSING, MetricTable, interval_rows, intervals_measured,
+    INTERVAL_COLUMNS, MISSING, MetricTable, artifact_rows_text, interval_rows,
+    intervals_artifact_rows, intervals_measured,
 )
 from ecg.core.metric_table import MEASURED_NAMES
 from ecg.core.models import (QT_NOT_REPORTED_TEXT, QT_REPORTED, QTC_FORMULA_LABELS,
@@ -106,10 +107,17 @@ def measured_headline(ivl: Any) -> "tuple[str, str]":
         return "", ""
     n_ok, total = intervals_measured(ivl)
     pct = 100.0 * n_ok / total if total else 0.0
-    tier = "good" if pct >= 90 else "partial" if pct >= 50 else "low"
+    # Graded on the rows that could be read: the artifact rows (often the
+    # breaths) are not a delineation failure.
+    n_art = intervals_artifact_rows(ivl)
+    readable = total - n_art
+    pct_read = 100.0 * n_ok / readable if readable > 0 else 0.0
+    tier = "good" if pct_read >= 90 else "partial" if pct_read >= 50 else "low"
     smoothed = ensemble_short_text(ivl)
     tail = f" · {smoothed}" if smoothed else ""
-    return f"{n_ok}/{total} beats measured ({pct:.0f}%) on {MEASURED_NAMES}{tail}", tier
+    art = artifact_rows_text(n_art)
+    art = f" · {art}" if art else ""
+    return f"{n_ok}/{total} beats measured ({pct:.0f}%) on {MEASURED_NAMES}{tail}{art}", tier
 
 
 def interval_lines(ivl: Any) -> "list[IntervalLine]":
@@ -433,8 +441,21 @@ class TabMorphologyMixin:
         if not QT_REPORTED:
             # No QTc-RR diagnostic while QT is not reported: what it shows is
             # the QTc (models.QT_REPORTED). Its slot is absent: every caller
-            # reads it with .get().
+            # reads it with .get(). In its place, PR and QRS over time: a step
+            # that is not on the mean beat (a landmark jumping, a real change)
+            # shows here at a glance.
             self.lbl_qtc_rr = None      # its note is behind the "?" above
+            ctk.CTkLabel(col, text="PR and QRS over time  ·  each point a row (beat or "
+                                   "rolling median)",
+                         font=FONT_HINT, text_color=MUTED, anchor="w", justify="left",
+                         wraplength=int(420 * THEME.font_scale),
+                         ).grid(row=7, column=0, sticky="ew", pady=(SPACE_S, 0))
+            holder = ctk.CTkFrame(col, fg_color=CARD, corner_radius=0,
+                                  height=int(200 * THEME.font_scale))
+            holder.grid(row=8, column=0, sticky="ew")
+            holder.pack_propagate(False)
+            self._slots["ivl_time"] = CanvasSlot(holder, 5, 2.0, toolbar=False,
+                                                 placeholder="Click Measure intervals to display")
             return
         ctk.CTkLabel(col, text="QTc vs RR  ·  a flat line means the correction removed "
                                "the rate dependence",

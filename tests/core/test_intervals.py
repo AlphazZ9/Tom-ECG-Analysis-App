@@ -595,17 +595,47 @@ def test_prism_notes_disclose_interval_definitions(tmp_path):
     assert "QRS onset → T end" in xml
 
 
-def test_prism_writes_the_interval_timeline_from_r_peak_times(tmp_path):
-    # analyse_intervals frames carry R_peak_s, not Time_s: the timeline
-    # table used to be skipped for every real recording.
+def test_prism_writes_the_intervals_per_minute_from_r_peak_times(tmp_path):
+    # analyse_intervals frames carry R_peak_s, not Time_s: one median per
+    # minute, not a row per beat (thousands, overlapping when smoothed).
     pytest.importorskip("pzfx")
     path = tmp_path / "ivl_tl.pzfx"
     ivl = _frame(QRS_onset_ms=[-8.0] * 5, PR_ms=[40.0] * 5, QRS_ms=[16.0] * 5,
                  QTc_ms=[50.0] * 5)
     PrismExporter.build_and_write(path, {**_HR, "intervals": ivl}, qtc_formula="mitchell")
     xml = path.read_text(encoding="utf-8")
-    assert "ECG Intervals — Timeline" in xml
-    assert "1.22" in xml
+    assert "ECG Intervals — median per minute" in xml
+    assert "ECG Intervals per Beat" not in xml and "Timeline" not in xml.split("ECG Intervals")[-1][:40]
+
+
+def test_interval_bins_one_median_per_minute():
+    from ecg.core.analysis import interval_bins
+    ivl = pd.DataFrame({"R_peak_s": [10.0, 20.0, 70.0, 80.0, 130.0],
+                        "PR_ms": [40.0, 42.0, 35.0, np.nan, 30.0],
+                        "QRS_ms": [10.0, 12.0, 14.0, 14.0, 9.0]})
+    b = interval_bins(ivl)
+    assert b["Time (min)"].tolist() == [0.0, 1.0, 2.0]
+    assert b["PR (ms)"].tolist() == [41.0, 35.0, 30.0]
+    assert b["QRS (ms)"].tolist() == [11.0, 14.0, 9.0]
+    assert b["n"].tolist() == [2, 1, 1]
+
+
+def test_segment_interval_stats_use_the_rows_inside_the_window():
+    from ecg.core.analysis import segment_interval_stats
+    ivl = pd.DataFrame({"R_peak_s": [1.0, 2.0, 3.0, 4.0],
+                        "PR_ms": [40.0, 42.0, np.nan, 30.0], "QRS_ms": [10.0, 12.0, 14.0, 9.0]})
+    st = segment_interval_stats(ivl, 1.5, 4.0)
+    assert st == {"pr_median": 42.0, "qrs_median": 13.0, "intervals_n": 1}
+    assert np.isnan(segment_interval_stats(None, 0, 1)["pr_median"])
+
+
+def test_interval_sheet_frames_split_values_and_landmarks():
+    from ecg.core.analysis import interval_sheet_frames
+    ivl = _frame(QRS_onset_ms=[-8.0] * 5, PR_ms=[40.0] * 5, QRS_ms=[16.0] * 5)
+    vals, marks = interval_sheet_frames(ivl)
+    assert "PR_ms" in vals.columns and "QRS_onset_ms" not in vals.columns
+    assert "QRS_onset_ms" in marks.columns and "PR_ms" not in marks.columns
+    assert "R_peak_s" in vals.columns and "R_peak_s" in marks.columns
 
 
 
