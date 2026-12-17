@@ -115,7 +115,7 @@ reason (an empty input that only shows a few ADC steps of noise, a flat
 channel, under 5 s). A file with a single analysable channel takes it
 without asking, and a restored session keeps its own channel. To skip the
 question, turn on **Open the most ECG-like channel directly** in
-Parameters (File & Subject): the channel that looks like an ECG then opens
+Parameters (Opening a file): the channel that looks like an ECG then opens
 at once (the list is still shown when none does). The
 **Recording sheet** (click the file chip in the header) shows the channel
 and sampling rate (editable if auto-detection guesses wrong; it opens by
@@ -1638,9 +1638,13 @@ length).
 
 <img src="screenshots/13_parameters_dialog.png" width="420" alt="Parameters dialog, top section">
 
-Open **Parameters** (**⋯** menu of the header, right side) for every setting that
-affects analysis: channel/subject metadata, sampling rate override,
-filter cutoffs, and detection thresholds. Metrics use mouse-calibrated
+Open **Parameters** (**⋯** menu of the header, right side) for the app's
+preferences, kept between sessions: how a file opens (*Opening a file*),
+artifact auto-correction and what **Analyze all** includes. The settings of
+the recording open each have one place: channel, subject, experiment,
+sampling rate and crop in the **Recording sheet** (click the file name in the
+header); filters, polarity and the SG options in **Filters**, and method,
+threshold and RR bounds in the bar of Signal & Detection. Metrics use mouse-calibrated
 algorithms, but protocol-specific reference ranges are not currently
 selectable in the application. Interpret results using validated reference
 data for your strain and experimental conditions.
@@ -1667,12 +1671,14 @@ data for your strain and experimental conditions.
   Analyze all ends** (off by default): the session is written once the chain
   has run to its end on the recording.
 - The **Report** tab holds the exports with their Include ticks and the
-  provenance, and every export: **Export Excel**,
-  **GraphPad Prism** `.pzfx`, **PDF report** (signal strip, key metrics,
-  Poincaré diagram, abnormal-events summary), **Copy text** / **Save .txt**,
+  provenance, and every export: **Excel…**,
+  **Prism…** (`.pzfx`), **PDF…** (signal strip, key metrics,
+  Poincaré diagram, abnormal-events summary), **.txt…** / **Copy text**,
   and under **More ▾** the RR intervals CSV, the figures, the ZIP and the
-  per-episode annotated Events PDF. The header's **Export…** opens the
-  Report tab. Time course > Autonomic
+  per-episode annotated Events PDF. The header's **Export…** opens a menu of
+  the same Excel, Prism and PDF exports, and the Report tab. Every tab names
+  its exports the same way: **Excel…**, **Prism…**, **CSV…** for a file,
+  **Copy table** for the clipboard (it pastes into Excel cell by cell). Time course > Autonomic
   results add their own Excel sheets and Prism tables (see
   [Exports](#exports) in the Autonomic section).
 - **Save for calibration** (Time course > Event-locked) keeps
