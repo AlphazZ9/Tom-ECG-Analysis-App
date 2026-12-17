@@ -36,6 +36,7 @@ class ExperimentDialog(ctk.CTkToplevel):
         self.transient(parent.winfo_toplevel())
         self._on_choose, self._on_cancel = on_choose, on_cancel
         self._on_rename, self._on_delete = on_rename, on_delete
+        self._app = parent
         self._exps: "dict[str, ex.Experiment]" = {}
 
         ctk.CTkLabel(self, text=filename, font=FONT_SUBSECTION, text_color=TEXT,
@@ -139,6 +140,11 @@ class ExperimentDialog(ctk.CTkToplevel):
         self._editing = (ent_n, ent_d, ok)     # tests
 
     def _rename(self, e: "ex.Experiment", name: str, day: str) -> None:
+        if getattr(self._app, "_async_busy", False):
+            # A Save Session under way would write the old name back.
+            messagebox.showinfo("Experiment", "Wait for the current operation (a session "
+                                "being saved...) to end, then rename.", parent=self)
+            return
         picked = self._var.get()
         try:
             new = ex.rename(e.name, name, day)
