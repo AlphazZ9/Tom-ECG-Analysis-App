@@ -128,7 +128,7 @@ def test_every_tab_but_detection_lists_known_modules():
 # under the pointer, no redraw before the tab-change work, and presses Tk
 # Aqua drops (after a live resize, stale pointer state).
 from ecg.ui.freshness import COMPUTING  # noqa: E402
-from ecg.ui.tab_keys import TAB_ORDER  # noqa: E402
+from ecg.ui.tab_keys import TAB_ORDER, TABS_APART  # noqa: E402
 
 @pytest.fixture
 def shown():
@@ -145,7 +145,7 @@ def shown():
     b = TabBar(root, command=lambda: calls.append(b.get()))
     b.pack(fill="both", expand=True)
     for n in TAB_ORDER:
-        b.add(n)
+        b.add(n, apart=n in TABS_APART)
     root.update()
     yield b, calls
     root.destroy()
@@ -164,11 +164,21 @@ def test_heads_do_not_move_when_selection_or_state_changes(shown):
         assert _geo(b) == before, s
 
 def test_every_pixel_from_first_to_last_head_selects_a_tab(shown):
+    # The rule before a tab set apart, and its margins, belong to no head.
     b, _ = shown
     root = b.winfo_toplevel()
     first, last = b._heads[b.names()[0]]["head"], b._heads[b.names()[-1]]["head"]
     y0 = b.bar.winfo_rooty()
+    names = b.names()
+    rules = []
+    for i, n in enumerate(names):
+        if b._heads[n]["rule"] is not None:
+            before = b._heads[names[i - 1]]["head"]
+            rules.append((before.winfo_rootx() + before.winfo_width(),
+                          b._heads[n]["head"].winfo_rootx()))
     for x in range(first.winfo_rootx(), last.winfo_rootx() + last.winfo_width()):
+        if any(a <= x < z for a, z in rules):
+            continue
         for y in range(y0, y0 + b.bar.winfo_height()):
             w = root.winfo_containing(x, y)
             assert any(t.startswith("TabBarHead") for t in w.bindtags()), (x, y, str(w))
@@ -227,3 +237,26 @@ def test_root_button1_binding_still_runs(shown):
     b.winfo_toplevel().bind("<Button-1>", lambda e: hits.append(1), add="+")
     b._heads[b.names()[1]]["label"]._label.event_generate("<ButtonPress-1>", x=1, y=1)
     assert hits == [1]
+
+
+# ── Group set apart: it needs no recording open ──
+
+def test_group_comes_last_set_apart_by_a_rule(shown):
+    b, _ = shown
+    assert TABS_APART == ("Group",) and b.names()[-1] == "Group"
+    assert b.is_apart("Group") and not any(b.is_apart(n) for n in b.names()[:-1])
+    rule = b._heads["Group"]["rule"]
+    report, group = b._heads["Report"]["head"], b._heads["Group"]["head"]
+    assert rule is not None and rule.winfo_ismapped()
+    assert report.winfo_x() + report.winfo_width() <= rule.winfo_x() < group.winfo_x()
+    # its own ground, kept by its underline when not selected
+    assert b._heads["Group"]["ground"] != b._heads["Report"]["ground"]
+    b.set("Report"); b.update()
+    assert b._heads["Group"]["line"].cget("fg_color") == b._heads["Group"]["ground"]
+
+
+def test_a_press_on_the_set_apart_head_selects_it(shown):
+    b, calls = shown
+    b._heads["Group"]["label"]._label.event_generate("<ButtonPress-1>", x=1, y=1)
+    b.update()
+    assert b.get() == "Group" and calls[-1] == "Group"

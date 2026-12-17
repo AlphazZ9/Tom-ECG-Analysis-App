@@ -149,13 +149,13 @@ def test_the_tab_legend_gives_the_heads_the_room(root):
     """With eight tabs the state legend (docked right, packed first) squeezed
     the last heads on a 1280 px window; its texts go when the heads need the
     room, and come back when the window is wide again."""
-    from ecg.ui.tab_keys import TAB_ORDER
+    from ecg.ui.tab_keys import TAB_ORDER, TABS_APART
     from ecg.ui.tabbar import TabBar
     root.geometry("1280x200+0+0")
     bar = TabBar(root)
     bar.pack(fill="both", expand=True)
     for n in TAB_ORDER:
-        bar.add(n)
+        bar.add(n, apart=n in TABS_APART)
     _pump(root)
     last = bar._heads[TAB_ORDER[-1]]["head"]
     assert bar._legend_compact and last.winfo_width() == last.winfo_reqwidth()
@@ -174,15 +174,17 @@ def test_the_legend_goes_when_even_its_glyphs_squeeze_the_heads(root):
     fit 1280 px beside the legend's glyphs: the last head was cut (59 of
     107 px). The legend then goes, the heads keep their width, and it comes
     back on a wider window."""
-    from ecg.ui.tab_keys import TAB_ORDER
+    from ecg.ui.tab_keys import TAB_ORDER, TABS_APART
     from ecg.ui.tabbar import TabBar
     root.geometry("1280x200+0+0")
     bar = TabBar(root)
     bar.pack(fill="both", expand=True)
     for n in TAB_ORDER:
-        bar.add(n)
+        bar.add(n, apart=n in TABS_APART)
     _pump(root)
-    heads = sum(h["head"].winfo_reqwidth() for h in bar._heads.values())
+    from ecg.ui.tabbar import APART_MARGIN
+    heads = sum(h["head"].winfo_reqwidth() for h in bar._heads.values()) \
+        + (1 + 2 * APART_MARGIN) * len(TABS_APART)
     # the narrowest bar where the heads fit only without the legend
     width = heads + 16 + 10
     root.geometry(f"{width}x200+0+0")

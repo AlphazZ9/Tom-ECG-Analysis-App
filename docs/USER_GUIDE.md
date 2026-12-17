@@ -48,8 +48,12 @@ The app has six analysis tabs and a report, organised by question:
 | **Morphology & Intervals** | What does a beat look like and how long are its intervals? | Steps: mean beat, landmarks, intervals |
 | **Events** | What happened that should not have? | Event ribbon, event list, ECG zoom |
 | **Breathing** | How did the animal breathe? | Breaths found between the beats, rate, doubts pointed out, breaths and noise annotated by you |
-| **Group** | Do the animals of the experiment differ, by group or sex? | Group table, animals, figure, statistics, Prism |
 | **Report** | What goes out? | Provenance, module states, Include, exports |
+| **Group** | Do the animals of the experiment differ, by group or sex? | Group table, animals, figure, statistics, Prism |
+
+Every tab but **Group** works on the recording open. **Group** works across
+recordings and needs none open: it comes last in the tab bar, behind a rule,
+on a tinted head, and its page opens with an *Across recordings* note.
 
 Each tab head carries one state: ● up to date, ◆ out of date, ○ not
 computed; hover it for the reason. The analyses cover the whole signal (or the
@@ -651,9 +655,17 @@ left alone.
 
 The **Group** tab compares the animals of one experiment. It works on a **group
 table**, not the recording open, so it works with no recording loaded. Nothing
-is opened at start-up; the group comes from one of two sources:
+is opened at start-up. The *Group table* card has three rows: **Start from**
+(where the group comes from), **Add to it** (more lines for the table open) and
+**Table** (Reload, Save as Excel… where you choose, Close). The group starts
+from one of three sources:
 
-- **📂 Open Excel…**: a group table (.xlsx) made before;
+- **Open Excel…**: a group table (.xlsx) made before;
+- **Choose recordings…**: tick saved sessions one by one, whatever their
+  experiment (a filter narrows the list). They are read without opening the
+  files, as From an experiment… reads them, with the same *Segments* choice
+  (each session's own rows, or one configuration for every mouse). A table
+  already open gets them; else they make a new table held in memory;
 - **From an experiment…**: every saved session of an experiment (the one
   chosen when each recording was opened: the *Project* field of the
   Recording sheet; the experiments of this computer come first), the group
@@ -672,6 +684,15 @@ is opened at start-up; the group comes from one of two sources:
   analysed beats. The breathing of the segments is not added this way (add
   that recording from Compare segments).
 
+**Add segment files…** adds the Compare segments result of each mouse,
+exported as Excel (Compare segments › Excel…, or the *Seg* sheets of the main
+export): one line per file in the *Group* sheet. Their windows are checked
+against the segments already in the table (else the first file): the same
+segments in the same order, as long, and as far apart (the windows of a
+configuration placed at each mouse's stim start at other times, but keep
+those). A file whose windows differ is added all the same and listed with what
+differs; a workbook that holds no comparison is left out, with why.
+
 **✕** at the end of an animal's line removes it from the table (every sheet);
 **✕ Close** closes the table (the Excel file is kept as it is).
 
@@ -683,7 +704,7 @@ segments). Both write the same table:
 | Sheet | What | Comes from |
 |-------|------|------------|
 | Animals | subject, sex, group, use, file | the Recording sheet (sex from the file name), the Group tab |
-| Group | the segments, one row per recording | Compare segments (the last comparison), or From an experiment… |
+| Group | the segments, one row per recording | Compare segments (the last comparison), From an experiment…, Choose recordings… or Add segment files… |
 | Whole | every metric of the analysed window | Analyze |
 | TimeCourse | the valid RR summed in 5 s bins, laid out from the recording start and, over −2 h to +4 h around it, from each named annotation | Analyze |
 | Annotations | label and start of each annotation | the annotations (the stimulation) |
