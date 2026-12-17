@@ -1436,9 +1436,8 @@ class PlotController:
         _rr_desc["excluded"] = float(n_excl)
         _rr_tsv  = "Metric\tRR_ms\n" + "\n".join(
             f"{k}\t{v:.5g}" for k, v in _rr_desc.items())
-        self.app._set_textbox(self.app.txt_rr,
-            "\n".join(f"  {k:<14} {v:>10.2f}" for k, v in _rr_desc.items()),
-            tsv=_rr_tsv)
+        from ecg.ui.table_text import rr_summary_text
+        self.app._set_textbox(self.app.txt_rr, rr_summary_text(_rr_desc), tsv=_rr_tsv)
 
         # Valid intervals only (already inside the RR bounds the analysis
         # used); the clip only guards results from older sessions.

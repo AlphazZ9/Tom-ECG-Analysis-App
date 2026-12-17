@@ -71,6 +71,8 @@ from ecg.ui.tab_keys import MODE_EPOCHS, MODE_SLIDING, TAB_EVENTS, TAB_TIME_COUR
 if TYPE_CHECKING:
     from ecg.ui.app import ECGApp
 
+from ecg.ui.table_text import frame_text
+
 log = logging.getLogger("ecg")
 
 
@@ -1625,7 +1627,7 @@ class AnalysisController:
         # Annotations are read at draw time, like the Autonomic figure's.
         self.app._slots["rolling_hrv"].update(lambda fig: draw_windowed_panels(
             fig, t, df, panels, low_n, step_s * 1.5, list(self.app.analysis.annotations)))
-        table_text = df.to_string(index=False) + old_note
+        table_text = frame_text(df) + old_note
         if low_n.any() and not old_note:
             table_text += (
                 f"\n\n  * {int(low_n.sum())} window(s) have fewer than "
@@ -2983,7 +2985,7 @@ class AnalysisController:
                   if m in specs and specs[m][0] in df.columns]
         self.app._slots["epochs"].update(lambda fig: draw_windowed_panels(
             fig, t_mid, df, panels, low_n, step * 1.5, list(self.app.analysis.annotations)))
-        table_text = df.to_string(index=False) + old_note
+        table_text = frame_text(df) + old_note
         if low_n.any() and not old_note:
             table_text += (
                 f"\n\n  * {int(low_n.sum())} epoch(s) have fewer than "
