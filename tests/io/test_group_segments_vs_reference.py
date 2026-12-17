@@ -197,3 +197,74 @@ def test_percent_leaves_out_a_reference_not_above_0_and_keeps_data_rows_raw(tmp_
     for m in data_rows:
         raw = [df.loc[i, f"{m} Stim"] - df.loc[i, f"{m} Pre Stim"] for i in range(len(df))]
         assert r.loc[m, f"{g} Δ Stim mean"] == pytest.approx(np.nanmean(raw))
+
+
+def test_grouped_prism_tables_groups_by_segments(tmp_path):
+    """Prism Grouped table per metric: rows the segments, a data set per
+    group, a subcolumn per animal (titled), the smaller group padded with
+    blank subcolumns; Δ % too, without the reference row."""
+    from ecg.io.prism_template import grouped_notes
+    sh, an = _table(tmp_path / "g.xlsx", n=7, drop=3)
+    res = gc.analyse_segments(sh, an, gc.BY_GROUP, "Pre Stim", "", pairs=gc.PAIRS_REF,
+                              pct=True)
+    pz = tmp_path / "r.pzfx"
+    write_metric_pzfx(res.prism, str(pz), notes=grouped_notes(res.prism))
+    tables = read_tables(str(pz))
+    tb = tables[f"{HR}{gc.GROUPED}"]
+    assert tb["type"] == "TwoWay"
+    assert tb["rows"] == LABELS
+    assert list(tb["subcolumns"]) == ["Control", "CNO"]
+    # Control: M1 M3 M5 M7; CNO: M2 M4 M6 and one blank subcolumn.
+    assert tb["subcolumn_titles"] == ["M1", "M3", "M5", "M7", "M2", "M4", "M6", None]
+    cno = tb["subcolumns"]["CNO"]
+    assert len(cno) == 4 and cno[3] == [None, None, None]
+    df = sh[gd.SHEET_SEGMENTS].set_index("subject")
+    assert float(cno[0][1]) == pytest.approx(df.loc["M2", f"{HR} Stim"])
+    assert cno[1][2] is None                     # M4 has no Post Stim
+    pct = tables[f"{gc.pct_name(HR, 'Pre Stim')}{gc.GROUPED}"]
+    assert pct["rows"] == ["Stim", "Post Stim"]
+    m1 = pct["subcolumns"]["Control"][0]
+    assert float(m1[0]) == pytest.approx(
+        100 * (df.loc["M1", f"{HR} Stim"] / df.loc["M1", f"{HR} Pre Stim"] - 1))
+    # Beats, duration: described, not tested, so no Grouped table.
+    assert not any(is_descriptive(t[0].split(" · ")[0]) for t in res.prism
+                   if t[0].endswith(gc.GROUPED))
+    # One group: nothing to put side by side.
+    one = gc.analyse_segments(sh, an, gc.BY_NONE, "Pre Stim", "", pairs=gc.PAIRS_REF)
+    assert not any(t[0].endswith(gc.GROUPED) for t in one.prism)
+    assert grouped_notes(one.prism) == []
+
+
+def test_grouped_prism_tables_one_pair(tmp_path):
+    sh, an = _table(tmp_path / "g.xlsx")
+    res = gc.analyse_segments(sh, an, gc.BY_GROUP, "Pre Stim", "Stim")
+    tb = dict(res.prism)[f"{HR}{gc.GROUPED}"]
+    assert list(tb.index) == ["Pre Stim", "Stim"]
+    assert list(dict.fromkeys(tb.columns.get_level_values(0))) == ["Control", "CNO"]
+
+
+def test_grouped_template_refill_grows_and_keeps_replicates(tmp_path):
+    """A template whose Grouped table had fewer animals gets more
+    subcolumns; one with more keeps them, emptied."""
+    from ecg.io.prism_template import fill_template
+    small, an_s = _table(tmp_path / "s.xlsx", n=4)
+    big, an_b = _table(tmp_path / "b.xlsx", n=10)
+    r_small = gc.analyse_segments(small, an_s, gc.BY_GROUP, "Pre Stim", "", pairs=gc.PAIRS_REF)
+    r_big = gc.analyse_segments(big, an_b, gc.BY_GROUP, "Pre Stim", "", pairs=gc.PAIRS_REF)
+    tpl = tmp_path / "tpl.pzfx"
+    write_metric_pzfx(r_small.prism, str(tpl))
+    out = tmp_path / "out.pzfx"
+    report = fill_template(str(tpl), r_big.prism, str(out))
+    assert not report.appended
+    tb = read_tables(str(out))[f"{HR}{gc.GROUPED}"]
+    assert [len(v) for v in tb["subcolumns"].values()] == [5, 5]
+    assert len(tb["subcolumn_titles"]) == 10 and None not in tb["subcolumn_titles"]
+    text = out.read_text(encoding="utf-8")
+    assert 'Replicates="5" TableType="TwoWay"' in text
+    back = tmp_path / "back.pzfx"
+    fill_template(str(out), r_small.prism, str(back))
+    tb = read_tables(str(back))[f"{HR}{gc.GROUPED}"]
+    assert [len(v) for v in tb["subcolumns"].values()] == [5, 5]
+    assert tb["subcolumn_titles"] == ["M1", "M3", None, None, None,
+                                      "M2", "M4", None, None, None]
+    assert tb["subcolumns"]["Control"][2] == [None, None, None]

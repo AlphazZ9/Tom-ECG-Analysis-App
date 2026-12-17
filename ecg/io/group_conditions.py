@@ -33,7 +33,8 @@ import pandas as pd
 from ecg.core.metric_families import is_descriptive
 from ecg.io.group_compare import (
     AN_SEGMENTS, AN_WHOLE, ALL_LABEL, DESCRIPTIVE, PAIRS_ALL, PAIRS_ONE, PAIRS_REF,
-    GroupResult, _decimals, _display, _holm_column, _num, _paired_table, check_rows,
+    GroupResult, _decimals, _display, _grouped_table, _holm_column, _num, _paired_table,
+    check_rows,
     cohen_dz, describe, fmt_mean, fmt_p, friedman_p, metric_names, pct_change, pct_name,
     segment_tags, whole_metrics, within_test,
 )
@@ -463,6 +464,20 @@ def analyse_segments_by_condition(sheets: "Mapping[str, pd.DataFrame]",
             prism.append(_paired_table(f"{m} · {c}", subjects,
                                        {t: [sub[s][j] for s in subjects]
                                         for j, t in enumerate(tags)}))
+        # Conditions × segments (rows: segments, a data set per condition,
+        # each animal the same subcolumn in every one): Prism's two-way
+        # ANOVA, repeated measures by both factors.
+        if multi_cond and not desc:
+            everyone = sorted({s for c in order for s in vals[m][c]}, key=str)
+            none = [math.nan] * k_all
+            for gt in (_grouped_table(f"{m} · by condition", tags, {
+                           c: [(s, vals[m][c].get(s, none)) for s in everyone] for c in order}),
+                       _grouped_table(f"{pct_name(m, ref)} · by condition", others, {
+                           c: [(s, [change(vals[m][c].get(s, none), j, True)
+                                    for j in range(k_all) if j != ir]) for s in everyone]
+                           for c in order}) if use_pct else None):
+                if gt:
+                    prism.append(gt)
         # Each segment by condition (rows: animals): the conditions side by
         # side at that segment, for a before-after graph in Prism.
         for jt, t in enumerate(tags):
