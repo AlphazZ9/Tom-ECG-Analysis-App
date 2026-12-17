@@ -33,7 +33,7 @@ from ecg.io.prism_template import (
     PrismTemplateError, fill_template, grouped_notes, write_metric_pzfx,
 )
 from ecg.io.subject_name import normalise_sex
-from ecg.ui.group_tab_figure import draw_group_tab_figure
+from ecg.ui.group_tab_figure import draw_group_tab_figure, figure_data
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.tab_keys import TAB_GROUP
 from ecg.ui.popover import help_button
@@ -465,6 +465,10 @@ def _bin_size(entry: "Any", default: float = 60.0) -> float:
     return v
 
 
+# The views of the figure of One pair / All pairs on 3 segments or more.
+FIG_PAIR = "Pair"
+FIG_ALL_SEGMENTS = "All segments"
+
 GROUP_INTRO = ("Group works on a group table, one row per recording: no recording needs "
                "to be open or analysed here. Start from an experiment (its saved sessions), "
                "from recordings you choose one by one, or from a group table saved before "
@@ -590,7 +594,8 @@ class TabGroupMixin:
                      ("a", ""), ("b", ""), ("stim", ""), ("tc_metric", "HR"), ("bin", "60"),
                      ("from", "-10"), ("to", "30"), ("w0", "0"), ("w1", "5"), ("delta", True),
                      ("lines", False), ("all", False), ("pairs", gc.PAIRS_ONE), ("leave_out", True), ("pct", False),
-                     ("event", ALL_EVENTS), ("ev_config", ""), ("fig_metric", "")):
+                     ("event", ALL_EVENTS), ("ev_config", ""), ("fig_metric", ""),
+                     ("fig_all", True)):
             st.setdefault(k, v)
         tip = getattr(self, "_bind_hover_tip", lambda *a, **k: None)
         data: "dict[str, Any]" = {"sheets": None, "animals": None, "res": None}
@@ -793,6 +798,14 @@ class TabGroupMixin:
         # Family first, then the metric: the list mixes HR, SD, power... metrics
         # (All metrics, Whole recording); a short list stays one drop-down.
         cb_fm = FamilyCombo(hdr_f, width=260, command=lambda _v: _draw(), flat_max=8)
+        # One pair / All pairs on 3 segments or more: the tested pair, or
+        # every segment at once (group mean ± SEM of each, in order).
+        seg_view = PillGroup(hdr_f, [FIG_PAIR, FIG_ALL_SEGMENTS],
+                             command=lambda v: _fig_view(v), compact=True)
+        seg_view.set(FIG_ALL_SEGMENTS if st["fig_all"] else FIG_PAIR)
+        tip(seg_view, "With three segments or more: the pair the tests are on, or every "
+                      "segment of the table at once (the group mean ± SEM of each, a thin "
+                      "line per animal). The tests stay those of the pair(s).")
         plot_card = ctk.CTkFrame(f_body, fg_color=CARD, corner_radius=0, height=470)
         plot_card.pack(fill="x")
         plot_card.pack_propagate(False)
@@ -1493,9 +1506,21 @@ class TabGroupMixin:
             # everything past the 30th line with All metrics).
             txt.configure(height=n_lines + 1, state="disabled")
             lbl_notes.configure(text="\n".join(f"⚠  {n}" for n in res.notes))
+            _fig_choices(res)
+            _draw()
+
+        def _fig_choices(res: "gc.GroupResult") -> None:
+            """The view pills (shown when the result has an all-segments
+            figure) and the metric list of the figure shown."""
+            has_all = bool(res.figure.get("all_segments"))
+            if has_all and not seg_view.winfo_manager():
+                seg_view.pack(side="left", padx=(SPACE_M, 0))
+            elif not has_all and seg_view.winfo_manager():
+                seg_view.pack_forget()
+            data_f = figure_data(res, st["fig_all"])
             fm = []
-            if res.figure.get("kind") in ("paired", "dots", "segments"):
-                fm = list(res.figure.get("values", {})) + list(res.figure.get("poincare") or {})
+            if data_f.get("kind") in ("paired", "dots", "segments"):
+                fm = list(data_f.get("values", {})) + list(data_f.get("poincare") or {})
             if fm:
                 cb_fm.configure(values=fm)
                 # Else the first of the first family: Mean HR, not Beats.
@@ -1504,6 +1529,13 @@ class TabGroupMixin:
                     cb_fm.pack(side="right")
             elif cb_fm.winfo_manager():
                 cb_fm.pack_forget()
+
+        def _fig_view(v: str) -> None:
+            st["fig_all"] = v == FIG_ALL_SEGMENTS
+            res = data["res"]
+            if res is None:
+                return
+            _fig_choices(res)
             _draw()
 
         def _draw() -> None:
@@ -1513,7 +1545,8 @@ class TabGroupMixin:
             if cb_fm.winfo_manager():
                 st["fig_metric"] = cb_fm.get()
             slot.update(lambda fig: draw_group_tab_figure(
-                fig, res, metric=st["fig_metric"] or None, show_animals=st["lines"]))
+                fig, res, metric=st["fig_metric"] or None, show_animals=st["lines"],
+                all_segments=st["fig_all"]))
 
         # ── exports ──
 
@@ -1559,7 +1592,7 @@ class TabGroupMixin:
                 # On white whatever the theme on screen.
                 with publication_style():
                     draw_group_tab_figure(fig, res, metric=st["fig_metric"] or None,
-                                          show_animals=st["lines"])
+                                          show_animals=st["lines"], all_segments=st["fig_all"])
                     fig.savefig(path, dpi=300, facecolor="white", bbox_inches="tight")
             except Exception as exc:
                 messagebox.showerror("Group figure", str(exc), parent=win)

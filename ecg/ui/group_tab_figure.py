@@ -90,11 +90,22 @@ def _empty(fig, text: str) -> bool:
     return False
 
 
-def draw_group_tab_figure(fig, res: Any, metric: Optional[str] = None,
-                          show_animals: bool = False, title: str = "") -> bool:
-    """Draw *res* (a GroupResult) on *fig*; *metric* chooses the metric of a
-    paired or dots figure (default: the first one tested)."""
+def figure_data(res: Any, all_segments: bool = False) -> dict:
+    """The figure of *res* to draw: with *all_segments*, its every-segment
+    figure when it has one (One pair / All pairs on 3 segments or more:
+    each segment's group mean ± SEM, in order), else its own."""
     data = getattr(res, "figure", None) or {}
+    whole = data.get("all_segments")
+    return whole if all_segments and whole else data
+
+
+def draw_group_tab_figure(fig, res: Any, metric: Optional[str] = None,
+                          show_animals: bool = False, title: str = "",
+                          all_segments: bool = False) -> bool:
+    """Draw *res* (a GroupResult) on *fig*; *metric* chooses the metric of a
+    paired or dots figure (default: the first one tested); *all_segments*:
+    figure_data."""
+    data = figure_data(res, all_segments)
     kind = data.get("kind")
     if kind == "time":
         return _draw_time(fig, data, res.groups, show_animals, title)

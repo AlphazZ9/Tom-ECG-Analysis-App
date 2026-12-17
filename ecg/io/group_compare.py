@@ -803,6 +803,17 @@ def analyse_segments(sheets: "Mapping[str, pd.DataFrame]", animals: "pd.DataFram
     res.figure = {"kind": "paired", "values": fig_values, "names_by": fig_names,
                   "gmap": gmap, "names": fig_names.get(first, ("A", "B")), "metric": first,
                   "poincare": poincare}
+    # Three segments or more: the figure can also show them all at once (the
+    # group mean ± SEM of each, in order: analyse_segments_vs_reference's
+    # figure), whatever pair the tests are on.
+    if len(tags) >= 3:
+        try:
+            whole = analyse_segments_vs_reference(sheets, animals, by, tags[0], metrics,
+                                                  leave_out=leave_out, pct=False)
+            if whole.figure.get("kind") == "segments":
+                res.figure["all_segments"] = whole.figure
+        except Exception as exc:                # the pair's figure still goes
+            log.debug("all-segments figure not made: %s", exc)
     res.settings = [("Analysis", AN_SEGMENTS), ("By", by),
                     ("Segments", PAIRS_ALL + ": " + ", ".join(f"{pb} vs {pa}" for pa, pb in todo)
                      if multi else f"{todo[0][1]} vs {todo[0][0]}"),
