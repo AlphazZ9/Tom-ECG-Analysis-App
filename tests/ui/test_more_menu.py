@@ -72,3 +72,17 @@ def test_clear_session_without_recording_does_not_ask(app, monkeypatch):
                         lambda *a, **k: pytest.fail("asked with no recording"))
     app.signal.filepath = None
     app._confirm_clear_session()
+
+
+def test_open_menu_offers_change_channel_once_a_file_is_open(app, monkeypatch):
+    app._fill_recent_menu()
+    assert ("item", "Change channel…") not in _rows(app.recent_menu)
+    monkeypatch.setattr(app.signal, "filepath", "/tmp/rec.smr")
+    called = []
+    monkeypatch.setattr(app.signal_ctrl, "change_channel", lambda: called.append(1))
+    app._fill_recent_menu()
+    rows = _rows(app.recent_menu)
+    assert rows[0] == ("item", "Change channel…")
+    next(w for w in app.recent_menu.body.winfo_children()
+         if isinstance(w, ctk.CTkButton) and w.cget("text") == "Change channel…").invoke()
+    assert called == [1]

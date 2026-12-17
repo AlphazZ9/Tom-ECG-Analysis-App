@@ -106,21 +106,21 @@ buttons next to the views they concern.
 
 Click **Open** and pick a Spike2 `.smr` file or a MATLAB `.mat` file —
 legacy v5/v6 or v7.3/HDF5 (Spike2 exports), both are handled automatically,
-including sampling-rate detection. No channel name is assumed: the first
-time a file is opened, the app lists its channels and asks which one to
-analyse. The analysable ones can be picked (with their rate and duration;
-the one that looks like an ECG is marked and ticked first, or the channel
-chosen last when the file has it); the others are greyed out with the
-reason (an empty input that only shows a few ADC steps of noise, a flat
-channel, under 5 s). A file with a single analysable channel takes it
-without asking, and a restored session keeps its own channel. To skip the
-question, turn on **Open the most ECG-like channel directly** in
-Parameters (Opening a file): the channel that looks like an ECG then opens
-at once (the list is still shown when none does). The
+including sampling-rate detection. No channel name is assumed: the app
+reads the file's channels and opens the one that looks most like an ECG at
+once (the status line says which). Not the right one? **Open ▾ > Change
+channel…** lists the channels of the open file (with their rate and
+duration; the others are greyed out with the reason: an empty input that
+only shows a few ADC steps of noise, a flat channel, under 5 s) and loads
+the one you pick. The list is shown at opening only when no channel looks
+like an ECG; a file with a single analysable channel takes it, and a
+restored session keeps its own channel. The window that lists the channels
+also asks for the recording's experiment; when the channel opens by itself,
+the experiment is asked alone. The
 **Recording sheet** (click the file chip in the header) shows the channel
 and sampling rate (editable if auto-detection guesses wrong; it opens by
 itself when the rate is not found in the file); **Choose…** beside Channel
-loads another channel of the open file. The the **Filters** chip of the Signal & Detection bar
+also loads another channel of the open file. The **Filters** chip of the Signal & Detection bar
 controls whether detection
 runs on the raw signal or a bandpass/notch/cleaned version — see
 [Reading the Detection view](#reading-the-detection-view) for what that
@@ -1639,7 +1639,7 @@ length).
 <img src="screenshots/13_parameters_dialog.png" width="420" alt="Parameters dialog, top section">
 
 Open **Parameters** (**⋯** menu of the header, right side) for the app's
-preferences, kept between sessions: how a file opens (*Opening a file*),
+preferences, kept between sessions:
 artifact auto-correction and what **Analyze all** includes. The settings of
 the recording open each have one place: channel, subject, experiment,
 sampling rate and crop in the **Recording sheet** (click the file name in the

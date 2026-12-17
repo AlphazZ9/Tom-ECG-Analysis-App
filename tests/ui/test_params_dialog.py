@@ -10,7 +10,7 @@ import pytest
 
 ctk = pytest.importorskip("customtkinter")
 
-from ecg.io import analyze_all_prefs, channel_prefs  # noqa: E402
+from ecg.io import analyze_all_prefs  # noqa: E402
 from ecg.ui.params_dialog import WHERE_ARE_THE_OTHERS, ParamsDialogMixin  # noqa: E402
 
 
@@ -27,7 +27,6 @@ class _Root(ParamsDialogMixin, ctk.CTk):
 @pytest.fixture
 def root(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setattr(channel_prefs, "save", lambda d: saved.setdefault("ch", d) or True)
     monkeypatch.setattr(analyze_all_prefs, "save", lambda d: saved.setdefault("aa", d) or True)
     saved.clear()
     try:
@@ -56,10 +55,9 @@ def test_no_setting_of_the_recording_is_copied_and_their_home_is_named(root):
     texts = [str(w.cget("text")) for w in widgets if isinstance(w, ctk.CTkLabel)]
     assert WHERE_ARE_THE_OTHERS in texts
     switches = {w.cget("text"): w for w in widgets if isinstance(w, ctk.CTkSwitch)}
-    assert "Open the most ECG-like channel directly" in switches
+    assert "Open the most ECG-like channel directly" not in switches   # always, now
     switches["Auto-correct when you click Analyze all (off by default)"].select()
     next(w for w in widgets if isinstance(w, ctk.CTkButton)
          and w.cget("text") == "Apply & Close").invoke()
     assert bool(root.sw_artifact.get())
-    assert "open_most_ecg_like" in saved["ch"]
     assert set(saved["aa"]) >= {"intervals", "breathing"}

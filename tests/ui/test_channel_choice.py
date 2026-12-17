@@ -123,13 +123,6 @@ def test_the_dialog_lists_every_channel_and_greys_out_the_empty_one():
         root.destroy()
 
 
-def test_the_preference_is_off_by_default_and_kept(tmp_path):
-    from ecg.io import channel_prefs
-    assert channel_prefs.open_most_ecg_like() is False
-    assert channel_prefs.save({"open_most_ecg_like": True})
-    assert channel_prefs.open_most_ecg_like() is True
-
-
 def _dialogs(monkeypatch):
     shown = []
     monkeypatch.setattr(channel_dialog, "ChannelChoiceDialog",
@@ -137,9 +130,7 @@ def _dialogs(monkeypatch):
     return shown
 
 
-def test_with_the_preference_the_ecg_like_channel_opens_without_asking(monkeypatch):
-    from ecg.io import channel_prefs
-    channel_prefs.save({"open_most_ecg_like": True})
+def test_the_ecg_like_channel_opens_without_asking(monkeypatch):
     shown = _dialogs(monkeypatch)
     monkeypatch.setattr(sc_mod, "list_channel_choices", lambda _p: CHOICES)
     app = _app()
@@ -148,25 +139,16 @@ def test_with_the_preference_the_ecg_like_channel_opens_without_asking(monkeypat
     ctrl.choose_channel(got.append)
     assert got == ["BIP"] and not shown
     assert "BIP opened" in ctrl._auto_channel_note
-    # Choose… still lists them all.
+    assert "Change channel" in ctrl._auto_channel_note
+    # Change channel… still lists them all.
     ctrl.choose_channel(got.append, always_ask=True)
     assert len(shown) == 1
 
 
-def test_with_the_preference_no_ecg_like_channel_still_asks(monkeypatch):
-    from ecg.io import channel_prefs
-    channel_prefs.save({"open_most_ecg_like": True})
+def test_no_ecg_like_channel_still_asks(monkeypatch):
     shown = _dialogs(monkeypatch)
     flat = [dict(c, ecg_score=0.5) for c in CHOICES]
     monkeypatch.setattr(sc_mod, "list_channel_choices", lambda _p: flat)
-    got = []
-    SignalController(_app()).choose_channel(got.append)
-    assert got == [] and len(shown) == 1
-
-
-def test_without_the_preference_the_list_is_shown(monkeypatch):
-    shown = _dialogs(monkeypatch)
-    monkeypatch.setattr(sc_mod, "list_channel_choices", lambda _p: CHOICES)
     got = []
     SignalController(_app()).choose_channel(got.append)
     assert got == [] and len(shown) == 1

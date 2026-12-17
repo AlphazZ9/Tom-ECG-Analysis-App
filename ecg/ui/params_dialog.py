@@ -23,7 +23,7 @@ from ecg.ui.theme import (
     SPACE_S, SPACE_M, SPACE_L, FONT_LABEL, FONT_KPI_LABEL, FONT_SIDEBAR_HDR,
 )
 from ecg.ui.theme import button_style
-from ecg.io import analyze_all_prefs, channel_prefs
+from ecg.io import analyze_all_prefs
 
 log = logging.getLogger("ecg")
 
@@ -85,14 +85,6 @@ class ParamsDialogMixin:
                      anchor="w", wraplength=500, justify="left"
                      ).pack(fill="x", padx=SPACE_L, pady=(SPACE_M, 0))
 
-        # ── Opening a file ──
-        f0 = _sec("Opening a file")
-        dlg_auto_ch = _switch(f0, "Open the most ECG-like channel directly",
-                              channel_prefs.open_most_ecg_like())
-        _note(f0, "Off: the channels are listed each time a file opens. On: the channel "
-                  "that looks like an ECG is opened without asking (asked when none does); "
-                  "Choose… beside Channel loads another one.")
-
         # ── Artifacts ──
         f4 = _sec("Artifacts")
         src_art: Optional[ctk.CTkSwitch] = getattr(self, "sw_artifact", None)
@@ -130,11 +122,6 @@ class ParamsDialogMixin:
                     sw.select()
                 else:
                     sw.deselect()
-            if not channel_prefs.save({"open_most_ecg_like": bool(dlg_auto_ch.get())}):
-                self._set_status("Parameters applied — the channel choice could not be "
-                                 "saved (see the log)", ORANGE)
-                win.destroy()
-                return
             if not analyze_all_prefs.save({k: bool(w.get()) for k, w in dlg_aa.items()}):
                 self._set_status("Parameters applied — what Analyze all includes could "
                                  "not be saved (see the log)", ORANGE)

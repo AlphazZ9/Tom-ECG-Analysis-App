@@ -258,10 +258,17 @@ class HeaderMenusMixin:
         self.recent_menu.toggle(self.btn_recent)
 
     def _fill_recent_menu(self: ECGApp) -> None:
-        """The last files opened (newest first), then the full registry view."""
+        """Change channel… (a file open), the last files opened (newest
+        first), then the full registry view."""
         b = self.recent_menu.body
         for child in b.winfo_children():
             child.destroy()
+        if getattr(self.signal, "filepath", None):
+            # The channel opened is the most ECG-like one: another one of
+            # the same file in one click (the list of its channels).
+            menu_button(b, "Change channel…", self._menu_command(
+                self.recent_menu, lambda: self.signal_ctrl.change_channel()))
+            ctk.CTkFrame(b, height=1, fg_color=BORDER).pack(fill="x", pady=SPACE_XS)
         paths = [p for p in self._recent if os.path.exists(p)][:_RECENT_SHOWN]
         if not paths:
             ctk.CTkLabel(b, text="No recent files yet", font=FONT_SMALL, text_color=MUTED,
