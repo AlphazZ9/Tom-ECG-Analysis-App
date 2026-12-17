@@ -1,0 +1,2 @@
+### Results
+- **With filtering on, the intervals are measured on the raw waves.** The filters that help find R peaks reshape the waves around them (NeuroKit's cleaning adds a 20 ms moving average): with filtering on, PR read 24 ms instead of 35 on 15 - STIM OPTO DMX. The P / QRS / T landmarks are now measured on the raw signal with only a 0.5 Hz high-pass (and the notch when on), with the polarity of the detection signal. The exports say which signal under "Delineated on". Unchanged with filtering off (the default).

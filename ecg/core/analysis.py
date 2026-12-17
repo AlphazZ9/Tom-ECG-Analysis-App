@@ -3047,6 +3047,9 @@ def interval_disclosure_rows(intervals: "Optional[pd.DataFrame]") -> "list[tuple
         return []
     rows = [("Interval definitions", interval_definitions_text(intervals)),
             ("Delineation", ensemble_disclosure(intervals))]
+    sig_text = intervals.attrs.get("delineation_signal")
+    if sig_text:
+        rows.append(("Delineated on", str(sig_text)))
     n_ens = ensemble_beats_used(intervals)
     if not MODELS_QT_REPORTED():
         rows.append(("QT / QTc", QT_NOT_REPORTED_TEXT))
