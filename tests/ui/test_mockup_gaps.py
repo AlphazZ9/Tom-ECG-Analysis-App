@@ -13,10 +13,9 @@ from matplotlib.figure import Figure
 from ecg.core.metric_table import REPORT_INTERVALS, REPORT_RHYTHM
 from ecg.ui.analysis_controller import draw_windowed_panels
 from ecg.ui.event_locked_view import event_rows
-from ecg.ui.freshness import COMPUTING, NOT_COMPUTED, OUT_OF_DATE, UP_TO_DATE, ModuleFreshness
+from ecg.ui.freshness import COMPUTING, UP_TO_DATE
 from ecg.ui.plot_controller import landmark_label_levels, overview_rr
 from ecg.ui.report_view import report_states
-from ecg.ui.tab_morphology import morphology_steps, step_tip
 from ecg.ui.wave_editor import dragged_landmark, hit_landmark
 
 
@@ -70,20 +69,6 @@ def test_drag_rules_match_the_dialog():
     assert dragged_landmark(30.0, 10.0, "center", 33.26) == (33.3, 10.0)
     assert dragged_landmark(30.0, 10.0, "lo", 25.0) == (30.0, 5.0)
     assert dragged_landmark(30.0, 10.0, "hi", 30.5) == (30.0, 2.0)
-
-
-def _fresh(state):
-    return ModuleFreshness(state=state, reasons=())
-
-
-def test_the_current_step_is_the_first_with_something_to_do():
-    on = [s.number for s in morphology_steps(_fresh(UP_TO_DATE), _fresh(NOT_COMPUTED), 100)
-          if s.current]
-    assert on == [2]
-    step2 = morphology_steps(_fresh(UP_TO_DATE), _fresh(OUT_OF_DATE), 100)[1]
-    assert step2.current and "check the landmarks" in step_tip(step2)
-    assert not any(s.current for s in morphology_steps(_fresh(UP_TO_DATE), _fresh(UP_TO_DATE), 100))
-    assert morphology_steps(_fresh(NOT_COMPUTED), _fresh(NOT_COMPUTED), None)[0].current
 
 
 def test_event_rows_read_the_result_and_dash_what_is_invalid():

@@ -45,7 +45,7 @@ The app has six analysis tabs and a report, organised by question:
 | **Rhythm & HRV** | What are the rhythm and its variability over the window? | RR / HR, time domain, frequency, non-linear, RR asymmetry |
 | **Time course** | How do they change over time? | Epochs, Sliding, Autonomic with Event-locked below (one selector) |
 | **Compare segments** | Is window B different from window A? | Two windows: metric table, RR tachograms or Poincaré, export, group table |
-| **Morphology & Intervals** | What does a beat look like and how long are its intervals? | Steps: mean beat, landmarks, intervals |
+| **Morphology & Intervals** | What does a beat look like and how long are its intervals? | Measure intervals, check them on the mean beat |
 | **Events** | What happened that should not have? | Event ribbon, event list, ECG zoom |
 | **Breathing** | How did the animal breathe? | Breaths found between the beats, rate, doubts pointed out, breaths and noise annotated by you |
 | **Report** | What goes out? | Provenance, module states, Include, exports |
@@ -1121,17 +1121,12 @@ figure exports need Analyze.
 
 <img src="screenshots/10_morphology_intervals.png" width="800" alt="Morphology &amp; Intervals tab">
 
-The tab goes in three steps; the chip of the step you are on has a blue border.
-
-1. **Mean beat**, from Analyze all.
-2. **Check landmarks on the template.** Drag a landmark on the mean beat: its line
-   moves the centre of its search window, a window edge resizes it. The change goes to
-   this recording's template, as in the **Landmarks** dialog (which adds Auto-calibrate,
-   Refine from delineation and template files). After a drag, the moved landmark is in
-   colour and a grey line shows where it was for the intervals on screen; those stay
-   as measured, and step 3 turns out of date, until you measure again. Nothing records
-   that you checked: this step stays current until the beats are measured.
-3. **Measure every beat.**
+Click **Measure intervals** (after Analyze all). The mean beat on the left then
+shows where the beats were measured: one line each for P onset, QRS onset and the
+J point (median over the beats), with the PR and QRS spans shaded and labelled.
+Check that they fall where you expect them; if one is clearly misplaced, open
+**Advanced › Search windows…** (see *Wave template* below). **Beats averaged**
+(N) and **Permissive bounds** are the only other settings.
 
 Click **Measure intervals** to locate P/Q/R/S/J/T landmarks, the QRS onset
 and the QRS offset (J point) on every beat and compute PR/QRS/QT/QTc
@@ -1311,7 +1306,7 @@ premature beat only affects itself and its neighbours; the exports and the
 text report give the number of beats whose window was shortened (row
 **Beat window**). QTc uses the preceding RR only when it is inside the Min /
 Max RR bounds set for HRV. Both QRS landmarks appear in
-**Landmarks** (Morphology & Intervals tab) as "QRS onset" and "J point" for display;
+**Search windows…** (Morphology & Intervals tab, Advanced) as "QRS onset" and "J point" for display;
 neither they nor the P onset and T end are clamped to the template windows. A landmark
 that cannot be placed inside the beat window is left empty (the beat gets no
 PR/QRS/QT) rather than being set to a window edge, and a template
@@ -1337,15 +1332,13 @@ line under the plots states which definitions the numbers use.
 **Wave template (per recording).** The search windows that guide the
 landmark detection belong to the recording. A newly opened recording starts
 from the saved default template, or the built-in mouse defaults when none
-was saved. Change it in **Landmarks** (Morphology & Intervals tab): drag lines or
-window edges, **Auto-calibrate** on the mean beat, **Refine from
-delineation** (centres the P/Q/S/T windows on this recording's measured
-landmarks, after a first Measure intervals run), **Load…** a template file,
-then **Apply to this recording** — this writes nothing to disk and the
-template is saved with the recording's session. **Save as default
-template** is the only action that changes the default for recordings opened
-later (recordings already analysed keep their own template); **Save to
-file…** writes a named template you can load on other recordings. Delineation
+was saved. Change it in **Advanced › Search windows…** (Morphology & Intervals
+tab): drag a line or a window edge, or **Fit to this beat** (calibrated on the
+mean beat), then **Apply to this recording**: this writes nothing to disk, the
+template is saved with the recording's session, and the intervals already
+measured are measured again with it. **Save as default for new recordings** is
+the only action that changes the default for recordings opened later
+(recordings already analysed keep their own template). Delineation
 itself never changes or saves a template, so a recording gives the same
 intervals whatever was analysed before it. Another channel of the same file
 counts as another recording (often another animal): Detect Peaks on a
@@ -1353,8 +1346,8 @@ different channel drops the template made on the previous channel (the status
 line says so) and the new channel starts from the saved default. The
 template's provenance (built-in
 defaults / saved default template / loaded from *file* / auto-calibrated,
-refined or edited on this recording) is shown next to **Landmarks**, in the
-Intervals status line, and as the "Wave template" row of the text report,
+refined or edited on this recording) is shown in the title of the Search
+windows dialog, in the Intervals status line, and as the "Wave template" row of the text report,
 the Excel Cover sheet and the Prism notes, with the window centres. Earlier
 versions narrowed the template to each recording after every run and re-saved
 it as the default; a default written that way ("auto-updated") is ignored in

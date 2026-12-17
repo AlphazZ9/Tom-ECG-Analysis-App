@@ -49,11 +49,10 @@ from ecg.core.metric_table import (
 )
 from ecg.ui.plots import centered_ylim, style_axes, wrap_fig_text
 from ecg.ui.state import MIN_VIEW_WINDOW_S
-from ecg.ui.wave_editor import WaveTemplateMiniEditor
 from ecg.ui.theme import (
     THEME, PLOT, CHART, RED, AMBER, ORANGE, ORANGE_DARK,
     CYAN, BLUE_MID, TEAL_DARK,
-    BORDER2, RED_MID, MUTED, GRAY, GRAY_LIGHT, NAVY,
+    BORDER2, RED_MID, MUTED, GRAY_LIGHT, NAVY,
     GREEN, AMBER_DARK, ARTIFACT_TYPE_COLOR,
 )
 from ecg.ui.tab_keys import TAB_DETECTION
@@ -2252,23 +2251,23 @@ class PlotController:
         # beat_matrix keeps only those ghost traces; beat_corr has every beat.
         n_extracted = len(beat_corr) if beat_corr is not None else n_beats
 
-        wt, src_note = beat_template_overlay(self.app.analysis.wave_template,
-                                             r.get("intervals"))
-        if wt is None:
-            # Step 2 comes before the first measure: show the windows it would
-            # start from (the recording gets its template at that run, or when one
-            # is dragged here).
-            wt, _notice = WaveTemplate.load_default_checked(quiet=True)
-            src_note = f"  ·  template: {wt.provenance()}"
-        # Windows moved since the displayed intervals: the new ones in colour, the
-        # ones those intervals used (wt) stay as grey lines.
-        current = self.app.analysis.wave_template
-        current = current.landmarks if current is not None else {}
-        moved = {k for k, v in current.items()
-                 if tuple(v) != tuple(wt.landmarks.get(k, v))}
-        if moved:
-            src_note = "  ·  colour: current template, grey: as measured (re-run Intervals)"
-        drawn = {k: current.get(k, v) if k in moved else v for k, v in wt.landmarks.items()}
+        ivl = r.get("intervals")
+        measured = measured_landmarks(ivl)
+        medians = {}
+        for key, col in (("PR", "PR_ms"), ("QRS", "QRS_ms")):
+            if ivl is not None and col in getattr(ivl, "columns", ()):
+                v = pd.to_numeric(ivl[col], errors="coerce").dropna()
+                if len(v):
+                    medians[key] = float(v.median())
+        if not measured:
+            note = "Click Measure intervals to place P onset, QRS onset and the J point"
+        else:
+            wt_used, _src = beat_template_overlay(self.app.analysis.wave_template, ivl)
+            current = self.app.analysis.wave_template
+            moved = (wt_used is not None and current is not None
+                     and dict(current.landmarks) != dict(wt_used.landmarks))
+            note = ("Search windows changed since: click Measure intervals again"
+                    if moved else "Lines: where the beats were measured (median)")
 
         def draw_template(fig):
             ax = fig.add_subplot(111)
@@ -2280,56 +2279,37 @@ class PlotController:
                 ax.fill_between(beat_time, mean_beat - beat_sd, mean_beat + beat_sd,
                                 color=CHART["BLUE"], alpha=0.2, label="±1 SD")
             ax.plot(beat_time, mean_beat, color=CHART["BLUE"], lw=2.0, label="Mean beat")
-            ax.axvline(0, color=RED, lw=1.2, ls="--", alpha=0.8, label="R peak")
+            ax.axvline(0, color=RED, lw=1.0, ls="--", alpha=0.6)
 
-            # ── Overlay the wave template windows (beat_template_overlay) ──
-            names = [WaveTemplateMiniEditor.WAVE_SHORT_LABELS.get(k, k.replace("_", " "))
-                     for k in drawn]
-            px_w = max(fig.get_figwidth() * fig.dpi * 0.85, 1.0)
-            px_h = max(fig.get_figheight() * fig.dpi * 0.75, 1.0)
+            # ── Where the beats were measured (median of the rows), and the
+            # PR and QRS spans between those landmarks ──
             fontsize = 8
-            char_px = 0.68 * fontsize * fig.dpi / 72
-            span_ms = float(beat_time[-1] - beat_time[0])
-            levels = landmark_label_levels([v[0] for v in drawn.values()], names,
-                                           span_ms / px_w, char_px)
-            row_h = 1.35 * fontsize * fig.dpi / 72 / px_h
-            for (wkey, (center_ms, half_ms)), name, level in zip(drawn.items(), names, levels):
-                col = WaveTemplateMiniEditor.WAVE_COLORS.get(wkey, GRAY)
-                ax.axvline(center_ms, color=col, lw=1.4, ls=":", alpha=0.85, zorder=6)
-                ax.axvspan(center_ms - half_ms, center_ms + half_ms,
-                           alpha=0.08, color=col, zorder=0)
-                if wkey in moved:
-                    ax.axvline(wt.landmarks[wkey][0], color=GRAY, lw=1.0, ls=":",
-                               alpha=0.8, zorder=5)
-                # At the bottom of the axis, on as many rows as they need.
-                ax.text(center_ms, 0.02 + level * row_h, name,
-                        transform=ax.get_xaxis_transform(), ha="center", va="bottom",
-                        color=col, fontsize=fontsize, fontweight="bold", zorder=7,
-                        bbox=dict(boxstyle="square,pad=0.05", fc=PLOT["bg"], ec="none", alpha=0.75))
-
-            # ── Where the beats were measured (median of the rows) ──
-            measured = measured_landmarks(r.get("intervals"))
-            for i, (label, t_ms) in enumerate(measured.items()):
-                ax.axvline(t_ms, color=PLOT["text"], lw=1.6, ls="-", alpha=0.9, zorder=8,
-                           label="Measured (median of rows)" if i == 0 else None)
+            for label, t_ms in measured.items():
+                ax.axvline(t_ms, color=PLOT["text"], lw=1.6, ls="-", alpha=0.9, zorder=8)
                 ax.text(t_ms, 0.98, label, transform=ax.get_xaxis_transform(), ha="center",
                         va="top", color=PLOT["text"], fontsize=fontsize, fontweight="bold",
                         zorder=9, bbox=dict(boxstyle="square,pad=0.1", fc=PLOT["bg"],
                                             ec="none", alpha=0.85))
+            for name, lo, hi, col in (("PR", "P on", "QRS on", CHART["ORANGE_DARK"]),
+                                      ("QRS", "QRS on", "J", CHART["GREEN"])):
+                if lo in measured and hi in measured:
+                    ax.axvspan(measured[lo], measured[hi], color=col, alpha=0.12, zorder=0)
+                    if name in medians:
+                        ax.text((measured[lo] + measured[hi]) / 2, 0.03,
+                                f"{name} {medians[name]:.1f} ms",
+                                transform=ax.get_xaxis_transform(), ha="center",
+                                va="bottom", color=col, fontsize=fontsize,
+                                fontweight="bold", zorder=9,
+                                bbox=dict(boxstyle="square,pad=0.1", fc=PLOT["bg"],
+                                          ec="none", alpha=0.85))
 
             ax.set_xlabel("Time relative to R peak (ms)")
             ax.set_ylabel("Amplitude (norm.)")
-            # One short title line; the template's provenance under it, small,
-            # and the legend above the axes on the right: neither wraps over
-            # nor hides the beat.
-            ax.set_title(f"Mean template  ·  {n_extracted} beats  "
-                         f"({len(beat_matrix[::stride])} traces shown)", loc="left", pad=18)
-            note = src_note.strip().lstrip("·").strip()
-            if note:
-                ax.text(0.0, 1.012, wrap_fig_text(note, 0.5 * fig.get_figwidth(), 7.5),
-                        transform=ax.transAxes, ha="left", va="bottom", fontsize=7.5,
-                        color=PLOT["muted"])
-            ax.legend(framealpha=0, loc="lower right", bbox_to_anchor=(1.0, 1.0), ncol=3,
+            ax.set_title(f"Mean beat  ·  {n_extracted} beats", loc="left", pad=18)
+            ax.text(0.0, 1.012, wrap_fig_text(note, 0.6 * fig.get_figwidth(), 7.5),
+                    transform=ax.transAxes, ha="left", va="bottom", fontsize=7.5,
+                    color=PLOT["muted"])
+            ax.legend(framealpha=0, loc="lower right", bbox_to_anchor=(1.0, 1.0), ncol=2,
                       fontsize=8, borderaxespad=0.2, handlelength=1.6)
 
         self.app._slots["beat"].update(draw_template)

@@ -438,12 +438,12 @@ est devenu Sliding, *Beat Template* et *Intervals* sont Morphology & Intervals,
 - **Template d'onde par enregistrement.** Les fenêtres de recherche des
   repères utilisées pour un enregistrement sont son propre template : le
   template par défaut enregistré (ou les valeurs souris intégrées) tant que
-  vous ne le modifiez pas dans **Landmarks** (onglet Beat Template) —
-  auto-calibré sur le battement moyen, affiné à partir de la délinéation de
-  cet enregistrement, modifié à la main ou chargé depuis un fichier.
-  **Apply to this recording** n'écrit rien sur le disque ; le template est
-  conservé dans la session de l'enregistrement. Seuls **Save as default
-  template** (ou **Save to file…**) écrivent un template, et le défaut ne
+  vous ne le modifiez pas dans **Advanced › Search windows…** (onglet
+  Morphology & Intervals) — ajusté sur le battement moyen (**Fit to this
+  beat**) ou modifié à la main. **Apply to this recording** n'écrit rien sur
+  le disque ; le template est conservé dans la session de l'enregistrement,
+  et les intervalles déjà mesurés sont remesurés. Seul **Save as default for
+  new recordings** écrit un template, et le défaut ne
   s'applique qu'aux enregistrements ouverts ensuite. Une autre voie du même
   fichier est un autre enregistrement (souvent un autre animal) : détecter
   les pics sur une autre voie abandonne le template fait sur la précédente,

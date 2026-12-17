@@ -121,7 +121,7 @@ detector, which took a noise bump in most RR intervals, they read 45–65.)
 
 Five analysis tabs and a report, organised by question: **Signal & Detection**,
 **Rhythm & HRV**, **Time course** (Epochs, Sliding, Autonomic, Event-locked),
-**Morphology & Intervals** (steps: mean beat, landmarks, intervals), **Events** and
+**Morphology & Intervals** (Measure intervals, checked on the mean beat), **Events** and
 **Report** (provenance, module states, Include, exports and text report). One
 context strip above every tab says what the numbers rest on; each tab head carries
 one state (up to date, out of date, not computed); the screens, the text report, the
