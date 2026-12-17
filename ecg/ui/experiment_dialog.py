@@ -20,17 +20,22 @@ NONE = "\x00none"        # the radio value of "No experiment"
 
 class ExperimentDialog(ctk.CTkToplevel):
     """Modal choice; *on_choose(experiment or None)* on Use; closing the
-    window keeps what was there (*on_cancel()* when given)."""
+    window keeps what was there (*on_cancel()* when given). Each experiment
+    of the list can be renamed (its saved recordings follow: *on_rename(old,
+    new)* tells the app) or taken out of the list (*on_delete(name)*)."""
 
     def __init__(self, parent: Any, filename: str, current: str,
                  on_choose: "Callable[[Optional[ex.Experiment]], None]",
-                 on_cancel: "Optional[Callable[[], None]]" = None) -> None:
+                 on_cancel: "Optional[Callable[[], None]]" = None,
+                 on_rename: "Optional[Callable[[str, str], None]]" = None,
+                 on_delete: "Optional[Callable[[str], None]]" = None) -> None:
         super().__init__(parent)
         self.title("Experiment of this recording")
         self.configure(fg_color=PANEL)
         self.resizable(False, False)
         self.transient(parent.winfo_toplevel())
         self._on_choose, self._on_cancel = on_choose, on_cancel
+        self._on_rename, self._on_delete = on_rename, on_delete
         self._exps: "dict[str, ex.Experiment]" = {}
 
         ctk.CTkLabel(self, text=filename, font=FONT_SUBSECTION, text_color=TEXT,
@@ -86,15 +91,77 @@ class ExperimentDialog(ctk.CTkToplevel):
             if select and e.name.strip().casefold() == select.strip().casefold():
                 pick = e.name
                 break
-        if pick is None and select != NONE and exps and not select:
+        if select == NONE:
+            pick = None
+        elif pick is None and exps and not select:
             pick = exps[0].name                 # the last used
+        self._rows: "dict[str, ctk.CTkFrame]" = {}
         for e in exps:
-            ctk.CTkRadioButton(self._box, text=e.label, value=e.name, variable=self._var,
-                               font=FONT_SUBSECTION, text_color=TEXT).pack(anchor="w", pady=(6, 0))
+            row = ctk.CTkFrame(self._box, fg_color="transparent")
+            row.pack(fill="x", pady=(6, 0))
+            self._rows[e.name] = row
+            self._show_row(row, e)
         ctk.CTkRadioButton(self._box, text="No experiment (isolated recording)", value=NONE,
                            variable=self._var, font=FONT_SUBSECTION, text_color=TEXT
                            ).pack(anchor="w", pady=(6, 0))
         self._var.set(pick or NONE)
+
+    def _show_row(self, row: "ctk.CTkFrame", e: "ex.Experiment") -> None:
+        for w in row.winfo_children():
+            w.destroy()
+        ctk.CTkRadioButton(row, text=e.label, value=e.name, variable=self._var,
+                           font=FONT_SUBSECTION, text_color=TEXT).pack(side="left")
+        ctk.CTkButton(row, text="Delete", width=0, command=lambda: self._delete(e),
+                      **button_style("secondary")).pack(side="right")
+        ctk.CTkButton(row, text="Rename", width=0, command=lambda: self._edit(row, e),
+                      **button_style("secondary")).pack(side="right", padx=(0, 6))
+
+    def _edit(self, row: "ctk.CTkFrame", e: "ex.Experiment") -> None:
+        """The row as a name and a date to change, OK / Cancel."""
+        for w in row.winfo_children():
+            w.destroy()
+        ent_n = ctk.CTkEntry(row, width=200, **input_style())
+        ent_n.insert(0, e.name)
+        ent_n.pack(side="left")
+        ent_d = ctk.CTkEntry(row, width=100, **input_style())
+        ent_d.insert(0, e.date)
+        ent_d.pack(side="left", padx=(6, 0))
+
+        def ok() -> None:
+            self._rename(e, ent_n.get(), ent_d.get())
+        ctk.CTkButton(row, text="Cancel", width=0, command=lambda: self._show_row(row, e),
+                      **button_style("secondary")).pack(side="right")
+        ctk.CTkButton(row, text="OK", width=0, command=ok,
+                      **button_style("primary")).pack(side="right", padx=(0, 6))
+        ent_n.bind("<Return>", lambda _e: ok())
+        ent_d.bind("<Return>", lambda _e: ok())
+        ent_n.focus_set()
+        self._editing = (ent_n, ent_d, ok)     # tests
+
+    def _rename(self, e: "ex.Experiment", name: str, day: str) -> None:
+        picked = self._var.get()
+        try:
+            new = ex.rename(e.name, name, day)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Experiment", str(exc), parent=self)
+            return
+        if self._on_rename is not None and new.name != e.name:
+            self._on_rename(e.name, new.name)
+        self._fill_list(new.name if picked == e.name else picked)
+
+    def _delete(self, e: "ex.Experiment") -> None:
+        n = ex.recordings_of(e.name)
+        held = (f"\n\nIts {n} saved recording{'s' if n != 1 else ''} keep their session and "
+                f"the name “{e.name}”: create the experiment again with that name to find "
+                "them." if n else "")
+        if not messagebox.askyesno("Delete the experiment",
+                                   f"Take “{e.label}” out of the list?{held}", parent=self):
+            return
+        picked = self._var.get()
+        ex.delete(e.name)
+        if self._on_delete is not None:
+            self._on_delete(e.name)
+        self._fill_list(NONE if picked == e.name else picked)
 
     def _create(self) -> None:
         name = self.ent_name.get().strip()
