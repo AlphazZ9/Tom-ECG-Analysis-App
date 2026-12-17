@@ -744,6 +744,8 @@ def button_style(kind: str = "secondary", *, large: bool = False, **overrides) -
     - "primary":   blue fill, white text (one per area: the main action);
     - "secondary": white with a 1 px #C7CDD4 border, dark text;
     - "pill_on" / "pill_off": a selected / unselected segment (rounded ends);
+    - "accent":    white with a 1 px blue border and blue text (the main
+                   ones of a row of secondary buttons, e.g. Excel / Prism);
     - "link":      no fill, blue text (inline actions);
     - "danger":    red fill, white text.
 
@@ -767,6 +769,9 @@ def button_style(kind: str = "secondary", *, large: bool = False, **overrides) -
     elif kind == "pill_off":
         base.update(fg_color=CARD, hover_color=BG, text_color=TEXT, border_width=1,
                     border_color=BORDER2, corner_radius=h // 2, font=FONT_BODY)
+    elif kind == "accent":
+        base.update(fg_color=CARD, hover_color=BG, text_color=BLUE, border_width=1,
+                    border_color=BLUE)
     elif kind == "link":
         base.update(fg_color="transparent", hover_color=BG, text_color=BLUE)
     else:

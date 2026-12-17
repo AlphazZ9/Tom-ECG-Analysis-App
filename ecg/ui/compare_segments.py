@@ -1937,8 +1937,8 @@ class CompareSegmentsMixin:
             # on another tab while the worker ran).
             self.analysis.last_comparison_basis = built_for
             self.analysis.last_comparison_run = run_spec
-            for b in _export_btns:
-                self._set_btn_enabled(b, True, "secondary")
+            for b, kind in _export_btns:
+                self._set_btn_enabled(b, True, kind)
             errs = [s["error"] for s in segs if s.get("error")]
             n_flag = sum(1 for f in flags if f)
             if errs:
@@ -2157,11 +2157,14 @@ class CompareSegmentsMixin:
         run_btn.configure(command=_run_compare)
         lbl_exp = ctk.CTkLabel(res, text="", font=FONT_SMALL, text_color=MUTED,
                                anchor="w", justify="left")
-        _export_btns: "list[ctk.CTkButton]" = []
+        _export_btns: "list[tuple[ctk.CTkButton, str]]" = []
         _prism_btn: "list[ctk.CTkButton]" = []
-        # Right to left: the header packs them from its right edge.
-        for text, cmd, tiptext in (
-                ("Add to group table…", _add_to_group,
+        # Right to left: the header packs them from its right edge. Two
+        # groups, apart: the files (Excel and Prism first, in blue: the
+        # exports the graphs are built from), then, past a rule, the group
+        # table. Each button a little wider than its text, 8 px apart.
+        for text, cmd, kind, tiptext in (
+                ("+  Add to group table…", _add_to_group, "secondary",
                  "One row per recording (subject, sex, file, every metric and the "
                  "quality of each segment): the table for a paired / repeated-measures "
                  "test across animals. Every segment is stored, whatever the Δ % "
@@ -2171,31 +2174,34 @@ class CompareSegmentsMixin:
                  "the same labels and windows for every animal. A recording already in it is replaced. "
                  "Its whole-recording metrics, time course, annotations and event-locked "
                  "results go to the same table, for the Group tab."),
-                ("Figures…", _export_figures,
+                ("Figures…", _export_figures, "secondary",
                  "The RR and HR tachograms and the Poincaré plots, 300 dpi PNG or vector PDF / SVG"),
-                ("Copy table", _copy_table,
+                ("Copy table", _copy_table, "secondary",
                  "The metric table as tab-separated text: paste it into Excel or Prism"),
-                ("Prism…", _export_prism,
+                ("Prism…", _export_prism, "accent",
                  "GraphPad Prism: the metric table, one table per metric (a column per "
                  "segment; per pair in Pairs mode), the HR block means, the RR series and "
                  "the Poincaré pairs; the windows and quality in the project notes."),
-                ("Excel…", _export_excel,
+                ("Excel…", _export_excel, "accent",
                  "Workbook: Comparison (Δ % against the reference chosen above the table), "
                  "Quality, Summary, "
                  "Blocks, then the RR series and Poincaré pairs of each segment. "
                  "Choose .csv for the metric table only.")):
-            b = ctk.CTkButton(res_hdr, text=text, width=0, command=cmd, state="disabled",
-                              **{**button_style("secondary"), **disabled_style()})
-            b.pack(side="right", padx=(SPACE_S, 0))
+            b = ctk.CTkButton(res_hdr, text=text, width=84, command=cmd, state="disabled",
+                              **{**button_style(kind), **disabled_style()})
+            b.pack(side="right", padx=(SPACE_M, 0))
+            if cmd is _add_to_group:
+                ctk.CTkFrame(res_hdr, width=1, height=22, fg_color=BORDER2).pack(
+                    side="right", padx=(SPACE_L, SPACE_XS))
             if cmd is _export_prism:
                 prism_tip(self, b, tiptext)
                 _prism_btn.append(b)
                 bind_prism_menu(self, win, b, _export_prism_new, _export_prism_template)
             else:
                 tip(b, tiptext)
-            _export_btns.append(b)
-        ctk.CTkLabel(res_hdr, text="Export:", font=FONT_SMALL,
-                     text_color=MUTED).pack(side="right", padx=(0, SPACE_XS))
+            _export_btns.append((b, kind))
+        ctk.CTkLabel(res_hdr, text="EXPORT", font=FONT_SECTION_HDR,
+                     text_color=MUTED).pack(side="right", padx=(SPACE_L, 0))
 
         ctk.CTkLabel(res,
                      text=f"Equal durations give a fair comparison  ·  LF {lf[0]:.2f}–{lf[1]:.2f} Hz  "
