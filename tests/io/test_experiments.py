@@ -124,3 +124,24 @@ def test_the_recording_open_follows_a_rename(monkeypatch):
     assert text == ["Opto"] and calls == []
     ec.renamed(app, "opto", "Opto BNST")
     assert text == ["Opto BNST"] and calls == ["header", "saved"]
+
+
+def test_rename_refuses_a_name_saved_recordings_hold(tmp_path, sessions):
+    ex.create("Opto", "2026-12-16")
+    ex.create("Old", "")
+    _saved(tmp_path, "a.smr", "Old")
+    _saved(tmp_path, "b.smr", "Opto")
+    ex.delete("Old")                                  # its recording keeps "Old"
+    with pytest.raises(ValueError, match="already belong"):
+        ex.rename("Opto", "old")
+    assert ex.recordings_of("Opto") == 1 and ex.recordings_of("Old") == 1
+    assert ex.rename("Opto", "OPTO").name == "OPTO"     # its own name: fine
+
+
+def test_rename_stops_when_the_list_cannot_be_saved(tmp_path, sessions, monkeypatch):
+    ex.create("Opto", "2026-12-16")
+    _saved(tmp_path, "a.smr", "Opto")
+    monkeypatch.setattr(ex, "_write_registry", lambda d, path=None: False)
+    with pytest.raises(OSError):
+        ex.rename("Opto", "Opto BNST")
+    assert ex.recordings_of("Opto") == 1                # recordings untouched

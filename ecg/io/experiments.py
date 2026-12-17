@@ -52,12 +52,15 @@ def _read_registry(path: "Optional[Path]" = None) -> dict:
         return {}
 
 
-def _write_registry(d: dict, path: "Optional[Path]" = None) -> None:
+def _write_registry(d: dict, path: "Optional[Path]" = None) -> bool:
+    """False (logged) when the list could not be written."""
     p = Path(path) if path is not None else REGISTRY_PATH
     try:
         p.write_text(json.dumps(d, indent=1), encoding="utf-8")
+        return True
     except OSError as exc:
         log.warning("experiments list not saved (%s)", exc)
+        return False
 
 
 def _of_folder(folder: str) -> "Optional[Experiment]":
@@ -113,11 +116,11 @@ def create(name: str, day: str, path: "Optional[Path]" = None) -> Experiment:
     return exp
 
 
-def _store(exps: "list[Experiment]", path: "Optional[Path]" = None) -> None:
+def _store(exps: "list[Experiment]", path: "Optional[Path]" = None) -> bool:
     d = _read_registry(path)
     d["experiments"] = [{"name": e.name, "date": e.date} for e in exps]
     d.pop("folders", None)
-    _write_registry(d, path)
+    return _write_registry(d, path)
 
 
 def rename(old: str, name: str, day: "Optional[str]" = None,
@@ -136,9 +139,16 @@ def rename(old: str, name: str, day: "Optional[str]" = None,
     if any(_same(e.name, name) for k, e in enumerate(exps) if k != i):
         raise ValueError(f"The experiment “{name}” already exists.")
     was = exps[i]
+    if not _same(was.name, name) and recordings_of(name):
+        # A deleted experiment's recordings still carry that name: renaming
+        # onto it would merge the two groups of mice.
+        raise ValueError(f"Saved recordings already belong to “{name}” (an experiment "
+                         "taken out of the list): choose another name, or create "
+                         f"“{name}” again to find them.")
     new = Experiment(name, was.date if day is None else str(day).strip())
     exps[i] = new
-    _store(exps, path)
+    if not _store(exps, path):
+        raise OSError("The list of experiments could not be saved: nothing was renamed.")
     if was.name != new.name:
         _rename_recordings(was.name, new.name)
     return new

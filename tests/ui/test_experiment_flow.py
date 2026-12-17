@@ -147,9 +147,15 @@ def test_experiment_asked_at_open_kept_by_the_session_and_grouped(
     assert list(gd.animals_frame(sheets)["subject"].astype(str)) == ["1100"]
 
 
-def test_rename_and_delete_in_the_dialog(monkeypatch):
+def test_rename_and_delete_in_the_dialog(tmp_path, monkeypatch):
     import tkinter as tk
     from tkinter import messagebox
+
+    from ecg.io import db
+    # A throw-away registry: never the recordings of this computer.
+    monkeypatch.setattr(db, "_DB_PATH", tmp_path / "ecg_registry.db")
+    monkeypatch.setattr(db, "_schema_ready", False)
+    monkeypatch.setattr(db, "_schema_retry_at", 0.0)
 
     import customtkinter as ctk
     from ecg.ui.experiment_dialog import NONE, ExperimentDialog
@@ -165,6 +171,14 @@ def test_rename_and_delete_in_the_dialog(monkeypatch):
                              on_rename=lambda o, n: got.append(("renamed", o, n)))
         root.update()
         assert d._var.get() == "Opto"
+        # A session being saved would write the old name back: wait.
+        told: "list" = []
+        monkeypatch.setattr(messagebox, "showinfo", lambda *a, **k: told.append(a))
+        app_ = d._app
+        d._app = type("Busy", (), {"_async_busy": True})()
+        d._rename(d._exps["Opto"], "Opto BNST", "")
+        assert told and [e.name for e in ex.known()] == ["Pilot", "Opto"]
+        d._app = app_
         d._edit(d._rows["Opto"], d._exps["Opto"])
         ent_n, ent_d, ok = d._editing
         ent_n.delete(0, "end")
