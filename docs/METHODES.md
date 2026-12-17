@@ -483,6 +483,23 @@ est devenu Sliding, *Beat Template* et *Intervals* sont Morphology & Intervals,
   la présentaient ; l'étendue est dominée par les erreurs de délinéation,
   rapportez l'IQR.
 
+**Valeurs modifiées (début du QRS entre deux creux, 6.5) :** quand deux creux de
+profondeur voisine précèdent R (15 - STIM OPTO NA, voie BIP : −4,5 et −1,5 ms, avec une
+pointe entre les deux), l'onde Q était le plus profond des deux, si bien que le début du
+QRS sautait de 6 ms d'une ligne à l'autre (PR 34 / 40 ms, QRS 14 / 8 ms, par blocs). La
+remontée depuis Q (ou R) continue désormais à travers une déflexion plus précoce du
+complexe (au-delà du seuil de R, au moins la moitié de l'onde déjà parcourue, commençant
+moins de 8 ms avant elle et séparée par moins de 1 ms de ligne de base) : le QRS commence
+au bord de la plus précoce. Sur ce fichier, PR 34,0–34,6 ms et QRS 14,1–14,4 ms sur toutes
+les fenêtres de 2 min testées. Avec le filtrage activé, les repères sont mesurés sur le
+signal brut passé-haut à 0,5 Hz (et le coupe-bande s'il est actif), plus sur le signal
+préparé pour la détection (le nettoyage NeuroKit ajoute une moyenne mobile de 20 ms).
+
+**Amplitudes (6.5) :** P, R, S et onde J, depuis la ligne de base PR (médiane de 4 à 1 ms
+avant le début du QRS), dans les unités de l'enregistrement et la polarité du signal
+analysé ; sur une médiane glissante, médiane des N lignes autour. L'amplitude de T suit le
+QT (non rapportée). La durée de P n'est pas mesurée (pas de fin de P validée).
+
 ### Événements anormaux (classification du rythme)
 
 - Épisodes de bradycardie/tachycardie, pauses, battements prématurés et

@@ -29,7 +29,7 @@ from ecg.core.detection import premature_summary_rows
 from ecg.core.analysis import (
     HR_RANGE_TEXT, LEGACY_SPECTRAL_TEXT, SPECTRAL_METHOD_TEXT, spectrum_segments_text,
     analysed_duration_s, analysis_provenance_rows, analysis_window_span,
-    ensemble_short_text, hrv_freq_is_legacy, hrv_freq_withheld_reason,
+    hrv_freq_is_legacy, hrv_freq_withheld_reason,
     interval_bins, interval_disclosure_rows, interval_sheet_frames,
     nonlinear_subset_text, qtc_formula_text, rr_exclusion_report,
     RR_ASYMMETRY_TEXT,

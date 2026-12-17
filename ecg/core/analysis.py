@@ -3135,6 +3135,47 @@ def recompute_qtc_column(intervals: "pd.DataFrame", formula: str) -> "pd.DataFra
     return out
 
 
+AMPLITUDE_BASE_MS: "tuple[float, float]" = (4.0, 1.0)   # PR baseline: QRS onset - 4 .. - 1 ms
+
+
+def wave_amplitudes(cleaned: "np.ndarray", fs: float, r_pos: "np.ndarray",
+                    qrs_on: "np.ndarray", peaks: "dict[str, np.ndarray]",
+                    scale: float = 1.0, n_smooth: int = 1) -> "dict[str, np.ndarray]":
+    """Amplitude of R and of each wave in *peaks* (sample positions, NaN when
+    not found) from the PR baseline: the median of *cleaned* between 4 and
+    1 ms before the row's QRS onset, times *scale* (back to the recording's
+    units). With *n_smooth* > 1 (rolling-median rows), each amplitude is the
+    median of the N rows around it, as the row's landmarks come from the
+    median of N beats: a single beat's P is at noise level. NaN where the
+    QRS onset or the wave is missing."""
+    n = len(r_pos)
+    x = np.asarray(cleaned, dtype=float)
+    lo_ms, hi_ms = AMPLITUDE_BASE_MS
+    base = np.full(n, np.nan)
+    for i in range(n):
+        if np.isfinite(qrs_on[i]):
+            a = int(round(qrs_on[i] - lo_ms / 1000.0 * fs))
+            b = int(round(qrs_on[i] - hi_ms / 1000.0 * fs)) + 1
+            if 0 <= a < b <= len(x):
+                base[i] = float(np.median(x[a:b]))
+
+    def _at(pos: "np.ndarray") -> "np.ndarray":
+        out = np.full(n, np.nan)
+        ok = np.isfinite(pos) & np.isfinite(base)
+        idx = np.clip(np.round(pos[ok]).astype(np.int64), 0, len(x) - 1)
+        out[ok] = (x[idx] - base[ok]) * float(scale)
+        return out
+
+    res = {"R_amp": _at(np.asarray(r_pos, dtype=float))}
+    res.update({k: _at(np.asarray(v, dtype=float)) for k, v in peaks.items()})
+    if n_smooth > 1:
+        res = {k: pd.Series(v).rolling(n_smooth, center=True,
+                                       min_periods=max(1, n_smooth // 4)).median()
+               .to_numpy(dtype=float) * np.where(np.isfinite(v), 1.0, np.nan)
+               for k, v in res.items()}
+    return res
+
+
 def analyse_intervals(
     cleaned:           "np.ndarray",
     rpeaks:            "np.ndarray",
@@ -3150,6 +3191,7 @@ def analyse_intervals(
     rr_min_ms:         float = MouseECG.RR_MIN_MS,
     rr_max_ms:         float = MouseECG.RR_MAX_MS,
     ensemble_beats:    int = 1,
+    amplitude_scale:   float = 1.0,
 ) -> "pd.DataFrame":
     """Template-guided per-beat ECG interval delineation.  No NeuroKit2.
 
@@ -3177,6 +3219,9 @@ def analyse_intervals(
         interval is valid under the defaults). ``RR_ms`` -- hence QTc -- is
         NaN outside them; a neighbour closer than *rr_min_ms* does not size
         the beat window (``beat_window_sides``).
+    amplitude_scale : factor from *cleaned* back to the recording's units
+        (its normalisation SD): the wave amplitudes (``P_amp``, ``R_amp``,
+        ``S_amp``, ``J_amp``, ``T_amp``, ``wave_amplitudes``) are in those units.
     ensemble_beats : N. 0 or 1 delineates each beat on itself. Above 1 each row
         is delineated on the sample-wise median of N neighbouring beats centred
         on it and aligned on R (each neighbour within its own beat window), with
@@ -3462,6 +3507,14 @@ def analyse_intervals(
     n_complete = int((~df[["PR_ms","QRS_ms","QT_ms"]].isna().any(axis=1)).sum())
     log.info("analyse_intervals: %d beats, %d complete (%.0f%%)",
              n, n_complete, 100.0 * n_complete / max(n, 1))
+
+    # ── Wave amplitudes (recording units, from the PR baseline) ──────────
+    amps = wave_amplitudes(cleaned, fs, r_pos_n, qrs_on_n,
+                           {"P_amp": p_peak_n, "S_amp": s_peak_n, "J_amp": j_peak_n,
+                            "T_amp": t_peak_n}, amplitude_scale,
+                           n_ens if ens_on else 1)
+    for col, v in amps.items():
+        df[col] = v
 
     # ── Template used (disclosed in exports, kept in sessions) ───────────
     # The template is NOT updated or saved from this run: a recording's

@@ -42,7 +42,7 @@ from ecg.core.analysis import (
     dfa_seconds_estimate, window_dfa,
 )
 from ecg.core.autonomic import COV_METHODS, METHOD_NOTES, compute_autonomic_indices
-from ecg.core.filtering import break_line_at_gaps, delineation_signal
+from ecg.core.filtering import break_line_at_gaps, delineation_scale, delineation_signal
 from ecg.core.metric_table import (MISSING, artifact_rows_text, format_metric,
                                     intervals_artifact_rows)
 from ecg.core.spwvd import spwvd_lf_hf
@@ -2661,6 +2661,7 @@ class AnalysisController:
             self.app.signal.raw, self.app.signal.filtered, fs,
             bool(self.app.signal.no_filter_mode), rp,
             notch_on=bool((self.app.signal.prepare_params or {}).get("notch", False)))
+        amp_scale = delineation_scale(self.app.signal.raw, sig, rp)
         # Recompute rr_ms from the windowed rp — do NOT use self.app.analysis.results["rr_ms"]
         # which came from a potentially different window in Core Analysis.
         rr  = np.diff(rp).astype(float) / fs * 1000
@@ -2696,7 +2697,8 @@ class AnalysisController:
                                    permissive_bounds=permissive_for_worker,
                                    qtc_formula=qtc_formula_for_worker,
                                    rr_min_ms=rr_lo, rr_max_ms=rr_hi,
-                                   ensemble_beats=ensemble_for_worker)
+                                   ensemble_beats=ensemble_for_worker,
+                                   amplitude_scale=amp_scale)
             df.attrs["delineation_signal"] = delin_text
             return df
 

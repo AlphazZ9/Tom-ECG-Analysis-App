@@ -439,6 +439,18 @@ def interval_rows(ivl: "Optional[pd.DataFrame]") -> "list[MetricRow]":
                                   f"{label} {name.upper()} {across}",
                                   float(np.percentile(d, q)) if n else float("nan"), "ms", n, total,
                                   text, tier=TIER_ALL, decimals=1))
+    # Wave amplitudes from the PR baseline (analysis.wave_amplitudes), in the
+    # recording's units, as the analysed signal's polarity shows them.
+    for col, label in (("P_amp", "P amplitude"), ("R_amp", "R amplitude"),
+                       ("S_amp", "S amplitude"), ("J_amp", "J wave amplitude")):
+        if col not in ivl.columns:
+            continue
+        d = pd.to_numeric(ivl[col], errors="coerce").dropna()
+        n = int(len(d))
+        rows.append(MetricRow(f"intervals.{col}", "intervals", "Intervals", label,
+                              float(d.median()) if n else float("nan"), "signal units", n, total,
+                              f"median of {n} of {total} rows, from the PR baseline, in the "
+                              "recording's units", tier=TIER_ALL, decimals=4))
     if QT_REPORTED and "QT_ms" in ivl.columns and not smoothed:
         q = qt_beat_variability(ivl["QT_ms"].to_numpy(dtype=float))
         rows.append(MetricRow("intervals.QT_iqr", "intervals", "Intervals",

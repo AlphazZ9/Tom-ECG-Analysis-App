@@ -182,6 +182,29 @@ def delineation_signal(
     return sig, desc + " (not the detection filters)"
 
 
+def delineation_scale(raw: "Optional[np.ndarray]", sig: np.ndarray,
+                      rpeaks: "Optional[np.ndarray]" = None) -> float:
+    """Factor from the normalised delineation signal *sig* back to the raw
+    signal's units: the least-squares gain of the raw signal (high-passed
+    as *sig* is, so baseline drift does not weigh) on *sig* around the R
+    peaks, sign dropped. 1.0 when there is no raw signal of that length."""
+    if raw is None or len(raw) != len(sig):
+        return 1.0
+    x = np.asarray(raw, dtype=float)
+    x = np.where(np.isfinite(x), x, 0.0)
+    rp = np.asarray(rpeaks if rpeaks is not None else [], dtype=int)
+    if len(rp):
+        h = 40                                   # samples around each R
+        idx = (rp[:, None] + np.arange(-h, h + 1)[None, :]).ravel()
+        idx = idx[(idx >= 0) & (idx < len(x))]
+    else:
+        idx = np.arange(len(x))
+    a, b = x[idx] - np.mean(x[idx]), np.asarray(sig, dtype=float)[idx]
+    b = b - np.mean(b)
+    den = float(np.dot(b, b))
+    return abs(float(np.dot(a, b)) / den) if den > 0 else 1.0
+
+
 # ════════════════════════════════════════════════════════════
 #  DISPLAY DOWNSAMPLING
 # ════════════════════════════════════════════════════════════
