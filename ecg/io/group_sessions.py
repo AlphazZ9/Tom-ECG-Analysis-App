@@ -8,7 +8,7 @@ segments rows, or from a configuration placed at the session's own stim
 (its annotation, segment_plan.find_stim), and every segment is computed as
 Compare segments does (compute_segment_stats, block means, quality flags).
 
-Lets "From saved sessions…" of the Group tab fill the Group sheet (one row
+Lets "From an experiment…" of the Group tab fill the Group sheet (one row
 per mouse, every segment) as well as the whole-recording and time-course
 lines, so a group no longer has to be made recording by recording.
 """
@@ -25,7 +25,7 @@ from ecg.core.segment_plan import (
     find_stim, quality_flags, reference_comparators,
 )
 
-# The "Segments" choice of From saved sessions… that keeps each session's
+# The "Segments" choice of From an experiment… that keeps each session's
 # own Compare segments rows.
 AS_SAVED = "As saved in each session"
 # Beats rebuilt at this rate when the session does not say its own (the

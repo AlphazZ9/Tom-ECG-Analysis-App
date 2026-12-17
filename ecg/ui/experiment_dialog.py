@@ -1,17 +1,17 @@
 """The experiment of a recording, asked when it is opened (ecg.io.experiments):
-one of the experiments of this computer, a new one (name, date, where its
-folder goes), an existing experiment folder, or none (an isolated recording)."""
+one of the experiments of this computer, a new one (a name and a date), or
+none (an isolated recording)."""
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import filedialog, messagebox
+from tkinter import messagebox
 from typing import Any, Callable, Optional
 
 import customtkinter as ctk  # type: ignore[import-untyped]
 
 from ecg.io import experiments as ex
 from ecg.ui.theme import (
-    FONT_HINT, FONT_SMALL, FONT_SUBSECTION, LIGHT, MUTED, PANEL, TEXT, button_style,
+    FONT_SMALL, FONT_SUBSECTION, MUTED, PANEL, TEXT, button_style,
     input_style,
 )
 
@@ -32,13 +32,13 @@ class ExperimentDialog(ctk.CTkToplevel):
         self.transient(parent.winfo_toplevel())
         self._on_choose, self._on_cancel = on_choose, on_cancel
         self._exps: "dict[str, ex.Experiment]" = {}
-        self._parent_dir = ex.last_parent()
 
         ctk.CTkLabel(self, text=filename, font=FONT_SUBSECTION, text_color=TEXT,
                      anchor="w").pack(fill="x", padx=14, pady=(12, 0))
-        ctk.CTkLabel(self, text="Which experiment is this recording part of? Its files "
-                                "(this mouse, the group, each segmentation) are kept in the "
-                                "experiment's folder each time the session is saved.",
+        ctk.CTkLabel(self, text="Which experiment is this recording part of? The app keeps "
+                                "the list and offers it again at each file; the Group tab "
+                                "then builds the comparison from the mice of an experiment "
+                                "(From an experiment…).",
                      font=FONT_SMALL, text_color=MUTED, anchor="w", justify="left",
                      wraplength=460).pack(fill="x", padx=14, pady=(0, 8))
         self._var = tk.StringVar(value=NONE)
@@ -61,24 +61,16 @@ class ExperimentDialog(ctk.CTkToplevel):
         self.ent_date = ctk.CTkEntry(new, width=100, **input_style())
         self.ent_date.insert(0, ex.today())
         self.ent_date.grid(row=1, column=3, sticky="w")
-        self.lbl_parent = ctk.CTkLabel(new, text="", font=FONT_HINT, text_color=MUTED,
-                                       anchor="w")
-        self.lbl_parent.grid(row=2, column=0, columnspan=3, sticky="w", pady=(4, 0))
-        ctk.CTkButton(new, text="Folder…", width=0, command=self._pick_parent,
-                      **button_style("secondary")).grid(row=2, column=3, sticky="e", pady=(4, 0))
         self.btn_create = ctk.CTkButton(new, text="Create", width=0, command=self._create,
                                         **button_style("secondary"))
         self.btn_create.grid(row=1, column=4, sticky="w", padx=(8, 0))
-        self._show_parent()
+        self.ent_name.bind("<Return>", lambda _e: self._create())
 
         bar = ctk.CTkFrame(self, fg_color="transparent")
         bar.pack(fill="x", padx=14, pady=(14, 12))
         self.btn_use = ctk.CTkButton(bar, text="Use", width=0, command=self._ok,
                                      **button_style("primary"))
         self.btn_use.pack(side="right")
-        ctk.CTkButton(bar, text="Use an existing folder…", width=0,
-                      command=self._open_folder, **button_style("secondary")
-                      ).pack(side="left")
         self.bind("<Escape>", lambda _e: self._cancel())
         self.protocol("WM_DELETE_WINDOW", self._cancel)
         self.after(10, self._modal)
@@ -88,62 +80,33 @@ class ExperimentDialog(ctk.CTkToplevel):
         for w in self._box.winfo_children():
             w.destroy()
         exps = ex.known()
-        self._exps = {e.folder: e for e in exps}
+        self._exps = {e.name: e for e in exps}
         pick = None
         for e in exps:
             if select and e.name.strip().casefold() == select.strip().casefold():
-                pick = e.folder
+                pick = e.name
                 break
         if pick is None and select != NONE and exps and not select:
-            pick = exps[0].folder               # the last used
+            pick = exps[0].name                 # the last used
         for e in exps:
-            ctk.CTkRadioButton(self._box, text=e.label, value=e.folder, variable=self._var,
+            ctk.CTkRadioButton(self._box, text=e.label, value=e.name, variable=self._var,
                                font=FONT_SUBSECTION, text_color=TEXT).pack(anchor="w", pady=(6, 0))
-            ctk.CTkLabel(self._box, text=e.folder, font=FONT_HINT, text_color=LIGHT,
-                         anchor="w").pack(anchor="w", padx=(28, 0))
         ctk.CTkRadioButton(self._box, text="No experiment (isolated recording)", value=NONE,
                            variable=self._var, font=FONT_SUBSECTION, text_color=TEXT
                            ).pack(anchor="w", pady=(6, 0))
         self._var.set(pick or NONE)
-
-    def _show_parent(self) -> None:
-        self.lbl_parent.configure(text=f"Folder: {self._parent_dir}" if self._parent_dir
-                                  else "Folder: choose where the experiment folder goes")
-
-    def _pick_parent(self) -> None:
-        d = filedialog.askdirectory(parent=self, title="Where to keep the experiment's folder",
-                                    initialdir=self._parent_dir or None)
-        if d:
-            self._parent_dir = d
-            self._show_parent()
 
     def _create(self) -> None:
         name = self.ent_name.get().strip()
         if not name:
             messagebox.showwarning("Experiment", "Type the experiment's name.", parent=self)
             return
-        if not self._parent_dir:
-            self._pick_parent()
-            if not self._parent_dir:
-                return
         try:
-            exp = ex.create(name, self.ent_date.get().strip(), self._parent_dir)
+            exp = ex.create(name, self.ent_date.get().strip())
         except (OSError, ValueError) as exc:
             messagebox.showerror("Experiment", str(exc), parent=self)
             return
         self.ent_name.delete(0, "end")
-        self._fill_list(exp.name)
-
-    def _open_folder(self) -> None:
-        d = filedialog.askdirectory(parent=self, title="The experiment's folder "
-                                    "(the one that holds a folder per mouse)")
-        if not d:
-            return
-        try:
-            exp = ex.adopt(d)
-        except OSError as exc:
-            messagebox.showerror("Experiment", str(exc), parent=self)
-            return
         self._fill_list(exp.name)
 
     def _modal(self) -> None:

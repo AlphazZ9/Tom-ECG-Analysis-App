@@ -1,154 +1,42 @@
-"""Experiments: a folder per experiment, its mouse, group and segmentation
-files (ecg.io.experiments)."""
+"""ecg.io.experiments: the experiments of this computer, a name and a date
+kept by the app (the registry is redirected to tmp in conftest)."""
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from types import SimpleNamespace
 
-import pandas as pd
 import pytest
 
 from ecg.io import experiments as ex
-from ecg.io import group_data as gd
 
 
-def test_create_lists_and_finds(tmp_path):
-    exp = ex.create("Opto BNST", "2026-12-16", tmp_path)
-    assert exp.folder == str(tmp_path / "2026-12-16 Opto BNST")
-    assert json.loads((tmp_path / "2026-12-16 Opto BNST" / ex.INFO_FILE).read_text()) == {
-        "name": "Opto BNST", "date": "2026-12-16"}
-    assert ex.last_parent() == str(tmp_path)
-    other = ex.create("CNO", "2026-12-17", tmp_path)
-    assert [e.name for e in ex.known()] == ["CNO", "Opto BNST"]      # last used first
-    assert ex.find("opto bnst") == exp and ex.find("") is None and ex.find("x") is None
-    ex.remember(exp)
-    assert ex.known()[0] == exp
-    assert exp.label == "Opto BNST (2026-12-16)" and other.group_path.name == "CNO - group.xlsx"
-
-
-def test_a_name_is_needed_and_a_folder_is_not_taken_from_another(tmp_path):
-    with pytest.raises(ValueError):
-        ex.create("  ", "2026-12-16", tmp_path)
-    ex.create("A", "", tmp_path)
-    (tmp_path / "B").mkdir()
-    (tmp_path / "B" / ex.INFO_FILE).write_text(json.dumps({"name": "Other"}))
-    with pytest.raises(ValueError, match="Other"):
-        ex.create("B", "", tmp_path)
-
-
-def test_a_moved_or_deleted_folder_leaves_the_list_and_a_copied_one_opens(tmp_path):
-    exp = ex.create("Opto", "2026-12-16", tmp_path / "a")
-    (tmp_path / "a" / "2026-12-16 Opto" / ex.INFO_FILE).unlink()
+def test_an_experiment_is_a_name_and_a_date_kept_by_the_app():
     assert ex.known() == []
-    copied = tmp_path / "b"
-    copied.mkdir()
-    (copied / ex.INFO_FILE).write_text(json.dumps({"name": "Opto", "date": "2026-12-16"}))
-    got = ex.read_folder(copied)
-    assert got is not None and got.name == exp.name and got.folder == str(copied)
-    assert ex.read_folder(tmp_path / "nothing") is None
+    a = ex.create("Opto BNST", "2026-12-16")
+    assert (a.name, a.date, a.label) == ("Opto BNST", "2026-12-16", "Opto BNST (2026-12-16)")
+    b = ex.create("Chocs", "")
+    assert b.label == "Chocs"
+    assert [e.name for e in ex.known()] == ["Chocs", "Opto BNST"]     # last used first
+    ex.remember(a)
+    assert [e.name for e in ex.known()] == ["Opto BNST", "Chocs"]
+    assert ex.find(" opto bnst ") == a and ex.find("Chocs") == b and ex.find("x") is None
+    with pytest.raises(ValueError):
+        ex.create("opto BNST", "2026-12-18")                       # already there
+    with pytest.raises(ValueError):
+        ex.create("  ", "2026-12-18")
 
 
-def test_file_names_are_safe_and_say_who():
-    exp = ex.Experiment("Opto: BNST/2", "2026-12-16", "/x")
-    assert exp.group_path.name == "Opto BNST 2 - group.xlsx"
-    assert exp.segments_path("Pre/Post").name == "Opto BNST 2 - segments Pre Post.xlsx"
-    assert exp.mouse_stem("1146", "F", r"D:\data\Stim BNST - 1146 F.smr") == \
-        "1146 F - Stim BNST - 1146 F"
-    assert exp.mouse_stem("", "", "/d/rec.mat") == "rec"
-    assert ex.safe_name("  ..  ") == "untitled"
-
-
-def test_the_segmentation_is_the_configuration_its_windows_are():
-    cfg = SimpleNamespace(name="Stim 1 min", windows=(
-        SimpleNamespace(label="Pre", ref="start", lo=-60.0, hi=0.0),
-        SimpleNamespace(label="Post", ref="start", lo=0.0, hi=60.0)))
-    rows = [("Pre", 1740.0, 1800.0), ("Post", 1800.0, 1860.0)]
-    assert ex.segmentation_name(rows, 1800.0, [cfg]) == "Stim 1 min"
-    assert ex.segmentation_name(rows, 1700.0, [cfg]) == "Pre - Post"   # not at its stim
-    assert ex.segmentation_name(rows, None, [cfg]) == "Pre - Post"
-    assert ex.segmentation_name([], None) == "segments"
-
-
-def _lines():
-    return {
-        gd.SHEET_WHOLE: pd.DataFrame([{"metric": "mean_hr", "value": 600.0}]),
-        gd.SHEET_TIME: pd.DataFrame([{"t": 0.0, "n": 10}]),
-        gd.SHEET_SEGMENTS: pd.DataFrame([{"Pre mean_hr": 600.0, "Post mean_hr": 650.0}]),
-    }
-
-
-def test_the_group_file_holds_the_whole_signal_and_the_segments_their_own_file(tmp_path):
-    exp = ex.create("Opto", "2026-12-16", tmp_path)
-    written = ex.write_tables(exp, "1146", "F", "/d/1146 F.smr", _lines(), "Stim 1 min")
-    seg_path = exp.segments_path("Stim 1 min")
-    assert [w for w in written if w.endswith(".xlsx")] == [str(exp.group_path), str(seg_path)]
-    assert str(exp.group_path.with_suffix(".pzfx")) in written     # Prism beside it
-    group = gd.read_sheets(str(exp.group_path))
-    assert gd.SHEET_SEGMENTS not in group and len(group[gd.SHEET_ANIMALS]) == 1
-    assert len(group[gd.SHEET_WHOLE]) == 1
-    seg = gd.read_sheets(str(seg_path))
-    assert set(seg) == {gd.SHEET_ANIMALS, gd.SHEET_SEGMENTS} and len(seg[gd.SHEET_SEGMENTS]) == 1
-    # A second recording joins; the same recording again replaces its lines.
-    ex.write_tables(exp, "1150", "M", "/d/1150 M.smr", _lines(), "Stim 1 min")
-    ex.write_tables(exp, "1146", "F", "/d/1146 F.smr", _lines(), "Stim 1 min")
-    assert len(gd.read_sheets(str(exp.group_path))[gd.SHEET_ANIMALS]) == 2
-    assert len(gd.read_sheets(str(seg_path))[gd.SHEET_SEGMENTS]) == 2
-    # No comparison: the group file only.
-    lines = _lines()
-    lines.pop(gd.SHEET_SEGMENTS)
-    assert ex.write_tables(exp, "1151", "M", "/d/1151 M.smr", lines, None) == [
-        str(exp.group_path), str(exp.group_path.with_suffix(".pzfx"))]
-    files = ex.files_of(exp)
-    assert files["group"] == [str(exp.group_path)] and files["segments"] == [str(seg_path)]
-
-
-def test_long_names_stay_distinct():
-    a = "x" * 90 + " mouse A"
-    b = "x" * 90 + " mouse B"
-    na, nb = ex.safe_name(a), ex.safe_name(b)
-    assert len(na) <= 80 and len(nb) <= 80
-    assert na != nb
-    assert ex.safe_name(a) == na          # stable
-    assert ex.safe_name("short name") == "short name"
-
-
-def test_two_comparisons_of_one_segmentation_have_two_tags():
-    rows = [("Pre", 1740.0, 1800.0), ("Post", 1800.0, 1860.0)]
-    assert ex.comparison_tag(rows, 1800.0) == "stim 1800 s"
-    assert ex.comparison_tag(rows, 3600.5) == "stim 3600.5 s"
-    assert ex.comparison_tag(rows, None) == "from 1740 s"
-    assert ex.comparison_tag([], None) == ""
-
-
-def test_one_folder_per_mouse(tmp_path):
-    exp = ex.create("Opto", "2026-12-16", tmp_path)
-    # Raw file elsewhere: <experiment>/<subject> <sex>/
-    assert exp.mouse_dir("1146", "F", str(tmp_path / "raw" / "a.smr")) == \
-        Path(exp.folder) / "1146 F"
-    assert exp.mouse_dir("", "", str(tmp_path / "raw" / "rec 12.smr")) == \
-        Path(exp.folder) / "rec 12"
-    # Raw file already in a mouse folder of the experiment: that folder.
-    own = Path(exp.folder) / "Souris 1146"
-    own.mkdir()
-    assert exp.mouse_dir("1146", "F", str(own / "a.smr")).resolve() == own.resolve()
-    # Raw file at the experiment's top: a mouse folder all the same.
-    assert exp.mouse_dir("1146", "F", str(Path(exp.folder) / "a.smr")) == \
-        Path(exp.folder) / "1146 F"
-
-
-def test_an_existing_folder_becomes_the_experiment_its_files_belong_to(tmp_path):
+def test_the_first_version_folders_are_still_read(tmp_path):
     folder = tmp_path / "2026-11-02 Opto NA"
-    (folder / "Souris 15").mkdir(parents=True)
-    raw = folder / "Souris 15" / "15 NA.smr"
-    raw.write_bytes(b"")
-    assert ex.containing(str(raw)) is None
-    exp = ex.adopt(folder)
-    assert (exp.name, exp.date) == ("Opto NA", "2026-11-02")
-    assert ex.read_folder(folder) == exp
-    assert ex.containing(str(raw)) == exp
-    assert ex.containing(str(tmp_path / "elsewhere.smr")) is None
-    assert exp.mouse_dir("15", "", str(raw)).resolve() == (folder / "Souris 15").resolve()
-    plain = tmp_path / "Pilot"
-    plain.mkdir()
-    assert (ex.adopt(plain).name, ex.adopt(plain).date) == ("Pilot", "")
+    folder.mkdir()
+    (folder / ex.INFO_FILE).write_text(json.dumps({"name": "Opto NA", "date": "2026-11-02"}))
+    ex.REGISTRY_PATH.write_text(json.dumps({"folders": [str(folder), str(tmp_path / "gone")]}))
+    assert ex.known() == [ex.Experiment("Opto NA", "2026-11-02")]
+    ex.create("New", "2026-12-17")          # the list now holds both, by name
+    assert [e.name for e in ex.known()] == ["New", "Opto NA"]
+    assert "folders" not in json.loads(ex.REGISTRY_PATH.read_text())
+
+
+def test_a_broken_list_is_an_empty_one():
+    ex.REGISTRY_PATH.write_text("{not json")
+    assert ex.known() == []
+    assert ex.create("A", "2026-12-17").name == "A"
