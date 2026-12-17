@@ -1591,7 +1591,7 @@ class SignalController:
         try:
             self.app._set_result_btns_enabled(
                 False, ("btn_run_freq", "btn_run_nonlin", "btn_run_ivl",
-                        "btn_run_arrhythmia", "btn_save_session", "btn_save_results"))
+                        "btn_run_arrhythmia", "btn_save_session"))
         except Exception as e:
             log.debug("widget disable failed: %s", e)
 

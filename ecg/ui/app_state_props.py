@@ -92,7 +92,6 @@ class StateProps:
         self._analyze_all_last:     "Optional[AnalyzeAllPipeline]" = None
         # Sidebar / session controls
         self.btn_save_session:  "Optional[ctk.CTkButton]"  = None
-        self.btn_save_results:  "Optional[ctk.CTkButton]"  = None
         self.lbl_session_info:  "Optional[ctk.CTkLabel]"   = None
         self.lbl_template_info: "Optional[ctk.CTkLabel]"   = None
         # Per-module on-demand analysis buttons + status labels

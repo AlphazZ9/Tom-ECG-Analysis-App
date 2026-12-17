@@ -24,7 +24,7 @@ recordings will look different; the workflow is identical.
 9. [Report tab](#report-tab)
 10. [Parameters & interpretation](#parameters--interpretation)
 11. [Exporting & saving your work](#exporting--saving-your-work)
-    — [Experiments: a folder per experiment](#experiments-a-folder-per-experiment)
+    — [Experiments: which recordings make up which experiment](#experiments-which-recordings-make-up-which-experiment)
 12. [Tips & troubleshooting](#tips--troubleshooting)
 
 ---
@@ -58,7 +58,7 @@ exclusions, artifact correction) is listed in **Report → Provenance**.
 
 The window opens on the **Signal & Detection** tab with no file loaded. The
 header along the top (the file chip, **Open** with its **▾** recent files,
-**Save Session**, **Save results**, **Detect Peaks**, **Analyze all**, **Export…**, undo / redo
+**Save Session**, **Detect Peaks**, **Analyze all**, **Export…**, undo / redo
 and the **⋯** menu with Parameters, Theme, light / dark mode, keyboard
 shortcuts (F1), reset to mouse defaults and clear session cache) stays visible
 no matter which tab you're on — everything downstream of loading a file
@@ -654,8 +654,10 @@ table**, not the recording open, so it works with no recording loaded. Nothing
 is opened at start-up; the group comes from one of two sources:
 
 - **📂 Open Excel…**: a group table (.xlsx) made before;
-- **From saved sessions…**: every saved session of a project (the *Project*
-  field of the Recording sheet), without reopening the files and without an
+- **From an experiment…**: every saved session of an experiment (the one
+  chosen when each recording was opened: the *Project* field of the
+  Recording sheet; the experiments of this computer come first), the group
+  comparison of its mice without reopening the files and without an
   Excel file: whole-recording metrics, time course, annotations and
   event-locked results; a session saved before Analyze is listed as left out.
   The table is held in memory (*not saved*): **Save as Excel…** keeps it.
@@ -681,7 +683,7 @@ segments). Both write the same table:
 | Sheet | What | Comes from |
 |-------|------|------------|
 | Animals | subject, sex, group, use, file | the Recording sheet (sex from the file name), the Group tab |
-| Group | the segments, one row per recording | Compare segments (the last comparison), or From saved sessions… |
+| Group | the segments, one row per recording | Compare segments (the last comparison), or From an experiment… |
 | Whole | every metric of the analysed window | Analyze |
 | TimeCourse | the valid RR summed in 5 s bins, laid out from the recording start and, over −2 h to +4 h around it, from each named annotation | Analyze |
 | Annotations | label and start of each annotation | the annotations (the stimulation) |
@@ -1628,13 +1630,9 @@ data for your strain and experimental conditions.
 - **Save Session** (header, or `Ctrl+S`) keeps your **work**: it writes a
   `.ecgsession` file with every result computed so far, so reopening it
   later restores the exact state — no need to re-run detection or analysis.
-  It writes no result file.
-- **Save results** (header, or `Ctrl+Shift+S`) writes the **results** (HR,
-  HRV, the comparison, breathing...) as Excel and Prism files: in the
-  experiment's folder when the recording has one (see *Experiments* below),
-  else in a folder it asks for (the recording's folder first). The two are
-  apart: save the session as often as you like, and the results once the
-  recording is cleaned and analysed.
+  It writes no result file: the **results** (HR, HRV, a comparison...) are
+  saved from each tab (Report tab exports, Compare segments' Excel… /
+  Prism…, Group tab...), each in the file and the place you choose.
 - **Nothing lost by mistake.** Opening another recording (Open, the recent
   files, **Choose…** for another channel) or closing the window first asks
   **Save the session?** when the recording open has work its saved session
@@ -1668,71 +1666,26 @@ data for your strain and experimental conditions.
   auto-correction switch and the analysis window.
 
 
-### Experiments: a folder per experiment
+### Experiments: which recordings make up which experiment
 
 When a recording is opened (and its session does not name one), the app asks
 **which experiment it is part of**: one of the experiments of this computer
-(the last used is ticked), a **new experiment** (name, date, and the folder
-where its own folder goes, chosen once), **Use an existing folder…** (your
-own experiment folder, with a folder per mouse: it becomes the experiment,
-named after the folder, "2026-11-02 Opto NA" → *Opto NA* of 2026-11-02;
-nothing in it is moved), or **No experiment (isolated recording)**. The
-header shows it beside the app's name ("No experiment" for an isolated
-one); click it to change. The experiment is the recording's *Project*
-(Recording sheet), which the session keeps: reopening a saved recording
-brings its experiment back without asking, and a recording that lies in an
-experiment's folder is put in it without asking.
+(the app keeps their names and dates and offers them again at every file;
+the last used is ticked), a **new experiment** (a name and a date), or **No
+experiment (isolated recording)**. The header shows it beside the app's name
+("No experiment" for an isolated one); click it to change. The experiment is
+the recording's *Project* (Recording sheet), which the session keeps:
+reopening a saved recording brings its experiment back without asking.
 
-Each **Save results** (`Ctrl+Shift+S`) then keeps the experiment's folder
-up to date (**Save Session** only keeps your work, it writes none of these):
+**The group comparison of an experiment**: once each recording is analysed
+and its session saved, Group tab → **From an experiment…** builds the group
+table from every mouse of the experiment (whole signal, time course,
+annotations, events, and the segments), without reopening the files. A
+mouse recorded twice (two files) is two recordings; whether they are paired
+is decided in the Group tab (*By: Condition*).
 
-```
-2026-12-16 Opto BNST/
-  experiment.json
-  1146 F/                               one folder per mouse
-    1146 F - Stim BNST - 1146 F.xlsx    this recording, cleaned and analysed:
-    1146 F - Stim BNST - 1146 F.pzfx    the Report tab's Excel and Prism exports
-    1146 F - Stim BNST - 1146 F - segments Stim 1 min (stim 1800 s).xlsx   one per
-    1146 F - Stim BNST - 1146 F - segments Stim 1 min (stim 1800 s).pzfx   comparison
-  1150 M/
-    ...
-  Opto BNST - group.xlsx                every recording, whole signal (Whole,
-  Opto BNST - group.pzfx                TimeCourse, Annotations, Events)
-  Opto BNST - segments Stim 1 min.xlsx  one per segmentation: the last Compare
-  Opto BNST - segments Stim 1 min.pzfx  segments comparison, one row per recording
-```
-
-Every file is written twice: Excel and GraphPad Prism. The mouse's folder
-is named after its subject and sex (Recording sheet); when the raw recording
-already lies in a sub-folder of the experiment (your own mouse folder), its
-files are written there, beside the recording.
-
-- **The mouse files** hold everything the Report tab's Excel and Prism
-  exports hold (whole recording, the last comparison, breathing,
-  events...). They are written once Analyze has run.
-- **The mouse's segment files**: its Compare segments comparison, as the
-  tab's *Excel…* and *Prism…* export it, one file per comparison (the
-  stim time, or the start of the first window, is in its name). Compare
-  other windows and save again: a new file is added, the earlier ones stay.
-- **The group file** gets the recording's whole-signal lines, as *Add open
-  recording…* (Group tab) writes them; the same recording saved again
-  replaces its lines (its group and *use* kept). Open it in the Group tab
-  (**📂 Open Excel…** starts in the experiment's folder) to compare the
-  animals.
-- **One file per segmentation**, to compare an event between mice: named
-  after the Compare segments configuration the windows are (placed at the
-  recording's stim), else after the segment labels ("Pre - Post"). Its Group
-  sheet is the one the Group tab's *Pre/Post segments* analysis reads.
-- **The Prism files of the group and segmentation files** hold, per metric,
-  one table of the animals (one per group once every animal has a group in
-  the Animals sheet): whole signal, one column per group; segments, one row
-  per animal and one column per segment. Every recording is in them, none
-  left out: the checks are the Group tab's.
-- A mouse recorded twice (two conditions, two files) has one mouse file per
-  recording; whether its recordings are paired is decided in the Group tab
-  (*By: Condition*).
-- A file open in Excel cannot be replaced: the status line names it (close
-  it and click Save results again).
+The app writes no file of its own: you save each result from its tab, where
+you choose.
 
 ---
 

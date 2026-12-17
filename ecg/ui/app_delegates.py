@@ -186,17 +186,6 @@ class DelegatesMixin:
         text = name or ("No experiment" if self.signal.filepath else "")
         self.lbl_topbar_project.configure(text=text)  # type: ignore[union-attr]
 
-    def _save_results(self: ECGApp) -> None:
-        """Save results: the result files, apart from Save Session."""
-        if not self.signal.filepath:
-            return
-        from ecg.ui import experiment_controller
-        try:
-            experiment_controller.save_results(self)
-        except Exception as exc:
-            log.warning("results not saved: %s", exc, exc_info=True)
-            self._set_status(f"Results not saved: {exc}", ORANGE)
-
     def _choose_experiment(self: ECGApp) -> None:
         if not self.signal.filepath:
             return
@@ -1388,7 +1377,6 @@ class DelegatesMixin:
             ("<Control-r>",   lambda e: self._analyze_all()),
             ("<Control-o>",   lambda e: self._open_file()),
             ("<Control-s>",   lambda e: self._save_session()),
-            ("<Control-Shift-S>", lambda e: self._save_results()),
             ("<Control-e>",   lambda e: self._export_excel()),
             # Ctrl+W collides with the near-universal OS/browser "close
             # window" shortcut -- rebound to Ctrl+Shift+E (an export-domain
@@ -1411,7 +1399,6 @@ class DelegatesMixin:
             "Ctrl+R         Analyze all (again: stop)\n"
             "Ctrl+O         Open .mat file\n"
             "Ctrl+S         Save session (your work)\n"
-            "Ctrl+Shift+S   Save results (Excel and Prism files)\n"
             "Ctrl+E         Export Excel\n"
             "Ctrl+Shift+E   Export RR intervals CSV\n"
             "Ctrl+M         Compare segments\n"
