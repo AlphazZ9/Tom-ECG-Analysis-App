@@ -220,11 +220,19 @@ def project_items(project: str, segments: "Any" = None, bands: "Any" = DEFAULT_B
     (subject, sex, file, lines), the subjects found, the recordings left out
     with why). *segments*, *bands*, *review*: session_lines."""
     from ecg.io import db
+    paths = [str(rec.get("filepath") or "") for rec in db.project_recordings(project)]
+    return recordings_items(paths, segments, bands, review)
+
+
+def recordings_items(paths: "list[str]", segments: "Any" = None,
+                     bands: "Any" = DEFAULT_BANDS, review: "Optional[list]" = None
+                     ) -> "tuple[list, list[str], list[str]]":
+    """project_items for the saved sessions of the recordings *paths*,
+    whatever their experiment (Choose recordings…)."""
     items: "list" = []
     added: "list[str]" = []
     skipped: "list[str]" = []
-    for rec in db.project_recordings(project):
-        fp = str(rec.get("filepath") or "")
+    for fp in paths:
         got = session_lines(fp, segments, bands, review)
         name = os.path.basename(fp)
         if isinstance(got, str):
@@ -301,12 +309,115 @@ def ask_project(parent: "Any", names: "list[str]",
     return chosen[0]
 
 
+def recording_choice_text(rec: "dict") -> str:
+    """One line of Choose recordings…: the file, its experiment, when saved."""
+    name = os.path.basename(str(rec.get("filepath") or "")) or str(rec.get("stem") or "")
+    project = str(rec.get("project_name") or "").strip()
+    saved = str(rec.get("saved_at") or "")[:10]
+    return "  ·  ".join(x for x in (name, project or "no experiment", saved and f"saved {saved}")
+                        if x)
+
+
+def ask_recordings(parent: "Any", recs: "list[dict]", configs: "list[str]") -> "Any":
+    """The saved sessions to add, ticked one by one in a dialog (a filter
+    narrows the list): (their file paths, segments choice: AS_SAVED or a
+    configuration's name), or None when cancelled."""
+    from ecg.io.group_sessions import AS_SAVED
+    win = ctk.CTkToplevel(parent)
+    win.title("Group: choose recordings")
+    win.transient(parent.winfo_toplevel())
+    chosen: "list[Any]" = [None]
+    ctk.CTkLabel(win, text="Tick the recordings to compare: their saved sessions are read, "
+                           "without opening the files.", font=FONT_SMALL, text_color=MUTED,
+                 wraplength=520, justify="left").pack(padx=16, pady=(16, 8), anchor="w")
+    top = ctk.CTkFrame(win, fg_color="transparent")
+    top.pack(fill="x", padx=16, pady=(0, SPACE_S))
+    ent = ctk.CTkEntry(top, width=260, placeholder_text="Filter (file or experiment)",
+                       **input_style())
+    ent.pack(side="left")
+    lst = ctk.CTkScrollableFrame(win, width=520, height=300, fg_color="transparent")
+    lst.pack(fill="both", expand=True, padx=16, pady=(0, SPACE_S))
+    rows: "list[tuple[dict, tk.BooleanVar, Any]]" = []
+    for rec in recs:
+        var = tk.BooleanVar(master=win, value=False)
+        chk = ctk.CTkCheckBox(lst, text=recording_choice_text(rec), variable=var,
+                              font=FONT_SMALL, fg_color=BLUE)
+        chk.pack(anchor="w", pady=1)
+        rows.append((rec, var, chk))
+    lbl_n = ctk.CTkLabel(top, text="", font=FONT_SMALL, text_color=MUTED)
+
+    def _count(*_a: "Any") -> None:
+        lbl_n.configure(text=f"{sum(v.get() for _r, v, _c in rows)} ticked")
+
+    def _filter(*_a: "Any") -> None:
+        q = ent.get().strip().casefold()
+        for rec, _v, chk in rows:
+            chk.pack_forget()
+        for rec, _v, chk in rows:
+            if not q or q in recording_choice_text(rec).casefold():
+                chk.pack(anchor="w", pady=1)
+
+    def _all(on: bool) -> None:
+        q = ent.get().strip().casefold()
+        for rec, var, _c in rows:
+            if not q or q in recording_choice_text(rec).casefold():
+                var.set(on)
+        _count()
+    for _r, var, _c in rows:
+        var.trace_add("write", _count)
+    ent.bind("<KeyRelease>", _filter)
+    ctk.CTkButton(top, text="All shown", width=0, command=lambda: _all(True),
+                  **button_style("secondary", height=24)).pack(side="left", padx=(SPACE_S, 0))
+    ctk.CTkButton(top, text="None", width=0, command=lambda: _all(False),
+                  **button_style("secondary", height=24)).pack(side="left", padx=(SPACE_S, 0))
+    lbl_n.pack(side="left", padx=(SPACE_S, 0))
+    _count()
+    ctk.CTkLabel(win, text="Segments: each session's own Compare segments rows, or one "
+                           "configuration placed at each session's stim (the same windows "
+                           "for every mouse):", font=FONT_SMALL, text_color=MUTED,
+                 wraplength=520, justify="left").pack(padx=16, pady=(0, 8), anchor="w")
+    cb_seg = ctk.CTkComboBox(win, width=360, values=[AS_SAVED, *configs], state="readonly",
+                             **combo_style())
+    cb_seg.set(AS_SAVED)
+    cb_seg.pack(padx=16, pady=(0, 12), anchor="w")
+    row = ctk.CTkFrame(win, fg_color="transparent")
+    row.pack(fill="x", padx=16, pady=(0, 16))
+
+    def _ok() -> None:
+        paths = [str(r.get("filepath") or "") for r, v, _c in rows if v.get()]
+        if paths:
+            chosen[0] = (paths, cb_seg.get())
+        win.destroy()
+    ctk.CTkButton(row, text="Add", width=0, command=_ok,
+                  **button_style("primary")).pack(side="right")
+    ctk.CTkButton(row, text="Cancel", width=0, command=win.destroy,
+                  **button_style("secondary")).pack(side="right", padx=(0, SPACE_S))
+    win.grab_set()
+    parent.wait_window(win)
+    return chosen[0]
+
+
+def show_file_review(parent: "Any", title: str, files: "list[Any]",
+                     left: "list[str]") -> "Any":
+    """What Add segment files… did with each file: added (its windows
+    checked against the table's), or left out and why."""
+    review = [{"subject": f.subject, "file": os.path.basename(f.path),
+               "segments": f"{len(f.windows)} segments: "
+                           + ", ".join(t for t, _lo, _hi in f.windows),
+               "ok": True, "notes": f.notes} for f in files]
+    review += [{"subject": "—", "file": text.split(": ", 1)[0],
+                "segments": text.split(": ", 1)[-1], "ok": False, "notes": []}
+               for text in left]
+    return show_session_review(parent, title, review)
+
+
 def show_session_review(parent: "Any", project: str, review: "list[dict]") -> "Any":
     """What From an experiment… did with each recording: its segments
     (from where, or why none) and the notes (a window beyond the analysed
     beats), to check before the analysis."""
     win = ctk.CTkToplevel(parent)
-    win.title(f"{project}: segments from the saved sessions")
+    win.title(project if project.endswith("files") or project.startswith("Chosen")
+              else f"{project}: segments from the saved sessions")
     win.transient(parent.winfo_toplevel())
     body = ctk.CTkScrollableFrame(win, width=720, height=min(420, 60 + 28 * len(review)),
                                   fg_color="transparent")
@@ -355,8 +466,10 @@ def _bin_size(entry: "Any", default: float = 60.0) -> float:
 
 
 GROUP_INTRO = ("Group works on a group table, one row per recording: no recording needs "
-               "to be open or analysed here. Start with From an experiment… (the sessions "
-               "saved for an experiment) or Open Excel… (a group table).")
+               "to be open or analysed here. Start from an experiment (its saved sessions), "
+               "from recordings you choose one by one, or from a group table saved before "
+               "(Open Excel…); add the Compare segments files of each mouse if you wish. "
+               "Save as Excel… keeps the table where you choose.")
 
 
 def recording_open_name(app: "Any") -> str:
@@ -508,8 +621,16 @@ class TabGroupMixin:
 
         # ── Group table ──
         _hdr, body = _card("Group table")
-        row = ctk.CTkFrame(body, fg_color="transparent")
-        row.pack(fill="x")
+        # Three rows: where the group starts from, what is added to it, the
+        # table itself (its file).
+        rows_of: "dict[str, ctk.CTkFrame]" = {}
+        for key, text in (("start", "Start from"), ("add", "Add to it"), ("table", "Table")):
+            r = ctk.CTkFrame(body, fg_color="transparent")
+            r.pack(fill="x", pady=(0, SPACE_XS))
+            ctk.CTkLabel(r, text=text, font=FONT_SMALL, text_color=MUTED, width=72,
+                         anchor="w").pack(side="left")
+            rows_of[key] = r
+        row = rows_of["table"]
         lbl_file = ctk.CTkLabel(row, text="No group table open", font=FONT_SMALL,
                                 text_color=MUTED, anchor="w", justify="left")
         lbl_msg = ctk.CTkLabel(body, text="", font=FONT_SMALL, text_color=MUTED, anchor="w",
@@ -726,8 +847,8 @@ class TabGroupMixin:
                              anchor="w").grid(row=0, column=c, sticky="w", padx=(0, SPACE_M))
             an_grid.grid_columnconfigure(5, weight=1)
             if an is None or an.empty:
-                ctk.CTkLabel(an_grid, text="No group table: Open Excel…, From an experiment… "
-                             "or Add open recording…" if data["sheets"] is None
+                ctk.CTkLabel(an_grid, text="No group table: From an experiment…, Choose recordings… or Open Excel…"
+                             if data["sheets"] is None
                              else "No animal left: Add open recording…",
                              font=FONT_SMALL, text_color=MUTED).grid(row=1, column=0,
                                                                      columnspan=7, sticky="w")
@@ -1005,6 +1126,103 @@ class TabGroupMixin:
             if review:
                 show_session_review(win, project, review)
 
+        def _configs() -> "dict[str, Any]":
+            from ecg.core import segment_plan as sp
+            try:
+                return {t.name: t for t in sp.user_templates(sp.TEMPLATES_PATH)}
+            except Exception as exc:
+                log.warning("configurations not read: %s", exc)
+                return {}
+
+        def _add_items(items: "list") -> "Optional[int]":
+            """Put *items* ((subject, sex, file, lines)) in the table open (its
+            file rewritten once), else in a new table held in memory. The
+            animals in the table, or None when it could not be written."""
+            if data["sheets"] is not None and st["path"]:
+                try:
+                    n, _rep = gd.add_recordings(st["path"], items)
+                except Exception as exc:
+                    messagebox.showerror("Group table", str(exc), parent=win)
+                    return None
+                _load(st["path"], quiet=True)
+                return n
+            sheets = data["sheets"] if data["sheets"] is not None else {}
+            if data["sheets"] is None:
+                st["path"], st["name"] = "", "group"
+            for subject, sex, fp, lines in items:
+                gd.add_to_sheets(sheets, subject, sex, fp, lines)
+            _show(sheets)
+            return len(sheets.get(gd.SHEET_ANIMALS, ()))
+
+        def _choose_recordings() -> None:
+            from ecg.io import db
+            from ecg.io.group_sessions import AS_SAVED
+            recs = [r for r in db.recent_recordings(limit=5000) if r.get("filepath")]
+            if not recs:
+                messagebox.showinfo(
+                    "Group: choose recordings",
+                    "No saved session yet: open a recording, analyse it and Save Session.",
+                    parent=win)
+                return
+            cfgs = _configs()
+            picked = ask_recordings(win, recs, list(cfgs))
+            if not picked:
+                return
+            paths, seg_choice = picked
+            get = getattr(self, "_get_freq_bands", None)
+            review: "list[dict]" = []
+            try:
+                items, added, skipped = recordings_items(
+                    paths, cfgs.get(seg_choice) if seg_choice != AS_SAVED else None,
+                    get() if get is not None else DEFAULT_BANDS, review)
+            except Exception as exc:
+                messagebox.showerror("Group: choose recordings", str(exc), parent=win)
+                return
+            if not items:
+                _say("⚠  no saved session could be used"
+                     + ("  ·  " + "; ".join(skipped) if skipped else ""), ORANGE)
+                return
+            n = _add_items(items)
+            if n is None:
+                return
+            text = (f"✓  {len(added)} recording{'s' if len(added) != 1 else ''} added to "
+                    f"{_table_name()} ({n} animals)")
+            if skipped:
+                text += "  ·  left out: " + "; ".join(skipped)
+            no_seg = [r for r in review if not r["ok"] or r["notes"]]
+            _say(text, GREEN if not skipped and not no_seg else ORANGE)
+            if review:
+                show_session_review(win, "Chosen recordings", review)
+
+        def _add_segment_files() -> None:
+            from ecg.io import segment_import as si
+            paths = filedialog.askopenfilenames(
+                parent=win, title="Compare segments results of each mouse (Excel)",
+                filetypes=[("Excel workbook", "*.xlsx"), ("All files", "*.*")])
+            if not paths:
+                return
+            seg = (data["sheets"] or {}).get(gd.SHEET_SEGMENTS)
+            files, left = si.read_segment_files(list(paths), seg)
+            if files:
+                items = [(f.subject, f.sex, f.file, {gd.SHEET_SEGMENTS: f.line})
+                         for f in files]
+                n = _add_items(items)
+                if n is None:
+                    return
+                warn = sum(1 for f in files if f.notes)
+                text = (f"✓  {len(files)} segment file{'s' if len(files) != 1 else ''} added "
+                        f"to {_table_name()} ({n} animals)")
+                if warn:
+                    text += f"  ·  ⚠ {warn} with other windows: see the list"
+                if left:
+                    text += f"  ·  {len(left)} left out"
+                _say(text, GREEN if not warn and not left else ORANGE)
+            else:
+                _say("⚠  no Compare segments result in "
+                     + "; ".join(left), ORANGE)
+            if left or any(f.notes for f in files):
+                show_file_review(win, "Segment files", files, left)
+
         def _add_open() -> None:
             if data["sheets"] is not None and not st["path"]:
                 try:
@@ -1082,25 +1300,38 @@ class TabGroupMixin:
                     b.configure(state="normal" if on else "disabled")
             lbl_rec.configure(text=recording_line(rec))
 
-        for key, text, cmd, tiptext in (
-                ("open", "Open Excel…", _open,
-                 "Open a group table (.xlsx): one animal per recording"),
-                ("sessions", "From an experiment…", _from_sessions,
+        for where, key, text, cmd, tiptext in (
+                ("start", "sessions", "From an experiment…", _from_sessions,
                  "Make the group from every saved session of an experiment (chosen when the "
                  "recording was opened: the Project of the Recording sheet), without "
                  "reopening the files and without an Excel "
                  "file: whole-recording metrics, time course, annotations and event-locked "
                  "results. Save as Excel… keeps it as a file."),
-                ("add", "Add open recording…", _add_open,
+                ("start", "choose", "Choose recordings…", _choose_recordings,
+                 "Tick the saved sessions to compare, one by one, whatever their experiment: "
+                 "they are added to the table open, else make a new one (in memory: Save as "
+                 "Excel… keeps it). Segments: each session's own rows, or one configuration "
+                 "for every mouse."),
+                ("start", "open", "Open Excel…", _open,
+                 "Open a group table (.xlsx) saved before: one animal per recording"),
+                ("add", "segfiles", "Add segment files…", _add_segment_files,
+                 "Add the Compare segments result of each mouse, exported as Excel "
+                 "(Compare segments, Excel…, or the main export): one line per file in the "
+                 "Group sheet. Their windows are checked: the same segments, as long and as "
+                 "far apart as in the table (or the first file)."),
+                ("add", "add", "Add open recording…", _add_open,
                  "Write the recording open to the table: its whole-recording metrics and time "
                  "course (after Analyze), its annotations, its event-locked results (saved to "
                  "the registry) and its Compare segments result. A recording already in it is "
                  "replaced; its group stays."),
-                ("reload", "Reload", _reload, "Read the Excel file again (rows added since count)"),
-                ("save", "Save as Excel…", _save_as, "Write the table to a new .xlsx file"),
-                ("close", "✕  Close", _close,
+                ("table", "reload", "Reload", _reload,
+                 "Read the Excel file again (rows added since count)"),
+                ("table", "save", "Save as Excel…", _save_as,
+                 "Write the table to a .xlsx file of your choice"),
+                ("table", "close", "✕  Close", _close,
                  "Close the table (the Excel file is kept as it is)")):
-            b = ctk.CTkButton(row, text=text, width=0, command=cmd, **button_style("secondary"))
+            b = ctk.CTkButton(rows_of[where], text=text, width=0, command=cmd,
+                              **button_style("secondary"))
             b.pack(side="left", padx=(0, SPACE_S))
             tip(b, tiptext)
             btns[key] = b

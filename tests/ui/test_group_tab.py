@@ -626,3 +626,70 @@ def test_a_recording_opened_while_the_tab_is_shown_is_followed(root, tmp_path):
     frame.update()
     assert _button(frame, "Add open recording…").cget("state") == "normal"
     assert tg.recording_line("15 - STIM OPTO NA.smr") in _label_text(frame)
+
+
+# ── recordings chosen one by one, and the segment files of each mouse ──
+
+def test_recordings_chosen_one_by_one_make_a_group(root, tmp_path, sessions, monkeypatch):
+    """Choose recordings…: ticked saved sessions, whatever their experiment,
+    make a group in memory; chosen again later, they join the table open."""
+    rows = {"rows": [["Pre", 40, 100], ["Post", 100, 160]], "stim": "100", "run": None}
+    a = _saved(tmp_path, "a 1146.smr", "1146", "F", "BNST", compare=rows)
+    b = _saved(tmp_path, "b 206.smr", "206", "M", "Other", compare=rows)
+    _saved(tmp_path, "c 300.smr", "300", "M", "BNST")
+    from ecg.io.group_sessions import AS_SAVED
+    offered = []
+
+    def _ask(parent, recs, configs):
+        offered.append(sorted(os.path.basename(r["filepath"]) for r in recs))
+        return [str(a)], AS_SAVED
+    monkeypatch.setattr(tg, "ask_recordings", _ask)
+    monkeypatch.setattr(tg, "show_session_review", lambda *a, **k: None)
+    app, frame = _page(root, {"analysis": gc.AN_SEGMENTS, "by": gc.BY_SEX})
+    _button(frame, "Choose recordings…").invoke()
+    assert offered == [["a 1146.smr", "b 206.smr", "c 300.smr"]]
+    st = app._grouptab_state
+    assert st["path"] == "" and not list(tmp_path.glob("*.xlsx"))
+    sheets = st["mem_sheets"]
+    assert list(gd.animals_frame(sheets)["subject"]) == ["1146"]
+    monkeypatch.setattr(tg, "ask_recordings", lambda parent, recs, configs: ([str(b)], AS_SAVED))
+    _button(frame, "Choose recordings…").invoke()
+    sheets = st["mem_sheets"]
+    assert sorted(gd.animals_frame(sheets)["subject"]) == ["1146", "206"]
+    assert len(sheets[gd.SHEET_SEGMENTS]) == 2
+    assert not root.errors
+
+
+def test_segment_files_of_each_mouse_fill_the_group_sheet(root, tmp_path, monkeypatch):
+    import copy
+    from ecg.io import segment_export as se
+    from tests.io.test_segment_export import _result
+    res = _result(2)
+    paths = []
+    for i, (subject, dt, extra) in enumerate((("M1", 0.0, 0.0), ("M2", 500.0, 0.0),
+                                               ("M3", 0.0, 90.0))):
+        r = copy.deepcopy(res)
+        for s in r.segs:
+            s["t_lo"] += dt
+            s["t_hi"] += dt
+        r.segs[1]["t_hi"] += extra
+        r.subject, r.filepath = subject, f"D:/x/{subject}.mat"
+        p = tmp_path / f"{subject} - segments.xlsx"
+        se.write_xlsx(r, str(p))
+        paths.append(str(p))
+    shown = []
+    monkeypatch.setattr(tg.filedialog, "askopenfilenames", lambda *a, **k: tuple(paths))
+    monkeypatch.setattr(tg, "show_session_review", lambda p, t, rv: shown.append(rv))
+    app, frame = _page(root, {"analysis": gc.AN_SEGMENTS, "by": gc.BY_NONE})
+    _button(frame, "Add segment files…").invoke()
+    sheets = app._grouptab_state["mem_sheets"]
+    seg = sheets[gd.SHEET_SEGMENTS]
+    assert list(seg["subject"]) == ["M1", "M2", "M3"]
+    assert "Mean HR (bpm) After" in seg.columns
+    # M3's After is 90 s longer: said, but added all the same
+    (rv,) = shown
+    assert [bool(r["notes"]) for r in rv] == [False, False, True]
+    assert any("1 with other windows" in str(w.cget("text")) for w in _walk(frame)
+               if isinstance(w, ctk.CTkLabel))
+    # the whole group analysis runs on them, with no recording open
+    assert "Before" in _results_text(frame) and not root.errors
