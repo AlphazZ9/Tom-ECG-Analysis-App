@@ -109,9 +109,13 @@ def save_results(app: Any) -> "list[str]":
     fp = getattr(app.signal, "filepath", None)
     if not fp:
         return []
-    if app.analysis.results is None and app._current_comparison() is None:
+    if (app.analysis.results is None and app._current_comparison() is None
+            and not app.export_ctrl.autonomic_only()):
         app._set_status("Nothing to save yet: run Analyze all (or a comparison) first.",
                         theme.ORANGE)
+        return []
+    # Still computing: the files would miss those results (as an export).
+    if not app.export_ctrl._confirm_while_computing():
         return []
     if current(app) is not None:
         return write_files(app)
@@ -140,17 +144,18 @@ def write_files(app: Any, folder: "Optional[str]" = None) -> "list[str]":
     stem = ex.mouse_stem(subject, sex, filepath)
     mdir = Path(folder) if exp is None else exp.mouse_dir(subject, sex, filepath)
     root = str(folder) if exp is None else exp.folder
-    if app.analysis.results is not None:
+    if app.analysis.results is not None or app.export_ctrl.autonomic_only():
         mdir.mkdir(parents=True, exist_ok=True)
         xlsx = mdir / f"{stem}.xlsx"
-        pzfx = mdir / f"{stem}.pzfx"
         try:
             with replacing(str(xlsx)) as tmp:
-                app.export_ctrl.write_excel(tmp)
+                app.export_ctrl.write_excel(tmp)      # Autonomic alone before Analyze
             written.append(str(xlsx))
         except Exception as exc:
             log.warning("results: mouse Excel file not written (%s)", type(exc).__name__)
             failed.append(xlsx.name)
+    if app.analysis.results is not None:
+        pzfx = mdir / f"{stem}.pzfx"
         try:
             with replacing(str(pzfx)) as tmp:
                 app.export_ctrl.write_prism(tmp, subject or stem)

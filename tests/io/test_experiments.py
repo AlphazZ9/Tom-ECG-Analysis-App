@@ -152,3 +152,37 @@ def test_an_existing_folder_becomes_the_experiment_its_files_belong_to(tmp_path)
     plain = tmp_path / "Pilot"
     plain.mkdir()
     assert (ex.adopt(plain).name, ex.adopt(plain).date) == ("Pilot", "")
+
+
+def _fake_app(tmp_path, autonomic=True, confirm=True):
+    status: "list" = []
+
+    def write_excel(path):
+        Path(path).write_bytes(b"x")
+
+    return SimpleNamespace(
+        signal=SimpleNamespace(filepath=str(tmp_path / "rec 1146 F.smr")),
+        analysis=SimpleNamespace(results=None),
+        _current_comparison=lambda: None,
+        export_ctrl=SimpleNamespace(autonomic_only=lambda: autonomic,
+                                    _confirm_while_computing=lambda: confirm,
+                                    write_excel=write_excel,
+                                    write_prism=lambda *a: pytest.fail("no Prism")),
+        _group_lines_of_open_recording=lambda: ("1146", "F", str(tmp_path / "rec.smr"), {}),
+        _set_status=lambda *a: status.append(a), status=status)
+
+
+def test_save_results_autonomic_alone_and_while_computing(tmp_path, monkeypatch):
+    from ecg.ui import experiment_controller as ec
+    out = tmp_path / "out"
+    out.mkdir()
+    monkeypatch.setattr(ec, "current", lambda app: None)
+    monkeypatch.setattr("tkinter.filedialog.askdirectory", lambda *a, **k: str(out))
+    # Still computing and the user prefers to wait: nothing asked, nothing written.
+    assert ec.save_results(_fake_app(tmp_path, confirm=False)) == []
+    assert list(out.iterdir()) == []
+    # Time course > Autonomic alone (before Analyze): its workbook is saved.
+    written = ec.save_results(_fake_app(tmp_path))
+    assert [Path(p).name for p in written] == ["1146 F - rec.xlsx"]
+    # Nothing computed at all: nothing to save.
+    assert ec.save_results(_fake_app(tmp_path, autonomic=False)) == []
