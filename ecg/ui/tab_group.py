@@ -267,10 +267,10 @@ def ask_project(parent: "Any", names: "list[str]",
     group_sessions.AS_SAVED or a configuration's name). None when cancelled."""
     from ecg.io.group_sessions import AS_SAVED
     win = ctk.CTkToplevel(parent)
-    win.title("Group from saved sessions")
+    win.title("Group from an experiment")
     win.transient(parent.winfo_toplevel())
     chosen: "list[Optional[str]]" = [None]
-    ctk.CTkLabel(win, text="Every saved session of the project (Recording sheet → Project) "
+    ctk.CTkLabel(win, text="Every saved session of the experiment (one per recording) "
                            "makes the group (Save as Excel… keeps it as a file):", font=FONT_SMALL, text_color=MUTED,
                  wraplength=360, justify="left").pack(padx=16, pady=(16, 8), anchor="w")
     cb = ctk.CTkComboBox(win, width=360, values=names, state="readonly", **combo_style())
@@ -302,7 +302,7 @@ def ask_project(parent: "Any", names: "list[str]",
 
 
 def show_session_review(parent: "Any", project: str, review: "list[dict]") -> "Any":
-    """What From saved sessions… did with each recording: its segments
+    """What From an experiment… did with each recording: its segments
     (from where, or why none) and the notes (a window beyond the analysed
     beats), to check before the analysis."""
     win = ctk.CTkToplevel(parent)
@@ -726,7 +726,7 @@ class TabGroupMixin:
                              anchor="w").grid(row=0, column=c, sticky="w", padx=(0, SPACE_M))
             an_grid.grid_columnconfigure(5, weight=1)
             if an is None or an.empty:
-                ctk.CTkLabel(an_grid, text="No group table: Open Excel…, From saved sessions… "
+                ctk.CTkLabel(an_grid, text="No group table: Open Excel…, From an experiment… "
                              "or Add open recording…" if data["sheets"] is None
                              else "No animal left: Add open recording…",
                              font=FONT_SMALL, text_color=MUTED).grid(row=1, column=0,
@@ -936,12 +936,7 @@ class TabGroupMixin:
             cb_cfg.set(st["ev_config"] if st["ev_config"] in cfgs else (cfgs[0] if cfgs else ""))
 
         def _open() -> None:
-            # The experiment of the recording open first: its group and
-            # segmentation files are there (ecg.io.experiments).
-            from ecg.ui import experiment_controller
-            exp = experiment_controller.current(self)
-            start = exp.folder if exp is not None else (
-                os.path.dirname(st["path"]) if st["path"] else None)
+            start = os.path.dirname(st["path"]) if st["path"] else None
             path = filedialog.askopenfilename(
                 parent=win, title="Open a group table",
                 filetypes=[("Excel workbook", "*.xlsx"), ("All files", "*.*")],
@@ -958,11 +953,18 @@ class TabGroupMixin:
             names = db.project_names()
             if not names:
                 messagebox.showinfo(
-                    "Group from saved sessions",
-                    "No saved session has a project name yet: type it in the Recording "
-                    "sheet (file chip ▾ → Project) and Save Session for each recording.",
+                    "Group from an experiment",
+                    "No saved session belongs to an experiment yet: choose the experiment "
+                    "when a recording is opened (or click its name in the header) and Save "
+                    "Session for each recording.",
                     parent=win)
                 return
+            # The experiments of this computer first, the last used first.
+            from ecg.io import experiments as _ex
+            order = [e.name for e in _ex.known()]
+            low = {n.strip().casefold(): n for n in names}
+            names = ([low.pop(o.strip().casefold()) for o in order if o.strip().casefold() in low]
+                     + sorted(low.values(), key=str.casefold))
             from ecg.core import segment_plan as sp
             from ecg.io.group_sessions import AS_SAVED
             try:
@@ -1083,9 +1085,10 @@ class TabGroupMixin:
         for key, text, cmd, tiptext in (
                 ("open", "Open Excel…", _open,
                  "Open a group table (.xlsx): one animal per recording"),
-                ("sessions", "From saved sessions…", _from_sessions,
-                 "Make the group from every saved session of a project (the Project field "
-                 "of the Recording sheet), without reopening the files and without an Excel "
+                ("sessions", "From an experiment…", _from_sessions,
+                 "Make the group from every saved session of an experiment (chosen when the "
+                 "recording was opened: the Project of the Recording sheet), without "
+                 "reopening the files and without an Excel "
                  "file: whole-recording metrics, time course, annotations and event-locked "
                  "results. Save as Excel… keeps it as a file."),
                 ("add", "Add open recording…", _add_open,

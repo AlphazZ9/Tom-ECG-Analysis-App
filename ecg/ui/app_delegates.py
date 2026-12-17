@@ -1398,7 +1398,7 @@ class DelegatesMixin:
             "Space          Detect Peaks\n"
             "Ctrl+R         Analyze all (again: stop)\n"
             "Ctrl+O         Open .mat file\n"
-            "Ctrl+S         Save session\n"
+            "Ctrl+S         Save session (your work)\n"
             "Ctrl+E         Export Excel\n"
             "Ctrl+Shift+E   Export RR intervals CSV\n"
             "Ctrl+M         Compare segments\n"

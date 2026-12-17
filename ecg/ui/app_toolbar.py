@@ -185,6 +185,11 @@ class ToolbarMixin:
         self.btn_save_session = cmd(right, "Save Session", self._save_session,
                                     state="disabled")
         self.btn_save_session.configure(**disabled_style())
+        self._bind_hover_tip(
+            self.btn_save_session,
+            "Keep your work on this recording (peaks, edits, annotations, settings) "
+            "to take it up again later (Ctrl+S). The results are saved from each tab "
+            "(Export, Excel…, Prism…), where you choose.")
 
         # Wide enough for their busy labels: the label swap while a job
         # runs then moves nothing (app_async.freeze_button_width keeps the

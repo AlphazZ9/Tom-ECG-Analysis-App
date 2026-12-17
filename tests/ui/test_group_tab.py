@@ -364,7 +364,7 @@ def test_a_group_from_saved_sessions_is_held_in_memory(root, tmp_path, sessions,
     monkeypatch.setattr(tg, "ask_project", lambda parent, names, configs=None: "BNST")
     monkeypatch.setattr(tg, "show_session_review", lambda *a, **k: None)
     app, frame = _page(root, {"analysis": gc.AN_WHOLE, "by": gc.BY_SEX})
-    _button(frame, "From saved sessions…").invoke()
+    _button(frame, "From an experiment…").invoke()
     st = app._grouptab_state
     assert st["path"] == "" and st["name"] == "BNST"
     assert not list(tmp_path.glob("*.xlsx"))                 # no file written
@@ -388,7 +388,7 @@ def test_a_group_from_saved_sessions_is_held_in_memory(root, tmp_path, sessions,
 
 
 def test_saved_sessions_bring_their_segments(root, tmp_path, sessions, monkeypatch):
-    """From saved sessions… fills the Group sheet too: each session's own
+    """From an experiment… fills the Group sheet too: each session's own
     Compare segments rows, or a configuration placed at each session's
     Stim annotation; a review lists what was done with each recording."""
     from ecg.core import segment_plan as sp
@@ -425,7 +425,7 @@ def test_saved_sessions_bring_their_segments(root, tmp_path, sessions, monkeypat
     monkeypatch.setattr(tg, "ask_project", _ask)
     monkeypatch.setattr(tg, "show_session_review", lambda p, proj, rv: shown.append(rv))
     app, frame = _page(root, {"analysis": gc.AN_SEGMENTS, "by": gc.BY_SEX})
-    _button(frame, "From saved sessions…").invoke()
+    _button(frame, "From an experiment…").invoke()
     assert asked == [["opto"]] and gs.AS_SAVED
     assert len(shown) == 1 and all(r["ok"] for r in shown[0])
     labels = [str(w.cget("text")) for w in _walk(frame) if isinstance(w, ctk.CTkLabel)]
