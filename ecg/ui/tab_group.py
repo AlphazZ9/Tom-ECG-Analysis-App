@@ -355,8 +355,8 @@ def _bin_size(entry: "Any", default: float = 60.0) -> float:
 
 
 GROUP_INTRO = ("Group works on a group table, one row per recording: no recording needs "
-               "to be open or analysed here. Start with From saved sessions… (the sessions "
-               "saved for a project) or Open Excel… (a group table).")
+               "to be open or analysed here. Start with From an experiment… (the sessions "
+               "saved for an experiment) or Open Excel… (a group table).")
 
 
 def recording_open_name(app: "Any") -> str:

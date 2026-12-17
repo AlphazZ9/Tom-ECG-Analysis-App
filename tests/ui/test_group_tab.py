@@ -612,7 +612,7 @@ def test_the_page_says_no_recording_is_needed(root, tmp_path):
     assert "Control" in _results_text(frame) and not root.errors
     # ... and only Add open recording… waits for one
     assert _button(frame, "Add open recording…").cget("state") == "disabled"
-    for b in ("Open Excel…", "From saved sessions…"):
+    for b in ("Open Excel…", "From an experiment…"):
         assert _button(frame, b).cget("state") == "normal"
 
 

@@ -48,8 +48,12 @@ The app has six analysis tabs and a report, organised by question:
 | **Morphology & Intervals** | What does a beat look like and how long are its intervals? | Steps: mean beat, landmarks, intervals |
 | **Events** | What happened that should not have? | Event ribbon, event list, ECG zoom |
 | **Breathing** | How did the animal breathe? | Breaths found between the beats, rate, doubts pointed out, breaths and noise annotated by you |
-| **Group** | Do the animals of the experiment differ, by group or sex? | Group table, animals, figure, statistics, Prism |
 | **Report** | What goes out? | Provenance, module states, Include, exports |
+| **Group** | Do the animals of the experiment differ, by group or sex? | Group table, animals, figure, statistics, Prism |
+
+Every tab but **Group** works on the recording open. **Group** works across
+recordings and needs none open: it comes last in the tab bar, behind a rule,
+on a tinted head, and its page opens with an *Across recordings* note.
 
 Each tab head carries one state: ● up to date, ◆ out of date, ○ not
 computed; hover it for the reason. The analyses cover the whole signal (or the
