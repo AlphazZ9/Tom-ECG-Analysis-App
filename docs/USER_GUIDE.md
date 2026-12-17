@@ -24,6 +24,7 @@ recordings will look different; the workflow is identical.
 9. [Report tab](#report-tab)
 10. [Parameters & interpretation](#parameters--interpretation)
 11. [Exporting & saving your work](#exporting--saving-your-work)
+    — [Experiments: a folder per experiment](#experiments-a-folder-per-experiment)
 12. [Tips & troubleshooting](#tips--troubleshooting)
 
 ---
@@ -1645,6 +1646,72 @@ data for your strain and experimental conditions.
   Subject ID), the detection bar (method, threshold, Min / Max RR), the
   Filters popover (including SG options and the raw / filtered view), the
   auto-correction switch and the analysis window.
+
+
+### Experiments: a folder per experiment
+
+When a recording is opened (and its session does not name one), the app asks
+**which experiment it is part of**: one of the experiments of this computer
+(the last used is ticked), a **new experiment** (name, date, and the folder
+where its own folder goes, chosen once), **Use an existing folder…** (your
+own experiment folder, with a folder per mouse: it becomes the experiment,
+named after the folder, "2026-11-02 Opto NA" → *Opto NA* of 2026-11-02;
+nothing in it is moved), or **No experiment (isolated recording)**. The
+header shows it beside the app's name ("No experiment" for an isolated
+one); click it to change. The experiment is the recording's *Project*
+(Recording sheet), which the session keeps: reopening a saved recording
+brings its experiment back without asking, and a recording that lies in an
+experiment's folder is put in it without asking.
+
+Each **Save Session** then keeps the experiment's folder up to date:
+
+```
+2026-12-16 Opto BNST/
+  experiment.json
+  1146 F/                               one folder per mouse
+    1146 F - Stim BNST - 1146 F.xlsx    this recording, cleaned and analysed:
+    1146 F - Stim BNST - 1146 F.pzfx    the Report tab's Excel and Prism exports
+    1146 F - Stim BNST - 1146 F - segments Stim 1 min (stim 1800 s).xlsx   one per
+    1146 F - Stim BNST - 1146 F - segments Stim 1 min (stim 1800 s).pzfx   comparison
+  1150 M/
+    ...
+  Opto BNST - group.xlsx                every recording, whole signal (Whole,
+  Opto BNST - group.pzfx                TimeCourse, Annotations, Events)
+  Opto BNST - segments Stim 1 min.xlsx  one per segmentation: the last Compare
+  Opto BNST - segments Stim 1 min.pzfx  segments comparison, one row per recording
+```
+
+Every file is written twice: Excel and GraphPad Prism. The mouse's folder
+is named after its subject and sex (Recording sheet); when the raw recording
+already lies in a sub-folder of the experiment (your own mouse folder), its
+files are written there, beside the recording.
+
+- **The mouse files** hold everything the Report tab's Excel and Prism
+  exports hold (whole recording, the last comparison, breathing,
+  events...). They are written once Analyze has run.
+- **The mouse's segment files**: its Compare segments comparison, as the
+  tab's *Excel…* and *Prism…* export it, one file per comparison (the
+  stim time, or the start of the first window, is in its name). Compare
+  other windows and save again: a new file is added, the earlier ones stay.
+- **The group file** gets the recording's whole-signal lines, as *Add open
+  recording…* (Group tab) writes them; the same recording saved again
+  replaces its lines (its group and *use* kept). Open it in the Group tab
+  (**📂 Open Excel…** starts in the experiment's folder) to compare the
+  animals.
+- **One file per segmentation**, to compare an event between mice: named
+  after the Compare segments configuration the windows are (placed at the
+  recording's stim), else after the segment labels ("Pre - Post"). Its Group
+  sheet is the one the Group tab's *Pre/Post segments* analysis reads.
+- **The Prism files of the group and segmentation files** hold, per metric,
+  one table of the animals (one per group once every animal has a group in
+  the Animals sheet): whole signal, one column per group; segments, one row
+  per animal and one column per segment. Every recording is in them, none
+  left out: the checks are the Group tab's.
+- A mouse recorded twice (two conditions, two files) has one mouse file per
+  recording; whether its recordings are paired is decided in the Group tab
+  (*By: Condition*).
+- A file open in Excel cannot be replaced: the status line names it (close
+  it and save the session again).
 
 ---
 

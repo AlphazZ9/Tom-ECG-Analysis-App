@@ -796,7 +796,12 @@ class SessionController:
                 freq_done_label="Loaded from session ✓")
         self.app._update_kpis()
         self.update_session_ui(has_session=True, saved_at=saved_at)
-        # The work restored is the saved one (ecg.ui.unsaved).
+        # The experiment the session names (else asked), then: the work
+        # restored is the saved one (ecg.ui.unsaved).
+        from ecg.ui import experiment_controller
+        fields = bundle.get("recording_fields")
+        experiment_controller.after_open(
+            self.app, (fields or {}).get("project_name") if isinstance(fields, dict) else None)
         unsaved.mark_saved(self.app)
 
     def restore_window_ticks(self, bundle: dict) -> None:
@@ -1243,6 +1248,9 @@ class SessionController:
             return
 
         state = self.collect_session_state()   # main-thread widget reads
+        # The work this save holds: an edit made while it is written stays
+        # unsaved (ecg.ui.unsaved), not counted as saved by its end.
+        saved_work = unsaved.fingerprint(unsaved.work_state(self.app))
 
         # Snapshot on the main thread rather than letting the worker read
         # self.app.signal live -- if the user opens a different file while
@@ -1262,7 +1270,8 @@ class SessionController:
         self.app._start_async(
             self.app.btn_save_session, "Saving…", "Saving session…",
             lambda: self.save_session_worker(state, filepath, filtered, project_name, snap),
-            lambda result: self.on_save_session_done(result, gen=gen, then=then),
+            lambda result: self.on_save_session_done(result, gen=gen, then=then,
+                                                     saved_work=saved_work),
             pass_result=True,
         )
 
@@ -1371,7 +1380,8 @@ class SessionController:
         return {"out_path": out_path, "saved_at": state["saved_at"]}
 
     def on_save_session_done(self, result: dict, gen: "int | None" = None,
-                             then: "Optional[Callable[[], None]]" = None) -> None:
+                             then: "Optional[Callable[[], None]]" = None,
+                             saved_work: "Optional[str]" = None) -> None:
         """Main thread: write UI state after save_session_worker completes.
 
         *gen*: the recording the save started on (None: no check). The save
@@ -1387,9 +1397,22 @@ class SessionController:
         self.update_session_ui(has_session=True, saved_at=result["saved_at"])
         self.app.refresh_ml_status()
         self.app._set_status(f"Session saved — {Path(result['out_path']).name}", GREEN)
-        unsaved.mark_saved(self.app)
+        if saved_work is not None:
+            self.app._saved_work = saved_work     # what was written, not what is now
+        else:
+            unsaved.mark_saved(self.app)
+        # The experiment's files (this mouse, the group, the segmentation).
+        try:
+            from ecg.ui import experiment_controller
+            experiment_controller.write_files(self.app)
+        except Exception as exc:
+            log.warning("experiment files not written: %s", exc, exc_info=True)
+            self.app._set_status(f"Session saved — experiment files not written: {exc}", ORANGE)
         if then is not None:
-            self.app.after_idle(then)
+            # Edited while the session was written: ask again rather than
+            # leave with the edit unsaved.
+            self.app.after_idle(lambda: unsaved.leave(self.app, "going on", then)
+                                if unsaved.has_unsaved_work(self.app) else then())
 
     def delete_session(self) -> None:
         """Delete the session cache file for the current file."""

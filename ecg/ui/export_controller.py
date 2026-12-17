@@ -1096,7 +1096,24 @@ class ExportController:
         )
         if not path:
             return
+        try:
+            n_tables, data = self.write_prism(path, sub)
+        except Exception as exc:
+            log.warning("Prism export failed: %s", exc)
+            left_out = self.export_data().left_out
+            messagebox.showerror(
+                "Prism export failed",
+                str(exc) + (f"\n\nLeft out on the Report tab: {left_out}" if left_out else ""))
+            return
 
+        app._set_status(
+            f"Prism: {n_tables} tables → {os.path.basename(path)}" + self._left_out_note(data),
+            ORANGE if data.left_out else GREEN)
+
+    def write_prism(self, path: str, sub: str) -> "tuple[int, ExportData]":
+        """Write the recording's Prism file to *path* (no dialog): (the
+        number of tables, what was exported). Raises on failure."""
+        app = self.app
         data            = self.export_data()
         arr_events      = data.arr_events or []
         arr_summary     = data.arr_summary
@@ -1105,41 +1122,31 @@ class ExportController:
         fs              = float(app.signal.fs) if app.signal.fs else 1000.0
         auto_res, auto_sp, auto_ev, auto_evp = data.autonomic
 
-        try:
-            n_tables = PrismExporter.build_and_write(
-                path              = path,
-                results           = data.results,               # type: ignore[arg-type]
-                rolling_hrv_df    = data.rolling_df,
-                epoch_df          = data.epoch_df,
-                subject           = sub,
-                arrhythmia_events = arr_events if arr_events else None,
-                comparison        = comparison,
-                fs                = fs,
-                recording_notes   = notes,
-                qtc_formula       = app._qtc_formula(),
-                autonomic         = auto_res,
-                autonomic_spwvd   = auto_sp,
-                event_table       = auto_ev,
-                event_params      = auto_evp,
-                hrv_window        = self.hrv_window(),
-                premature_summary = arr_summary,
-                signal_end_s      = self.signal_end_s(),
-                artifact_report   = app.analysis.artifact_report,
-                filter_text       = self.filter_text(),
-                signal_crop       = self.signal_crop(),
-                left_out          = data.left_out,
-                metrics           = filter_table(self.metric_table(), data.included),
-            )
-        except Exception as exc:
-            log.warning("Prism export failed: %s", exc)
-            messagebox.showerror(
-                "Prism export failed",
-                str(exc) + (f"\n\nLeft out on the Report tab: {data.left_out}" if data.left_out else ""))
-            return
-
-        app._set_status(
-            f"Prism: {n_tables} tables → {os.path.basename(path)}" + self._left_out_note(data),
-            ORANGE if data.left_out else GREEN)
+        n_tables = PrismExporter.build_and_write(
+            path              = path,
+            results           = data.results,               # type: ignore[arg-type]
+            rolling_hrv_df    = data.rolling_df,
+            epoch_df          = data.epoch_df,
+            subject           = sub,
+            arrhythmia_events = arr_events if arr_events else None,
+            comparison        = comparison,
+            fs                = fs,
+            recording_notes   = notes,
+            qtc_formula       = app._qtc_formula(),
+            autonomic         = auto_res,
+            autonomic_spwvd   = auto_sp,
+            event_table       = auto_ev,
+            event_params      = auto_evp,
+            hrv_window        = self.hrv_window(),
+            premature_summary = arr_summary,
+            signal_end_s      = self.signal_end_s(),
+            artifact_report   = app.analysis.artifact_report,
+            filter_text       = self.filter_text(),
+            signal_crop       = self.signal_crop(),
+            left_out          = data.left_out,
+            metrics           = filter_table(self.metric_table(), data.included),
+        )
+        return n_tables, data
 
     def copy_report(self) -> None:
         app = self.app

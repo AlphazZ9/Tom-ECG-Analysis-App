@@ -11,6 +11,7 @@ import os
 import warnings
 from datetime import datetime
 from pathlib import Path
+from copy import copy
 from typing import Any, Optional, cast
 
 import numpy as np
@@ -323,6 +324,20 @@ def _round_or_none(v: "Optional[float]", nd: int) -> "Optional[float]":
     return round(float(v), nd) if v is not None and np.isfinite(v) else None
 
 
+
+def _cell_kind(value: Any) -> str:
+    """Which of write_dataframe's cell formats *value* takes (its style)."""
+    if isinstance(value, (bool, np.bool_)):
+        return "bool"
+    if isinstance(value, float):
+        if pd.isna(value):
+            return "nan"
+        return "sci" if abs(value) >= 1e6 or (abs(value) < 0.001 and value != 0) else "fix"
+    if isinstance(value, (int, np.integer)):
+        return "int"
+    return "other"
+
+
 class ExcelExporter:
     """Pure utility — builds formatted openpyxl workbooks with no GUI dependency.
 
@@ -402,14 +417,43 @@ class ExcelExporter:
 
         ws.row_dimensions[start_row].height = 18
 
+        # Each cell's style is one of a few (fill x number format): styled
+        # once the slow way, then copied (openpyxl hashes every style object
+        # on each assignment: ~1 s per 10 000 cells otherwise).
+        fills = {"even": cls.alt_fill(True), "odd": cls.alt_fill(False), "peak": cls.peak_fill()}
+        done: "dict[tuple[str, str], Any]" = {}
+
+        def _styled(cell: Any, fill_key: str, kind: str) -> bool:
+            """Copy the cached style of (fill, kind) onto *cell*; False when
+            not cached yet (then style it and call _remember)."""
+            st = done.get((fill_key, kind))
+            if st is None:
+                return False
+            cell._style = copy(st)
+            return True
+
         for row_idx, (_, series) in enumerate(df.iterrows(), start=1):
             is_peak = (peak_col is not None and peak_set is not None
                        and series.get(peak_col, None) in peak_set)
-            fill = cls.peak_fill() if is_peak else cls.alt_fill(row_idx % 2 == 0)
+            fill_key = "peak" if is_peak else ("even" if row_idx % 2 == 0 else "odd")
+            fill = fills[fill_key]
 
             for col_idx, (col_name, value) in enumerate(series.items(), start=1):
                 xrow = start_row + row_idx
                 cell = ws.cell(row=xrow, column=col_idx)
+                kind = _cell_kind(value)
+                if _styled(cell, fill_key, kind):
+                    if kind == "bool":
+                        cell.value = bool(value)
+                    elif kind in ("fix", "sci"):
+                        cell.value = float(value)  # type: ignore[assignment]
+                    elif kind == "int":
+                        cell.value = int(value)  # type: ignore[assignment]
+                    elif kind == "nan":
+                        cell.value = None
+                    else:
+                        cell.value = value
+                    continue
                 cell.font   = data_font
                 cell.fill   = fill
                 cell.border = border
@@ -439,6 +483,7 @@ class ExcelExporter:
                     cell.alignment = num_align
                 else:
                     cell.value = value
+                done[(fill_key, kind)] = copy(cell._style)
 
         ws.freeze_panes = ws.cell(row=start_row + 1, column=1)  # type: ignore[assignment]
 

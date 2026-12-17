@@ -228,7 +228,9 @@ class ToolbarMixin:
         self.lbl_topbar_project = ctk.CTkLabel(
             left, text="", width=0, font=FONT_SIDEBAR_HDR, text_color=MUTED, anchor="w")
         self.lbl_topbar_project.pack(side="left", padx=(0, SPACE_M))
-        self._bind_hover_tip(self.lbl_topbar_project, "Project name (Recording sheet)")
+        self._bind_hover_tip(self.lbl_topbar_project,
+                             "The recording's experiment (its Project): click to change it")
+        self.lbl_topbar_project.bind("<Button-1>", lambda _e: self._choose_experiment())
 
         # The file chip: file · channel · rate, opening the Recording sheet.
         # A frame of labels rather than a CTkButton, so the text set by

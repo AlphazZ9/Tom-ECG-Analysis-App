@@ -886,10 +886,16 @@ class TabGroupMixin:
             cb_cfg.set(st["ev_config"] if st["ev_config"] in cfgs else (cfgs[0] if cfgs else ""))
 
         def _open() -> None:
+            # The experiment of the recording open first: its group and
+            # segmentation files are there (ecg.io.experiments).
+            from ecg.ui import experiment_controller
+            exp = experiment_controller.current(self)
+            start = exp.folder if exp is not None else (
+                os.path.dirname(st["path"]) if st["path"] else None)
             path = filedialog.askopenfilename(
                 parent=win, title="Open a group table",
                 filetypes=[("Excel workbook", "*.xlsx"), ("All files", "*.*")],
-                initialdir=os.path.dirname(st["path"]) if st["path"] else None)
+                initialdir=start)
             if path:
                 _load(path)
 
