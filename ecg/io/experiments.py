@@ -210,6 +210,38 @@ def create(name: str, day: str, parent: "str | Path",
     return exp
 
 
+def adopt(folder: "str | Path", path: "Optional[Path]" = None) -> Experiment:
+    """*folder* as an experiment: its own when it has an experiment.json,
+    else made one, named after the folder ("2026-12-16 Opto" → "Opto",
+    dated 2026-12-16). The folder's files are left as they are."""
+    folder = Path(folder)
+    exp = read_folder(folder)
+    if exp is None:
+        m = re.match(r"^(\d{4}-\d{2}-\d{2})[ _-]+(.+)$", folder.name)
+        name, day = (m.group(2), m.group(1)) if m else (folder.name, "")
+        (folder / INFO_FILE).write_text(json.dumps({"name": name, "date": day}, indent=1),
+                                        encoding="utf-8")
+        exp = Experiment(name, day, str(folder))
+    remember(exp, path)
+    return exp
+
+
+def containing(recording: str, path: "Optional[Path]" = None) -> "Optional[Experiment]":
+    """The known experiment whose folder holds *recording* (in a mouse
+    folder or deeper), None when none does."""
+    try:
+        rec = Path(str(recording or "")).resolve()
+    except (OSError, ValueError):
+        return None
+    for exp in known(path):
+        try:
+            if Path(exp.folder).resolve() in rec.parents:
+                return exp
+        except (OSError, ValueError):
+            continue
+    return None
+
+
 def find(name: str, path: "Optional[Path]" = None) -> "Optional[Experiment]":
     """The known experiment called *name* (the recording's Project), the
     last used when several are."""

@@ -76,7 +76,7 @@ class ExperimentDialog(ctk.CTkToplevel):
         self.btn_use = ctk.CTkButton(bar, text="Use", width=0, command=self._ok,
                                      **button_style("primary"))
         self.btn_use.pack(side="right")
-        ctk.CTkButton(bar, text="Open an experiment folder…", width=0,
+        ctk.CTkButton(bar, text="Use an existing folder…", width=0,
                       command=self._open_folder, **button_style("secondary")
                       ).pack(side="left")
         self.bind("<Escape>", lambda _e: self._cancel())
@@ -135,15 +135,15 @@ class ExperimentDialog(ctk.CTkToplevel):
         self._fill_list(exp.name)
 
     def _open_folder(self) -> None:
-        d = filedialog.askdirectory(parent=self, title="An experiment folder")
+        d = filedialog.askdirectory(parent=self, title="The experiment's folder "
+                                    "(the one that holds a folder per mouse)")
         if not d:
             return
-        exp = ex.read_folder(d)
-        if exp is None:
-            messagebox.showwarning("Experiment", "This folder is not an experiment's "
-                                   f"(no {ex.INFO_FILE} in it).", parent=self)
+        try:
+            exp = ex.adopt(d)
+        except OSError as exc:
+            messagebox.showerror("Experiment", str(exc), parent=self)
             return
-        ex.remember(exp)
         self._fill_list(exp.name)
 
     def _modal(self) -> None:

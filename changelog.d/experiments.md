@@ -2,7 +2,8 @@
 - **Experiments: a folder per experiment, kept up to date.** When a
   recording is opened the app asks which experiment it belongs to (an
   existing one, a new one with its name and date, or none for an isolated
-  recording); the header shows it, a click changes it, and the session
+  recording; an existing folder with a folder per mouse can be used, and a
+  recording kept in it is put in it without asking); the header shows it, a click changes it, and the session
   keeps it. Each Save Session then writes, in the experiment's folder, the
   recording's own files in a folder per mouse (<subject> <sex>/, or the
   recording's own folder when it lies in the experiment: .xlsx and .pzfx, the

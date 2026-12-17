@@ -1653,12 +1653,15 @@ data for your strain and experimental conditions.
 When a recording is opened (and its session does not name one), the app asks
 **which experiment it is part of**: one of the experiments of this computer
 (the last used is ticked), a **new experiment** (name, date, and the folder
-where its own folder goes, chosen once), **Open an experiment folder…** (one
-made on another computer or moved), or **No experiment (isolated
-recording)**. The header shows it beside the app's name ("No experiment"
-for an isolated one); click it to change. The experiment is the recording's
-*Project* (Recording sheet), which the session keeps: reopening a saved
-recording brings its experiment back without asking.
+where its own folder goes, chosen once), **Use an existing folder…** (your
+own experiment folder, with a folder per mouse: it becomes the experiment,
+named after the folder, "2026-11-02 Opto NA" → *Opto NA* of 2026-11-02;
+nothing in it is moved), or **No experiment (isolated recording)**. The
+header shows it beside the app's name ("No experiment" for an isolated
+one); click it to change. The experiment is the recording's *Project*
+(Recording sheet), which the session keeps: reopening a saved recording
+brings its experiment back without asking, and a recording that lies in an
+experiment's folder is put in it without asking.
 
 Each **Save Session** then keeps the experiment's folder up to date:
 

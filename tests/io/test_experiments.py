@@ -135,3 +135,20 @@ def test_one_folder_per_mouse(tmp_path):
     # Raw file at the experiment's top: a mouse folder all the same.
     assert exp.mouse_dir("1146", "F", str(Path(exp.folder) / "a.smr")) == \
         Path(exp.folder) / "1146 F"
+
+
+def test_an_existing_folder_becomes_the_experiment_its_files_belong_to(tmp_path):
+    folder = tmp_path / "2026-11-02 Opto NA"
+    (folder / "Souris 15").mkdir(parents=True)
+    raw = folder / "Souris 15" / "15 NA.smr"
+    raw.write_bytes(b"")
+    assert ex.containing(str(raw)) is None
+    exp = ex.adopt(folder)
+    assert (exp.name, exp.date) == ("Opto NA", "2026-11-02")
+    assert ex.read_folder(folder) == exp
+    assert ex.containing(str(raw)) == exp
+    assert ex.containing(str(tmp_path / "elsewhere.smr")) is None
+    assert exp.mouse_dir("15", "", str(raw)).resolve() == (folder / "Souris 15").resolve()
+    plain = tmp_path / "Pilot"
+    plain.mkdir()
+    assert (ex.adopt(plain).name, ex.adopt(plain).date) == ("Pilot", "")

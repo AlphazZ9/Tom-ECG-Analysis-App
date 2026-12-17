@@ -70,8 +70,9 @@ def ask(app: Any) -> None:
 
 def after_open(app: Any, project: "Optional[str]" = None) -> None:
     """A recording was opened (*project*: the one its restored session holds).
-    Its experiment, when the session names a known one; else asked, once per
-    file (not again when another channel of it is loaded)."""
+    Its experiment, when the session names a known one or the file lies in
+    a known experiment's folder; else asked, once per file (not again when
+    another channel of it is loaded)."""
     fp = getattr(app.signal, "filepath", None)
     if not fp:
         return
@@ -79,6 +80,8 @@ def after_open(app: Any, project: "Optional[str]" = None) -> None:
     if callable(on_change):
         on_change()                           # "No experiment" until one is chosen
     exp = ex.find(project) if project else None
+    if exp is None and not project:
+        exp = ex.containing(fp)               # the raw file kept in the experiment
     if exp is not None:
         app._experiment_asked_for = fp
         ent = getattr(app, "ent_project_name", None)
