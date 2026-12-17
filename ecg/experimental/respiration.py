@@ -1139,12 +1139,11 @@ def _burst_at(res: Breaths, pk: int, fine: np.ndarray, peaks: "Sequence[float]" 
     p_t = float(tt[pk])
     pk_arr = np.asarray(peaks, dtype=float)
     before, after = pk_arr[pk_arr < p_t], pk_arr[pk_arr > p_t]
-    if len(before):
-        t_on = max(t_on, (float(before.max()) + p_t) / 2)
-    if len(after):
-        t_off = min(t_off, (float(after.min()) + p_t) / 2)
+    lo_b = (float(before.max()) + p_t) / 2 if len(before) else -np.inf
+    hi_b = (float(after.min()) + p_t) / 2 if len(after) else np.inf
     if t_off <= t_on:
         t_on, t_off = p_t - 0.02, p_t + 0.02
+    t_on, t_off = max(t_on, lo_b), min(t_off, hi_b)   # never past halfway to a neighbour
     base = float(np.median(fine))
     height = max(0.0, float(fine[pk]) - base)
     prom = max(0.0, float(res.smooth[pk]) - float(np.median(res.smooth)))

@@ -448,5 +448,12 @@ def test_shift_click_adds_exactly_where_clicked():
     # a click on it removes it and forgets the addition
     assert toggle_edit(edits, res, float(res.t_peak[k]), pick_s=0.01) == "removed"
     assert edits == []
+    # 10 ms from a breath: its burst stays on its side of the halfway point
+    ed2: list = []
+    assert toggle_edit(ed2, det, p + 0.01, exact=True) == "added"
+    r2 = apply_edits_(det, ed2)
+    k2 = int(np.flatnonzero(r2.manual)[0])
+    assert r2.t_on[k2] >= (p + r2.t_peak[k2]) / 2 - 1e-9
+    assert r2.t_on[k2] <= r2.t_peak[k2] <= r2.t_off[k2]
     # on the breath itself, Shift+click adds nothing
     assert toggle_edit(edits, det, p, exact=True) == "exists"
