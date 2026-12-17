@@ -35,7 +35,7 @@ from ecg.ui.tab_keys import TAB_BREATHING
 from ecg.ui.popover import Popover
 from ecg.ui.theme import (
     BG, BLUE, BORDER2, combo_style, FONT_BADGE, FONT_HINT, FONT_SMALL, MUTED,
-    ORANGE, PAGE_PAD_X, PAGE_PAD_Y, SPACE_S, TEXT, button_style, card_style, input_style,
+    ORANGE, PAGE_PAD_X, PAGE_PAD_Y, SPACE_M, SPACE_S, SPACE_XS, TEXT, button_style, card_style, input_style,
     cell_style, FONT_KPI_LABEL, FONT_KPI_VALUE,
 )
 from ecg.ui.widgets import PillGroup
@@ -715,26 +715,49 @@ class BreathingTabMixin:
         top.grid(row=0, column=0, sticky="ew", padx=PAGE_PAD_X, pady=(PAGE_PAD_Y, SPACE_S))
         bar = ctk.CTkFrame(top, fg_color="transparent")
         bar.pack(fill="x", padx=SPACE_S, pady=SPACE_S)
+        # The detector's settings (set by Auto-tune, rarely typed): in a
+        # Settings panel like the Filters one, not in the tab's top line.
+        self.br_settings = Popover(page.winfo_toplevel(), title="Breath detection settings")
+        sb = self.br_settings.body
         self._br_ent: "dict[str, ctk.CTkEntry]" = {}
-        for key, label, val in (("lo", "Band (Hz)", resp.EMG_BAND_HZ[0]),
-                                ("hi", "–", resp.EMG_BAND_HZ[1]),
-                                ("pre", "Blank QRS (ms) −", resp.QRS_BLANK_MS[0]),
-                                ("post", "+", resp.QRS_BLANK_MS[1]),
-                                ("k", "k", 0.5)):
-            ctk.CTkLabel(bar, text=label, font=FONT_HINT, text_color=MUTED
-                         ).pack(side="left", padx=(0, 3))
-            e = ctk.CTkEntry(bar, width=48, **input_style(**small))
+        rows = (("lo", "EMG band, low (Hz)", resp.EMG_BAND_HZ[0],
+                 "The breathing muscles' activity is read in this band of the ECG."),
+                ("hi", "EMG band, high (Hz)", resp.EMG_BAND_HZ[1], ""),
+                ("pre", "QRS blanked before R (ms)", resp.QRS_BLANK_MS[0],
+                 "The part of each beat left out around its R peak."),
+                ("post", "QRS blanked after R (ms)", resp.QRS_BLANK_MS[1], ""),
+                ("k", "Threshold k", 0.5,
+                 "A burst counts as a breath above k × its local spread."))
+        for r, (key, label, val, hint) in enumerate(rows):
+            ctk.CTkLabel(sb, text=label, font=FONT_SMALL, text_color=TEXT, anchor="w"
+                         ).grid(row=2 * r, column=0, sticky="w", pady=(SPACE_XS, 0))
+            e = ctk.CTkEntry(sb, width=70, **input_style(**small))
             e.insert(0, f"{val:g}")
-            e.pack(side="left", padx=(0, 8))
+            e.grid(row=2 * r, column=1, sticky="e", padx=(SPACE_M, 0), pady=(SPACE_XS, 0))
             e.bind("<Return>", lambda _e: self._run_breathing())
+            if hint:
+                ctk.CTkLabel(sb, text=hint, font=FONT_HINT, text_color=MUTED, anchor="w",
+                             wraplength=300, justify="left"
+                             ).grid(row=2 * r + 1, column=0, columnspan=2, sticky="w")
             self._br_ent[key] = e
         # the average beat taken off (the blanking then only ±a few ms); an
         # older session found without it keeps the blanking
         self._br_subtract = ctk.BooleanVar(value=True)
         self.chk_br_subtract = ctk.CTkCheckBox(
-            bar, text="Subtract beat", variable=self._br_subtract, font=FONT_HINT,
-            checkbox_width=16, checkbox_height=16, width=0)
-        self.chk_br_subtract.pack(side="left", padx=(0, 8))
+            sb, text="Subtract the average beat first", variable=self._br_subtract,
+            font=FONT_SMALL, checkbox_width=16, checkbox_height=16, width=0)
+        self.chk_br_subtract.grid(row=2 * len(rows), column=0, columnspan=2, sticky="w",
+                                  pady=(SPACE_S, 0))
+        ctk.CTkLabel(sb, text="Auto-tune sets them for the recording; Find breaths uses "
+                              "them as typed.", font=FONT_HINT, text_color=MUTED,
+                     anchor="w", wraplength=300, justify="left"
+                     ).grid(row=2 * len(rows) + 1, column=0, columnspan=2, sticky="w",
+                            pady=(SPACE_S, 0))
+        self.btn_br_settings = ctk.CTkButton(
+            bar, text="Settings ▾", width=0,
+            command=lambda: self.br_settings.toggle(self.btn_br_settings),
+            **button_style("secondary", **small))
+        self.btn_br_settings.pack(side="left", padx=(0, 8))
         self.btn_br_tune = ctk.CTkButton(bar, text="Auto-tune", width=0,
                                          command=lambda: self._run_breathing(tune=True),
                                          **button_style("primary", **small))

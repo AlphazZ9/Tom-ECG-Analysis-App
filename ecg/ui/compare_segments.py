@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 from ecg.core.metric_families import by_family, family_of
 from ecg.core.models import MouseECG
-from ecg.ui.widgets import autohide_scrollbar
+from ecg.ui.widgets import PillGroup, autohide_scrollbar
 from ecg.ui.theme import (
     BG, CARD, BORDER, BORDER2, TEXT, MUTED, PLOT, RED, BLUE,
     GREEN, ORANGE, TEAL, SPACE_XS, SPACE_S,
@@ -36,7 +36,7 @@ from ecg.ui.theme import (
     card_style,
 )
 import tkinter as tk
-from ecg.ui.theme import CHART, button_style, disabled_style, publication_style, toggle_style
+from ecg.ui.theme import CHART, button_style, disabled_style, publication_style
 from ecg.ui.poincare_figure import draw_poincare_set
 from ecg.io.group_table import append_group_row, group_row
 from ecg.io.subject_name import normalise_sex
@@ -1400,21 +1400,25 @@ class CompareSegmentsMixin:
         view_bar.pack(fill="x", pady=(0, SPACE_S))
         # ncols: the Poincaré columns last drawn (None: no Poincaré drawn).
         _view: "dict[str, Any]" = {"mode": "rr", "ncols": None}
-        _view_btns: "dict[str, ctk.CTkButton]" = {}
+        # The same pills as the other tabs' views (Time course, Breathing).
+        _view_modes = {"RR tachograms": "rr", "HR tachograms": "hr",
+                       "Breathing": "br", "Poincaré": "poincare"}
 
-        def _set_view(mode: str) -> None:
+        def _set_view(label: str) -> None:
+            """*label* a pill's text, or a mode ("rr", "poincare"...: a session)."""
+            mode = _view_modes.get(label, label)
+            if mode not in _view_modes.values():
+                return
             _view["mode"] = mode
-            for m, b in _view_btns.items():
-                b.configure(**toggle_style(m == mode))
+            name = next(k for k, v in _view_modes.items() if v == mode)
+            if view_pills.get() != name:
+                view_pills.set(name)
             if _state["segs"] is not None:
                 _redraw_plot()
 
-        for mode, text in (("rr", "RR tachograms"), ("hr", "HR tachograms"),
-                           ("br", "Breathing"), ("poincare", "Poincaré")):
-            b = ctk.CTkButton(view_bar, text=text, width=0, command=lambda m=mode: _set_view(m),
-                              **{**button_style("secondary"), **toggle_style(mode == "rr")})
-            b.pack(side="left", padx=(0, SPACE_S))
-            _view_btns[mode] = b
+        view_pills = PillGroup(view_bar, list(_view_modes), command=_set_view, compact=True)
+        view_pills.set("RR tachograms")
+        view_pills.pack(side="left", padx=(0, SPACE_S))
         # Display only: SD1, SD2 and the ellipse use the measured values.
         if not hasattr(self, "_compare_jitter"):
             self._compare_jitter = True                   # kept across tab rebuilds
