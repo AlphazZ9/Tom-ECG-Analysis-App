@@ -3,6 +3,7 @@ files (ecg.io.experiments)."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pandas as pd
@@ -118,3 +119,19 @@ def test_two_comparisons_of_one_segmentation_have_two_tags():
     assert ex.comparison_tag(rows, 3600.5) == "stim 3600.5 s"
     assert ex.comparison_tag(rows, None) == "from 1740 s"
     assert ex.comparison_tag([], None) == ""
+
+
+def test_one_folder_per_mouse(tmp_path):
+    exp = ex.create("Opto", "2026-12-16", tmp_path)
+    # Raw file elsewhere: <experiment>/<subject> <sex>/
+    assert exp.mouse_dir("1146", "F", str(tmp_path / "raw" / "a.smr")) == \
+        Path(exp.folder) / "1146 F"
+    assert exp.mouse_dir("", "", str(tmp_path / "raw" / "rec 12.smr")) == \
+        Path(exp.folder) / "rec 12"
+    # Raw file already in a mouse folder of the experiment: that folder.
+    own = Path(exp.folder) / "Souris 1146"
+    own.mkdir()
+    assert exp.mouse_dir("1146", "F", str(own / "a.smr")).resolve() == own.resolve()
+    # Raw file at the experiment's top: a mouse folder all the same.
+    assert exp.mouse_dir("1146", "F", str(Path(exp.folder) / "a.smr")) == \
+        Path(exp.folder) / "1146 F"

@@ -4,12 +4,13 @@
   existing one, a new one with its name and date, or none for an isolated
   recording); the header shows it, a click changes it, and the session
   keeps it. Each Save Session then writes, in the experiment's folder, the
-  recording's own files (Mice/<subject> <sex> - <file>.xlsx and .pzfx, the
+  recording's own files in a folder per mouse (<subject> <sex>/, or the
+  recording's own folder when it lies in the experiment: .xlsx and .pzfx, the
   Report tab's exports), adds it to the experiment's group file (whole
   signal) and, after a comparison, to the file of its segmentation (one per
   Compare segments configuration), ready for the Group tab and Prism. The
-  mouse's own comparison gets a file per segmentation too (Mice/... -
-  segments <configuration>), and every file is written in Excel and in
+  mouse's own comparison gets a file per comparison too (... - segments
+  <configuration> (stim <t> s), in the mouse's folder), and every file is written in Excel and in
   Prism (.pzfx), the group and segmentation ones included.
 
 ### Faster

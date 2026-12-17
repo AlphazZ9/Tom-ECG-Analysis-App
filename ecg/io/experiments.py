@@ -5,8 +5,14 @@ recording). The experiment's folder then holds
 
     <folder>/
         experiment.json                       its name and date
-        Mice/<subject> <sex> - <file>.xlsx    one file per recording: the
-        Mice/<subject> <sex> - <file>.pzfx    whole analysis (Excel, Prism)
+        <subject> <sex>/                      one folder per mouse (the
+                                              recording's own folder when it
+                                              already lies in the experiment)
+            <subject> <sex> - <file>.xlsx     one file per recording: the
+            <subject> <sex> - <file>.pzfx     whole analysis (Excel, Prism)
+            ... - segments <config> (stim t s).xlsx / .pzfx
+                                              one per Compare segments
+                                              comparison of this mouse
         <name> - group.xlsx                   every recording, whole signal
                                               (Whole, TimeCourse, Annotations,
                                               Events): the Group tab opens it
@@ -41,7 +47,6 @@ log = logging.getLogger("ecg")
 
 REGISTRY_PATH: Path = Path.home() / ".ecg_experiments.json"
 INFO_FILE = "experiment.json"
-MICE_DIR = "Mice"
 _BAD = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
 
 
@@ -55,9 +60,21 @@ class Experiment:
     def label(self) -> str:
         return f"{self.name} ({self.date})" if self.date else self.name
 
-    @property
-    def mice_dir(self) -> Path:
-        return Path(self.folder) / MICE_DIR
+    def mouse_dir(self, subject: str, sex: str, recording: str) -> Path:
+        """The mouse's folder: the recording's own folder when it already
+        lies in a sub-folder of the experiment (the raw data kept there),
+        else <experiment>/<subject> <sex> (the file name without a subject)."""
+        folder = Path(self.folder)
+        try:
+            parent = Path(str(recording or "")).resolve().parent
+            if parent != folder.resolve() and folder.resolve() in parent.parents:
+                return parent
+        except (OSError, ValueError):
+            pass
+        who = " ".join(x for x in (str(subject or "").strip(), str(sex or "").strip()) if x)
+        if not who:
+            who = os.path.splitext(re.split(r"[\\/]", str(recording or ""))[-1])[0]
+        return folder / safe_name(who)
 
     @property
     def group_path(self) -> Path:
@@ -67,7 +84,7 @@ class Experiment:
         return Path(self.folder) / f"{safe_name(self.name)} - segments {safe_name(config)}.xlsx"
 
     def mouse_segments_stem(self, subject: str, sex: str, recording: str, config: str) -> str:
-        """The mouse's file of one segmentation, in Mice/."""
+        """The mouse's file of one comparison, in its folder (mouse_dir)."""
         return safe_name(f"{self.mouse_stem(subject, sex, recording)} - segments {config}",
                          max_len=120)
 
@@ -313,9 +330,9 @@ def write_prism_of(xlsx: str) -> "Optional[str]":
 
 
 def files_of(exp: Experiment) -> "dict[str, list[str]]":
-    """The experiment's files: mice, group, segmentations."""
+    """The experiment's files: mice (in the mouse folders), group, segmentations."""
     folder = Path(exp.folder)
-    mice = sorted(str(p) for p in exp.mice_dir.glob("*.xlsx")) if exp.mice_dir.exists() else []
+    mice = sorted(str(p) for p in folder.glob("*/*.xlsx"))
     segs = sorted(str(p) for p in folder.glob(f"{safe_name(exp.name)} - segments *.xlsx"))
     group = [str(exp.group_path)] if exp.group_path.exists() else []
     return {"mice": mice, "group": group, "segments": segs}

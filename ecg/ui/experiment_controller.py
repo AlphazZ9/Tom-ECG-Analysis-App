@@ -2,9 +2,12 @@
 recording is opened, shown in the header (click it to change), and its
 files written each time the session is saved:
 
-* the mouse file: Mice/<subject> <sex> - <file>.xlsx and .pzfx, the same
+* in the mouse's folder (<experiment>/<subject> <sex>/, or the recording's
+  own folder when it lies in the experiment): the mouse file
+  <subject> <sex> - <file>.xlsx and .pzfx, the same
   workbook and Prism file as the Report tab's exports (whole recording,
-  the last comparison, breathing...);
+  the last comparison, breathing...), and one file per Compare segments
+  comparison (Excel and Prism);
 * the experiment's group file: this recording's whole-signal lines
   (Whole, TimeCourse, Annotations, Events), as Add open recording writes;
 * the file of the segmentation: the last Compare segments comparison, one
@@ -104,9 +107,10 @@ def write_files(app: Any) -> "list[str]":
     subject, sex, filepath, lines = app._group_lines_of_open_recording()
     stem = exp.mouse_stem(subject, sex, filepath)
     if app.analysis.results is not None:
-        exp.mice_dir.mkdir(parents=True, exist_ok=True)
-        xlsx = exp.mice_dir / f"{stem}.xlsx"
-        pzfx = exp.mice_dir / f"{stem}.pzfx"
+        mdir = exp.mouse_dir(subject, sex, filepath)
+        mdir.mkdir(parents=True, exist_ok=True)
+        xlsx = mdir / f"{stem}.xlsx"
+        pzfx = mdir / f"{stem}.pzfx"
         try:
             with replacing(str(xlsx)) as tmp:
                 app.export_ctrl.write_excel(tmp)
@@ -146,7 +150,7 @@ def write_files(app: Any) -> "list[str]":
 def _write_mouse_segments(app: Any, exp: "ex.Experiment", subject: str, sex: str,
                           filepath: str, comparison: Any, seg_name: str
                           ) -> "tuple[list[str], list[str]]":
-    """The mouse's Compare segments result in Mice/, one file per
+    """The mouse's Compare segments result in its folder, one file per
     segmentation (Excel and Prism, as the tab's Export buttons write them)."""
     from datetime import datetime
 
@@ -154,7 +158,8 @@ def _write_mouse_segments(app: Any, exp: "ex.Experiment", subject: str, sex: str
     from ecg.io.segment_export import write_pzfx, write_xlsx
     written: "list[str]" = []
     failed: "list[str]" = []
-    exp.mice_dir.mkdir(parents=True, exist_ok=True)
+    mdir = exp.mouse_dir(subject, sex, filepath)
+    mdir.mkdir(parents=True, exist_ok=True)
     rows = [(c.get("label", ""), c.get("t_lo", 0.0), c.get("t_hi", 0.0))
             for c in getattr(comparison, "segs", None) or []]
     tag = ex.comparison_tag(rows, _stim_of(app))
@@ -164,7 +169,7 @@ def _write_mouse_segments(app: Any, exp: "ex.Experiment", subject: str, sex: str
     if subject:
         comparison.subject = subject
     for ext, write in ((".xlsx", write_xlsx), (".pzfx", write_pzfx)):
-        path = exp.mice_dir / f"{stem}{ext}"
+        path = mdir / f"{stem}{ext}"
         try:
             with replacing(str(path)) as tmp:
                 write(comparison, tmp, exported_at=stamp)

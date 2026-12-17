@@ -1665,24 +1665,30 @@ Each **Save Session** then keeps the experiment's folder up to date:
 ```
 2026-12-16 Opto BNST/
   experiment.json
-  Mice/
+  1146 F/                               one folder per mouse
     1146 F - Stim BNST - 1146 F.xlsx    this recording, cleaned and analysed:
     1146 F - Stim BNST - 1146 F.pzfx    the Report tab's Excel and Prism exports
-    1146 F - Stim BNST - 1146 F - segments Stim 1 min (stim 1800 s).xlsx   this mouse's comparison
-    1146 F - Stim BNST - 1146 F - segments Stim 1 min (stim 1800 s).pzfx   (one per comparison)
+    1146 F - Stim BNST - 1146 F - segments Stim 1 min (stim 1800 s).xlsx   one per
+    1146 F - Stim BNST - 1146 F - segments Stim 1 min (stim 1800 s).pzfx   comparison
+  1150 M/
+    ...
   Opto BNST - group.xlsx                every recording, whole signal (Whole,
   Opto BNST - group.pzfx                TimeCourse, Annotations, Events)
   Opto BNST - segments Stim 1 min.xlsx  one per segmentation: the last Compare
   Opto BNST - segments Stim 1 min.pzfx  segments comparison, one row per recording
 ```
 
-Every file is written twice: Excel and GraphPad Prism.
+Every file is written twice: Excel and GraphPad Prism. The mouse's folder
+is named after its subject and sex (Recording sheet); when the raw recording
+already lies in a sub-folder of the experiment (your own mouse folder), its
+files are written there, beside the recording.
 
 - **The mouse files** hold everything the Report tab's Excel and Prism
   exports hold (whole recording, the last comparison, breathing,
   events...). They are written once Analyze has run.
 - **The mouse's segment files**: its Compare segments comparison, as the
-  tab's *Excel…* and *Prism…* export it, one file per segmentation. Compare
+  tab's *Excel…* and *Prism…* export it, one file per comparison (the
+  stim time, or the start of the first window, is in its name). Compare
   other windows and save again: a new file is added, the earlier ones stay.
 - **The group file** gets the recording's whole-signal lines, as *Add open
   recording…* (Group tab) writes them; the same recording saved again

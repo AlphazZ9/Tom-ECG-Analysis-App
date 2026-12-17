@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import time
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -135,7 +136,7 @@ def test_experiment_asked_at_open_files_written_at_save_and_restored(
                    ("unsaved after save", True),
                    ("choices", [exp.folder]), ("header", "No experiment"),
                    ("restored", "Opto BNST", False)]
-    mice = sorted(os.listdir(exp.mice_dir))
+    mice = sorted(os.listdir(Path(exp.folder) / "1100 F"))
     assert mice == ["1100 F - rec0 1100 F - segments Pre - Post (from 0 s).pzfx",
                     "1100 F - rec0 1100 F - segments Pre - Post (from 0 s).xlsx",
                     "1100 F - rec0 1100 F.pzfx", "1100 F - rec0 1100 F.xlsx"]
@@ -151,5 +152,5 @@ def test_experiment_asked_at_open_files_written_at_save_and_restored(
     assert gd.SHEET_SEGMENTS not in group and len(group[gd.SHEET_WHOLE]) == 1
     seg = gd.read_sheets(str(exp.segments_path("Pre - Post")))
     assert len(seg[gd.SHEET_SEGMENTS]) == 1
-    wb = pd.read_excel(exp.mice_dir / "1100 F - rec0 1100 F.xlsx", sheet_name=None)
+    wb = pd.read_excel(Path(exp.folder) / "1100 F" / "1100 F - rec0 1100 F.xlsx", sheet_name=None)
     assert len(wb) > 3
