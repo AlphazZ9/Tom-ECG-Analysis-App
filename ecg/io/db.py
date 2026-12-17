@@ -483,6 +483,37 @@ def project_names() -> "list[str]":
         return []
 
 
+def rename_project(old: str, new: str) -> "list[str]":
+    """Every saved recording of project *old* (case and spaces ignored) put
+    in *new*, the cohort table's events too. Returns their session files
+    (session_path), so their saved Project can follow."""
+    key = str(old or "").strip().casefold()
+    if not key:
+        return []
+    try:
+        with _open() as con:
+            rows = con.execute(
+                "SELECT filepath, session_path, project_name FROM recordings").fetchall()
+            hit = [r for r in rows if str(r["project_name"] or "").strip().casefold() == key]
+            for r in hit:
+                con.execute("UPDATE recordings SET project_name=? WHERE filepath=?",
+                            (new, r["filepath"]))
+            paths = [str(r["session_path"] or "") for r in hit]
+        try:
+            with _open(events=True) as con:
+                ev = con.execute("SELECT DISTINCT project_name FROM event_locked").fetchall()
+                for r in ev:
+                    if str(r["project_name"] or "").strip().casefold() == key:
+                        con.execute("UPDATE event_locked SET project_name=? "
+                                    "WHERE project_name=?", (new, r["project_name"]))
+        except Exception as exc:              # no cohort table yet
+            log.debug("db.rename_project events: %s", exc)
+        return [p for p in paths if p]
+    except Exception as exc:
+        log.warning("db.rename_project: %s", exc)
+        return []
+
+
 def project_recordings(project_name: str) -> "list[dict]":
     """The saved recordings of *project_name* (exact name), by file name."""
     try:

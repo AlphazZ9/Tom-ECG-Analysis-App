@@ -51,7 +51,25 @@ def ask(app: Any) -> None:
     cur = ent.get().strip() if ent is not None else ""
     app._experiment_dialog = ExperimentDialog(
         app, os.path.basename(fp) or "No recording open", cur,
-        on_choose=lambda exp: set_experiment(app, exp))
+        on_choose=lambda exp: set_experiment(app, exp),
+        on_rename=lambda old, new: renamed(app, old, new))
+
+
+def renamed(app: Any, old: str, new: str) -> None:
+    """Experiment *old* is now *new* (its saved sessions already follow):
+    the recording open follows too, without counting as an edit."""
+    ent = getattr(app, "ent_project_name", None)
+    if ent is None or ent.get().strip().casefold() != old.strip().casefold():
+        return
+    from ecg.ui import unsaved
+    was_unsaved = unsaved.has_unsaved_work(app)
+    ent.delete(0, "end")
+    ent.insert(0, new)
+    on_change = getattr(app, "_on_project_name_change", None)
+    if callable(on_change):
+        on_change()
+    if not was_unsaved:
+        unsaved.mark_saved(app)               # its session file says *new* already
 
 
 def after_open(app: Any, project: "Optional[str]" = None) -> None:

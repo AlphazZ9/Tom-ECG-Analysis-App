@@ -1698,6 +1698,12 @@ experiment (isolated recording)**. The header shows it beside the app's name
 the recording's *Project* (Recording sheet), which the session keeps:
 reopening a saved recording brings its experiment back without asking.
 
+Each experiment of the list has **Rename** (its name and date; its saved
+recordings follow, their sessions included, so the Group tab still finds
+them) and **Delete** (out of the list only: its recordings keep their
+session and their experiment's name; create an experiment of that name again
+to find them).
+
 **The group comparison of an experiment**: once each recording is analysed
 and its session saved, Group tab → **From an experiment…** builds the group
 table from every mouse of the experiment (whole signal, time course,
