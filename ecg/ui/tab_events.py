@@ -171,7 +171,7 @@ class TabEventsMixin:
         self.lbl_arr_premature = ctk.CTkLabel(
             list_outer,
             text=self.analysis_ctrl.premature_summary_text(self.analysis.premature_summary),
-            font=FONT_HINT, text_color=ORANGE, anchor="w", justify="left",
+            font=FONT_HINT, text_color=MUTED, anchor="w", justify="left",
             wraplength=300 - 2 * CARD_PAD,
         )
         self.lbl_arr_premature.grid(row=2, column=0, sticky="ew", padx=CARD_PAD, pady=(0, SPACE_XS))

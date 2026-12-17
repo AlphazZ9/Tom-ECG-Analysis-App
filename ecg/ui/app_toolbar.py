@@ -310,6 +310,8 @@ class ToolbarMixin:
             return
         # Reconfiguring a CTkButton redraws it (~15 ms with its border): the
         # tick and every detection step ask for the same look again and again.
+        if kind == "primary" and getattr(btn, "_compute_kind", None):
+            kind = btn._compute_kind   # quiet while up to date (context_strip)
         want = (bool(enabled), kind)
         if getattr(btn, "_ecg_look", None) == want and (btn.cget("state") == "normal") == enabled:
             return

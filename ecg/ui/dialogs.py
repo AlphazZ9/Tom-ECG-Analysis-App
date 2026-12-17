@@ -990,7 +990,7 @@ class AnnotationManagerDialog(ctk.CTkToplevel):
             text="Delete selected",
             width=140,
             command=self._delete,
-            **button_style("danger"),
+            **button_style("secondary", text_color=RED),
         ).pack(side="left", padx=(6, 0))
         btn_suggest = ctk.CTkButton(
             bar,
@@ -1266,7 +1266,7 @@ class NoiseRegionManagerDialog(ctk.CTkToplevel):
             text="Delete selected",
             width=140,
             command=self._delete,
-            **button_style("danger"),
+            **button_style("secondary", text_color=RED),
         ).pack(side="left", padx=(6, 0))
 
         self._list_frame = ctk.CTkScrollableFrame(self, fg_color=CARD)

@@ -815,8 +815,9 @@ class AnalysisController:
             text=(f"  {n} event{'s' if n != 1 else ''} — click to explore  ·  "
                   f"{n_prem} premature beat{'s' if n_prem != 1 else ''} (RR-based)  ·  "
                   f"{av_short}{bl_short}"),
-            text_color=RED if any(e.severity=="alert" for e in events)
-                       else (ORANGE if (n or not bl_reliable) else GREEN),
+            # Counts are information, not alarms (orange only for a baseline
+            # to check): each event card carries its own severity colour.
+            text_color=ORANGE if not bl_reliable else MUTED,
         )
         self.refresh_premature_label()
         self.refresh_events_head()

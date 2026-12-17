@@ -273,9 +273,10 @@ class TabDetectionMixin:
             text="Clear Edits",
             width=100,
             command=self._clear_manual_exclusions,
-            **button_style("secondary"),
+            # Quiet and red, apart from Edit Peaks: it drops every manual edit.
+            **button_style("link", text_color=RED),
         )
-        self.btn_clear_excl.pack(side="left", padx=(0, SPACE_M))
+        self.btn_clear_excl.pack(side="left", padx=(SPACE_S, SPACE_M))
 
         # ── Free Placement chip (bypass proximity guard) ──────────────────
         fp_chip = self._toolbar_chip(hdr)

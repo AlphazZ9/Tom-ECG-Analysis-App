@@ -596,7 +596,7 @@ class TabTimeCourseMixin:
             parent,
             text="Calibrate ks/kp…",
             command=self._open_calibration,
-            **button_style("primary"),
+            **button_style("secondary"),
         )
         self._bind_hover_tip(
             btn,
@@ -731,7 +731,7 @@ class TabTimeCourseMixin:
             bar2,
             text="Save to cohort registry",
             command=self._save_event_locked,
-            **button_style("primary"),
+            **button_style("secondary"),
         )
         btn_save.pack(side="left", padx=(0, SPACE_S))
         self._bind_hover_tip(
@@ -758,7 +758,7 @@ class TabTimeCourseMixin:
             bar3,
             text="Compare segments →",
             command=self._open_compare_segments,
-            **button_style("primary"),
+            **button_style("secondary"),
         )
         btn_segments.pack(side="left")
         self._bind_hover_tip(
