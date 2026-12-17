@@ -847,7 +847,8 @@ approximation, so a p is never below the smallest one the note gives. **Statisti
 results (in the order of the analysis; the Statistics sheet has a **Family**
 column after Metric), every number behind them (means, SEM, n, Welch / one-way ANOVA
 beside the rank tests), the ANOVA, the per-animal values and the settings.
-**Figure…** saves the figure (300 dpi PNG, PDF or SVG). **Prism… (new file /
+With three segments or more in *One pair* or *All pairs*, **Pair / All segments** beside the metric chooses the figure: the pair tested, or every segment of the table in order (a square per group mean ± SEM, a thin line per animal; the default); the tests stay those of the pair(s).
+**Figure…** saves the figure shown (300 dpi PNG, PDF or SVG). **Prism… (new file /
 template)** writes, per group, one table per metric (one row per animal, Pre and Post or
 baseline and window), the changes by group (one column per group), and the time
 course as XY tables (time in min, one column per animal); or pours them into
