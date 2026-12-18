@@ -374,3 +374,86 @@ def test_the_preview_says_what_a_click_does():
     assert np.min(np.abs(added.t_peak - pv["t"])) < 1e-9
     # 0.2 s from a breath: the activity's top there is that breath
     assert edit_preview(det, float(det.t_peak[5]) + 0.2)["op"] in ("exists", "remove")
+
+
+def _close_pair():
+    """A trace with one breath missed right next to another (0.2 s apart)."""
+    x, pk, t_b = _trace(seed=3)
+    det = detect_breaths(x, FS, pk)
+    j = det.n // 2
+    p = float(det.t_peak[j])
+    # a second burst 0.2 s after the breath j, as large as the others
+    rng = np.random.default_rng(7)
+    a, b = int((p + 0.2 - 0.06) * FS), int((p + 0.2 + 0.06) * FS)
+    x = x.copy()
+    x[a:b] += 0.25 * rng.standard_normal(b - a) * np.hanning(b - a)
+    det = detect_breaths(x, FS, pk)
+    # the detection merges them or finds both: remove the second if found
+    near = np.abs(det.t_peak - (p + 0.2)) < 0.06
+    if near.any():
+        det = apply_edits_(det, [{"op": "remove", "t": float(det.t_peak[near][0])}])
+    return det, p
+
+
+def apply_edits_(res, edits):
+    from ecg.experimental.respiration import apply_edits
+    return apply_edits(res, edits)
+
+
+def test_a_breath_can_be_added_between_two_close_ones():
+    from ecg.experimental.respiration import edit_preview, toggle_edit
+    det, p = _close_pair()
+    # a click 0.12 s after the breath, nearer the missed one: not a removal
+    # of the breath (zoomed out the pick reaches 0.15 s), an addition on the
+    # missed burst's top
+    pv = edit_preview(det, p + 0.12)
+    assert pv["op"] == "add", pv
+    assert abs(pv["t"] - (p + 0.2)) < 0.05
+    edits: list = []
+    assert toggle_edit(edits, det, p + 0.12) == "added"
+    res = apply_edits_(det, edits)
+    assert res.n == det.n + 1 and np.all(np.diff(res.t_peak) > 0)
+    k = int(np.flatnonzero(res.manual)[0])
+    # its burst stops halfway to the breath before it
+    assert res.t_on[k] >= (p + res.t_peak[k]) / 2 - 1e-9
+    # and holds on a new application
+    assert apply_edits_(det, edits).n == res.n
+
+
+def test_a_click_removes_only_the_breath_it_is_on():
+    from ecg.experimental.respiration import edit_preview
+    from ecg.experimental.respiration import Breaths  # noqa: F401
+    det, p = _close_pair()
+    # 0.03 s from the dot: removal; zoomed in (pick 0.02 s): an addition there
+    assert edit_preview(det, p + 0.03)["op"] == "remove"
+    assert edit_preview(det, p + 0.03, pick_s=0.02)["op"] != "remove"
+
+
+def test_shift_click_adds_exactly_where_clicked():
+    from ecg.experimental.respiration import edit_preview, toggle_edit
+    x, pk, _t_b = _trace()
+    det = detect_breaths(x, FS, pk)
+    p = float(det.t_peak[5])
+    # next to a breath: an ordinary click removes it, Shift+click adds one
+    assert edit_preview(det, p + 0.05)["op"] == "remove"
+    pv = edit_preview(det, p + 0.05, exact=True)
+    assert pv["op"] == "add" and abs(pv["t"] - (p + 0.05)) < 0.01
+    edits: list = []
+    assert toggle_edit(edits, det, p + 0.05, exact=True) == "added"
+    assert edits[0]["exact"] is True
+    res = apply_edits_(det, edits)
+    assert res.n == det.n + 1
+    k = int(np.flatnonzero(res.manual)[0])
+    assert abs(res.t_peak[k] - (p + 0.05)) < 0.01
+    # a click on it removes it and forgets the addition
+    assert toggle_edit(edits, res, float(res.t_peak[k]), pick_s=0.01) == "removed"
+    assert edits == []
+    # 10 ms from a breath: its burst stays on its side of the halfway point
+    ed2: list = []
+    assert toggle_edit(ed2, det, p + 0.01, exact=True) == "added"
+    r2 = apply_edits_(det, ed2)
+    k2 = int(np.flatnonzero(r2.manual)[0])
+    assert r2.t_on[k2] >= (p + r2.t_peak[k2]) / 2 - 1e-9
+    assert r2.t_on[k2] <= r2.t_peak[k2] <= r2.t_off[k2]
+    # on the breath itself, Shift+click adds nothing
+    assert toggle_edit(edits, det, p, exact=True) == "exists"

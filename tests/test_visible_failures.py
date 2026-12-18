@@ -72,3 +72,14 @@ def test_an_impossible_group_test_leaves_p_empty_and_logs_why(caplog, monkeypatc
         out = between_test([[1.0, 2.0], [1.0, 3.0], [2.0, 4.0]])
     assert out["rank test"] == "Kruskal-Wallis" and np.isnan(out["p"])
     assert "Kruskal-Wallis not computable (All numbers are identical" in caplog.text
+
+
+def test_breathing_annotations_come_back_from_a_session():
+    # an exact addition (Shift+click) stays exact, a noise stretch is kept
+    from ecg.ui.session_controller import breathing_from_session
+    out = breathing_from_session({"breathing": {"edits": [
+        {"op": "add", "t": 1.5, "exact": True}, {"op": "remove", "t": 2.0},
+        {"op": "noise", "t_start": 3.0, "t_end": 4.0}, {"op": "add", "t": "x"}]}})
+    assert out["edits"] == [{"op": "add", "t": 1.5, "exact": True},
+                            {"op": "remove", "t": 2.0},
+                            {"op": "noise", "t_start": 3.0, "t_end": 4.0}]

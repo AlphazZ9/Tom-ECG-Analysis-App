@@ -1060,30 +1060,90 @@ def rate_series(res: Breaths, review: "Optional[Sequence[dict]]" = None
 # time (a list of {"op": "add" | "remove", "t"}, seconds from the trace start,
 # in the order made), so they apply again after finding the breaths with
 # other settings: a removal to the breath it is within EDIT_MATCH_S of, an
-# addition unless a breath is already there.
+# addition unless the top of the activity it snaps to is a breath already.
+# An addition with "exact": True (Shift+click) is put where it was made, not
+# snapped, even right next to a breath.
+#
+# Breaths close together: a click removes a breath only on it (within
+# pick_s, which the trace narrows to a few pixels, never farther than
+# PICK_SHARE of the way to the next breath, and nearer it than to a missed
+# breath's top of the activity), and an addition snaps to a top
+# of the activity that is not a breath yet (a local maximum standing out by
+# TOP_SHARE of a breath's usual height, more than SAME_S from every breath),
+# the one nearest the click.
 EDIT_MATCH_S = 0.15
 SNAP_S = 0.12           # an added breath moves to the top of the activity within this
+SAME_S = 0.05           # a top of the activity this close to a breath is that breath
+PICK_SHARE = 0.4        # a click removes a breath no farther than this share of the gap
+TOP_SHARE = 0.2         # a top of the activity stands out by this share of a breath's height
+EXACT_SAME_S = 0.005    # an exact addition this close to a breath is that breath
 
 
-def _burst_at(res: Breaths, t: float, fine: np.ndarray
-              ) -> "tuple[float, float, float, float, float]":
-    """(peak, onset, offset, prominence, amplitude) of a burst put at *t*:
-    its peak at the top of the activity (smoothed to 8 Hz) within SNAP_S, its
-    edges at half its height, its amplitude scaled like the detected ones."""
+def _snap(res: Breaths, t: float, fine: np.ndarray, peaks: "Sequence[float]"
+          ) -> "tuple[Optional[int], float]":
+    """Where an addition at *t* goes, on the activity (smoothed to 8 Hz):
+    (its index, nan) at the top of the activity within SNAP_S that is not
+    a breath of *peaks* yet, the nearest to *t*; (None, the breath) when
+    the only top there is that breath. With no top in reach (the activity
+    only rises or falls there), its highest point, unless a breath is
+    within EDIT_MATCH_S of it."""
     tt = res.env_t
-    if not len(tt):
-        return t, t, t, 0.0, 0.0
+    pk_arr = np.asarray(peaks, dtype=float)
     w = int(round(SNAP_S * ENV_FS))
     c = int(np.clip(np.searchsorted(tt, t), 0, len(tt) - 1))
     lo, hi = max(0, c - w), min(len(tt), c + w + 1)
+    ctx = int(round(0.5 * ENV_FS))         # the prominence seen over half a second more
+    off = max(0, lo - ctx)
+    found, _ = find_peaks(fine[off:min(len(fine), hi + ctx)],
+                          prominence=TOP_SHARE * _typical_height(res, fine))
+    tops = [int(k) + off for k in found if lo <= int(k) + off < hi]
+    if tops:
+        free = [k for k in tops
+                if not len(pk_arr) or np.min(np.abs(pk_arr - tt[k])) > SAME_S]
+        if free:
+            return min(free, key=lambda k: abs(float(tt[k]) - t)), float("nan")
+        k = tops[int(np.argmin([abs(float(tt[k]) - t) for k in tops]))]
+        return None, float(pk_arr[np.argmin(np.abs(pk_arr - tt[k]))])
     pk = lo + int(np.argmax(fine[lo:hi]))
-    _w, _h, left, right = peak_widths(fine, [pk], rel_height=0.5)
+    if len(pk_arr):
+        j = int(np.argmin(np.abs(pk_arr - tt[pk])))
+        if abs(pk_arr[j] - tt[pk]) <= EDIT_MATCH_S:
+            return None, float(pk_arr[j])
+    return pk, float("nan")
+
+
+def _typical_height(res: Breaths, fine: np.ndarray) -> float:
+    """The median height of the detected breaths over the activity's
+    median (0: none detected)."""
+    if not res.n or not len(res.env_t):
+        return 0.0
+    det = np.searchsorted(res.env_t, res.t_peak).clip(0, len(res.env_t) - 1)
+    return float(np.median(np.maximum(fine[det] - float(np.median(fine)), 0.0)))
+
+
+def _burst_at(res: Breaths, pk: int, fine: np.ndarray, peaks: "Sequence[float]" = ()
+              ) -> "tuple[float, float, float, float, float]":
+    """(peak, onset, offset, prominence, amplitude) of a burst put at the
+    index *pk* of the activity: its edges at half its height (no farther
+    than 0.3 s, nor past halfway to the breaths *peaks* beside it), its
+    amplitude scaled like the detected ones."""
+    tt = res.env_t
+    import warnings
+    with warnings.catch_warnings():        # an exact addition need not be on a top
+        warnings.simplefilter("ignore")
+        _w, _h, left, right = peak_widths(fine, [pk], rel_height=0.5)
     idx = np.arange(len(tt))
     half = 0.3 * ENV_FS                    # a burst edge no farther than 0.3 s
     left_, right_ = max(float(left[0]), pk - half), min(float(right[0]), pk + half)
     t_on, t_off = float(np.interp(left_, idx, tt)), float(np.interp(right_, idx, tt))
+    p_t = float(tt[pk])
+    pk_arr = np.asarray(peaks, dtype=float)
+    before, after = pk_arr[pk_arr < p_t], pk_arr[pk_arr > p_t]
+    lo_b = (float(before.max()) + p_t) / 2 if len(before) else -np.inf
+    hi_b = (float(after.min()) + p_t) / 2 if len(after) else np.inf
     if t_off <= t_on:
-        t_on, t_off = float(tt[pk]) - 0.02, float(tt[pk]) + 0.02
+        t_on, t_off = p_t - 0.02, p_t + 0.02
+    t_on, t_off = max(t_on, lo_b), min(t_off, hi_b)   # never past halfway to a neighbour
     base = float(np.median(fine))
     height = max(0.0, float(fine[pk]) - base)
     prom = max(0.0, float(res.smooth[pk]) - float(np.median(res.smooth)))
@@ -1091,11 +1151,29 @@ def _burst_at(res: Breaths, t: float, fine: np.ndarray
     # times this burst's height over their median height (same envelope)
     amp = 0.0
     if res.n and len(res.amplitude) == res.n:
-        det = np.searchsorted(tt, res.t_peak).clip(0, len(tt) - 1)
-        h_det = float(np.median(np.maximum(fine[det] - base, 0.0)))
+        h_det = _typical_height(res, fine)
         if h_det > 0:
             amp = float(np.median(res.amplitude)) * height / h_det
-    return float(tt[pk]), t_on, t_off, prom, amp
+    return p_t, t_on, t_off, prom, amp
+
+
+def _addition(res: Breaths, t: float, fine: np.ndarray, peaks: "Sequence[float]",
+              exact: bool = False):
+    """The burst an addition at *t* gives (see _burst_at), or (None, the
+    breath already there)."""
+    tt = res.env_t
+    if exact:
+        pk = int(np.argmin(np.abs(tt - t)))
+        pk_arr = np.asarray(peaks, dtype=float)
+        if len(pk_arr):
+            j = int(np.argmin(np.abs(pk_arr - tt[pk])))
+            if abs(pk_arr[j] - tt[pk]) <= EXACT_SAME_S:
+                return None, float(pk_arr[j])
+    else:
+        pk, there = _snap(res, t, fine, peaks)
+        if pk is None:
+            return None, there
+    return _burst_at(res, pk, fine, peaks), float("nan")
 
 
 def apply_edits(res: "Optional[Breaths]", edits: "Optional[Sequence[dict]]"
@@ -1116,16 +1194,16 @@ def apply_edits(res: "Optional[Breaths]", edits: "Optional[Sequence[dict]]"
         if not np.isfinite(t):
             continue
         tp = np.asarray(cols["t_peak"])
-        j = int(np.argmin(np.abs(tp - t))) if len(tp) else -1
-        near = j >= 0 and abs(tp[j] - t) <= EDIT_MATCH_S
         if e.get("op") == "remove":
-            if near:
+            j = int(np.argmin(np.abs(tp - t))) if len(tp) else -1
+            if j >= 0 and abs(tp[j] - t) <= EDIT_MATCH_S:
                 for v in cols.values():
                     del v[j]
-        elif e.get("op") == "add" and not near and len(fine):
-            p, on, off, pr, a = _burst_at(res, t, fine)
-            if len(tp) and np.min(np.abs(tp - p)) <= EDIT_MATCH_S:
-                continue                        # snapped onto a breath already there
+        elif e.get("op") == "add" and len(fine) and len(res.env_t):
+            burst, _there = _addition(res, t, fine, tp, bool(e.get("exact")))
+            if burst is None:
+                continue                        # a breath is already there
+            p, on, off, pr, a = burst
             k = int(np.searchsorted(tp, p))
             for key, v in (("t_peak", p), ("t_on", on), ("t_off", off), ("prominence", pr),
                            ("amplitude", a), ("manual", True)):
@@ -1134,36 +1212,60 @@ def apply_edits(res: "Optional[Breaths]", edits: "Optional[Sequence[dict]]"
     return replace(res, **out)
 
 
-def edit_preview(res: "Optional[Breaths]", t: float) -> dict:
+def _pick(res: Breaths, t: float, pick_s: float) -> int:
+    """The breath of *res* a click at *t* is on (-1: none): within *pick_s*,
+    and no farther than PICK_SHARE of the way to the breath beside it."""
+    if not res.n:
+        return -1
+    tp = res.t_peak
+    j = int(np.argmin(np.abs(tp - t)))
+    gaps = [float(tp[j] - tp[j - 1])] if j > 0 else []
+    gaps += [float(tp[j + 1] - tp[j])] if j + 1 < res.n else []
+    reach = min([pick_s] + [PICK_SHARE * g for g in gaps if g > 0])
+    return j if abs(float(tp[j]) - t) <= reach else -1
+
+
+def edit_preview(res: "Optional[Breaths]", t: float, pick_s: float = EDIT_MATCH_S,
+                 exact: bool = False) -> dict:
     """What a click at *t* (s from the trace start) on the edited breaths
     *res* would do, shown before it is made: {"op": "remove", "t": the
     breath's peak, "manual": added by the user}; {"op": "add", "t": the peak
     it snaps to, "t_on", "t_off": its burst}; {"op": "exists", "t": the
-    breath the top of the activity there already is}."""
-    if res is not None and res.n:
-        j = int(np.argmin(np.abs(res.t_peak - t)))
-        p = float(res.t_peak[j])
-        if abs(p - t) <= EDIT_MATCH_S:
+    breath the top of the activity there already is}. *pick_s*: how near a
+    breath a click removes it; *exact* (Shift+click): an addition right
+    there, never a removal."""
+    if res is not None and res.n and not exact:
+        j = _pick(res, t, pick_s)
+        if j >= 0 and len(res.envelope) and len(res.env_t):
+            # a top of the activity not a breath yet nearer the click than
+            # the breath: the click is on a missed breath, not on that one
+            top, _there = _snap(res, t, _fine(res), res.t_peak)
+            if top is not None and (abs(float(res.env_t[top]) - t)
+                                    < abs(float(res.t_peak[j]) - t)):
+                j = -1
+        if j >= 0:
+            p = float(res.t_peak[j])
             man = res.manual if len(res.manual) == res.n else np.zeros(res.n, bool)
             return {"op": "remove", "t": p, "manual": bool(man[j]),
                     "t_on": float(res.t_on[j]), "t_off": float(res.t_off[j])}
-    if res is not None and len(res.envelope):
-        p, on, off, _pr, _a = _burst_at(res, t, _fine(res))
-        if res.n:
-            j = int(np.argmin(np.abs(res.t_peak - p)))
-            if abs(float(res.t_peak[j]) - p) <= EDIT_MATCH_S:
-                return {"op": "exists", "t": float(res.t_peak[j])}
-        return {"op": "add", "t": float(p), "t_on": on, "t_off": off}
-    return {"op": "add", "t": float(t), "t_on": float(t), "t_off": float(t)}
+    if res is not None and len(res.envelope) and len(res.env_t):
+        burst, there = _addition(res, t, _fine(res), res.t_peak if res.n else (), exact)
+        if burst is None:
+            return {"op": "exists", "t": there}
+        p, on, off, _pr, _a = burst
+        return {"op": "add", "t": float(p), "t_on": on, "t_off": off, "exact": exact}
+    return {"op": "add", "t": float(t), "t_on": float(t), "t_off": float(t), "exact": exact}
 
 
-def toggle_edit(edits: "list[dict]", res: "Optional[Breaths]", t: float) -> str:
+def toggle_edit(edits: "list[dict]", res: "Optional[Breaths]", t: float,
+                pick_s: float = EDIT_MATCH_S, exact: bool = False) -> str:
     """A click at *t* (s from the trace start) on the edited breaths *res*:
     on a breath, remove it (a breath the user added: forget that addition);
     elsewhere, add one, unless the top of the activity there is a breath
-    already (edit_preview). Changes *edits* in place; returns "added",
-    "removed" or "exists" (nothing changed)."""
-    pv = edit_preview(res, t)
+    already (edit_preview). *exact* (Shift+click): add one right at *t*.
+    Changes *edits* in place; returns "added", "removed" or "exists"
+    (nothing changed)."""
+    pv = edit_preview(res, t, pick_s, exact)
     if pv["op"] == "exists":
         return "exists"
     if pv["op"] == "remove":
@@ -1177,5 +1279,8 @@ def toggle_edit(edits: "list[dict]", res: "Optional[Breaths]", t: float) -> str:
                 return "removed"
         edits.append({"op": "remove", "t": round(p, 4)})
         return "removed"
-    edits.append({"op": "add", "t": round(float(t), 4)})
+    if exact:
+        edits.append({"op": "add", "t": round(float(pv["t"]), 4), "exact": True})
+    else:
+        edits.append({"op": "add", "t": round(float(t), 4)})
     return "added"

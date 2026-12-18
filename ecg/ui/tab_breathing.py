@@ -104,7 +104,9 @@ HELP = (
     "only shows where they are (◀ ▶, or a click on the Doubts tile); what you see "
     "there you settle by annotating (a doubt in noise no longer counts).\n\n"
     "Annotate (Trace view): Breath — a click where a breath was missed adds one, on "
-    "the top of the activity nearby; a click on a breath (its dot) removes it. "
+    "the top of the activity nearby that is not a breath yet; a click on a breath "
+    "(its dot) removes it. Between two breaths close together, zoom in, or "
+    "Shift+click: the breath is added exactly where you click. "
     "Noise — drag over a stretch too noisy to trust: its breaths leave every "
     "statistic, the intervals touching it leave the interval statistics; a click "
     "on a noise stretch removes it. Undo takes back the last one. The annotations "
@@ -603,7 +605,31 @@ def draw_breathing(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: 
 
 
 HOVER_TEXT = {"add": "click: add a breath here", "remove": "click: remove this breath",
-              "exists": "a breath is already here"}
+              "exists": "a breath is already here · Shift+click: add one exactly here"}
+HOVER_TEXT_EXACT = "Shift+click: add a breath exactly here"
+PICK_PX = 8     # a click removes a breath within this many pixels of its dot
+
+
+def _pick_s(event: Any) -> float:
+    """How near a breath (s) a click at *event* removes it: PICK_PX on
+    the axes clicked, at most resp.EDIT_MATCH_S (zoomed in, close breaths
+    can be told apart)."""
+    ax = getattr(event, "inaxes", None)
+    try:
+        lo, hi = ax.get_xlim()
+        width = float(ax.bbox.width)
+        if width > 0:
+            return min(resp.EDIT_MATCH_S, PICK_PX * abs(hi - lo) / width)
+    except Exception:
+        pass
+    return resp.EDIT_MATCH_S
+
+
+def _shift(event: Any) -> bool:
+    """Shift held during the mouse *event* (an exact addition)."""
+    mods = getattr(event, "modifiers", None) or ()
+    return ("shift" in {str(m).lower() for m in mods}
+            or "shift" in str(getattr(event, "key", "") or "").lower())
 
 
 def breath_hover_marker(fig: Any, res: "resp.Breaths", pv: dict, t0: float) -> list:
@@ -638,7 +664,8 @@ def breath_hover_marker(fig: Any, res: "resp.Breaths", pv: dict, t0: float) -> l
         [t0 + p], [y], ls="none", zorder=11, color=col,
         **(dict(marker="x", ms=11, mew=2.4) if op == "remove" else
            dict(marker="o", ms=10, mfc="none", mew=2.0)))))
-    out.append(ax2.annotate(HOVER_TEXT[op], xy=(t0 + p, y), xytext=(0, 12),
+    text = HOVER_TEXT_EXACT if op == "add" and pv.get("exact") else HOVER_TEXT[op]
+    out.append(ax2.annotate(text, xy=(t0 + p, y), xytext=(0, 12),
                             textcoords="offset points", ha="center", va="bottom",
                             fontsize=8, fontweight="bold", color=col, zorder=12,
                             annotation_clip=False,
@@ -1365,7 +1392,8 @@ class BreathingTabMixin:
             self._br_drag = float(event.xdata) - t0
             return
         if which == V_TRACE and getattr(self, "_br_edit", False):
-            self._edit_breath_at(float(event.xdata) - t0)
+            self._edit_breath_at(float(event.xdata) - t0, pick_s=_pick_s(event),
+                                 exact=_shift(event))
             return
         if which != V_RATE:
             return
@@ -1538,8 +1566,8 @@ class BreathingTabMixin:
             layer_for(self._slots["breathing"]).show(
                 key, lambda fig: noise_hover_marker(fig, pv, t0))
             return
-        pv = resp.edit_preview(res, float(event.xdata) - t0)
-        key = (pv["op"], round(pv["t"], 3), id(res))
+        pv = resp.edit_preview(res, float(event.xdata) - t0, _pick_s(event), _shift(event))
+        key = (pv["op"], round(pv["t"], 3), bool(pv.get("exact")), id(res))
         layer_for(self._slots["breathing"]).show(
             key, lambda fig: breath_hover_marker(fig, res, pv, t0))
 
@@ -1548,16 +1576,19 @@ class BreathingTabMixin:
         if slot is not None:
             layer_for(slot).hide()
 
-    def _edit_breath_at(self: ECGApp, t: float) -> None:
-        """Add a breath at *t* (s from the trace start), or remove the one there."""
+    def _edit_breath_at(self: ECGApp, t: float, pick_s: float = resp.EDIT_MATCH_S,
+                        exact: bool = False) -> None:
+        """Add a breath at *t* (s from the trace start), or remove the one
+        there (within *pick_s*); *exact* (Shift+click): add one right there."""
         res = self._breathing_current()
         if res is None:
             return
-        what = resp.toggle_edit(self._breathing_edits(), res, t)
+        what = resp.toggle_edit(self._breathing_edits(), res, t, pick_s, exact)
         if what == "exists":
             self.lbl_br_edits.configure(
                 text="a breath is already at the top of the activity there: "
-                     "click its dot to remove it", text_color=ORANGE)
+                     "click its dot to remove it, or Shift+click to add one "
+                     "exactly where you click", text_color=ORANGE)
             return
         self._after_breathing_edit()
 
@@ -1578,7 +1609,8 @@ class BreathingTabMixin:
             + ([f"{n_noise} noise"] if n_noise else [])
         on = getattr(self, "_br_edit", False) or getattr(self, "_br_noise", False)
         if on:
-            text = ("click: add a breath · click a dot: remove it"
+            text = ("click: add a breath · click a dot: remove it · "
+                    "Shift+click: add exactly there"
                     if getattr(self, "_br_edit", False) else
                     "drag: mark noise · click a noise stretch: remove it")
             if parts:
