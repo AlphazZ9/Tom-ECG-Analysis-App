@@ -105,7 +105,9 @@ def test_result_tables_pairs_mode_match_the_group_titles():
 
 def test_recording_tables_keep_the_existing_tables():
     titles = [t[0] for t in pt.recording_tables(_result())]
-    assert titles[0] == "Comparison" and titles[1:4] == ["Mean HR (bpm)", "SDNN (ms)", "LF/HF"]
+    assert titles[:2] == ["Comparison", "Δ % (main metrics)"]
+    assert titles[2:5] == ["Mean HR (bpm)", "SDNN (ms)", "LF/HF"]
+    assert titles[5:8] == ["Δ % Mean HR", "Δ % SDNN", "Δ % LF/HF"]
 
 
 # ── A new file ───────────────────────────────────────────────────────────
@@ -512,3 +514,18 @@ def test_one_click_is_off_by_default_and_kept_with_the_template(tmp_path):
     assert pt.load_fill_directly(prefs)                           # not reset
     prefs.write_text("[1, 2]", encoding="utf-8")                  # not ours: off
     assert pt.load_fill_directly(prefs) is False and pt.load_last_template(prefs) == ""
+
+
+def test_delta_tables_pairs_mode_one_column_per_pair():
+    res = _result(reference_comparators(4, PAIRS))
+    hr = dict(pt.delta_tables(res))["Δ % Mean HR"]
+    assert list(hr.columns) == ["Post 1 vs Pre 1", "Post 5 vs Pre 5"]
+    assert list(hr.index) == ["M7"]
+    assert hr.iloc[0, 0] == pytest.approx(100 * 10 / 480)
+
+
+def test_delta_tables_of_a_template_are_ours():
+    # Emptied when this export has none, never left with older values.
+    assert pt._is_ours("Δ % SDNN", "<Table>", set())
+    assert pt._is_ours("Δ % (main metrics)", "<Table>", set())
+    assert not pt._is_ours("My SDNN", "<Table>", set())
