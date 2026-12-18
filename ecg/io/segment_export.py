@@ -118,6 +118,49 @@ def comparison_frame(res: ComparisonResult) -> "pd.DataFrame":
     return pd.DataFrame(rows, columns=cols)
 
 
+# The main measures, whose Δ % get their own sheet and Prism tables
+# (delta_frame): heart rate and RR, the HRV time and frequency domains, the
+# Poincaré plot, the intervals and the breathing rate when measured. Counts,
+# durations, normalised units and the block rows stay in the full table.
+MAIN_DELTA_KEYS: "tuple[str, ...]" = (
+    "hr_mean", "rr_mean", "sdnn", "rmssd", "pnn6", "lf", "hf", "lf_hf",
+    "sd1", "sd2", "pr_median", "qrs_median", "br_rate",
+)
+DELTA_TITLE = "Δ % (main metrics)"
+DELTA_PREFIX = "Δ % "
+
+
+def main_metrics(res: ComparisonResult) -> "list[tuple[str, str, str]]":
+    """The rows of res.metrics that are main measures (MAIN_DELTA_KEYS), in
+    the table's order."""
+    return [m for m in res.metrics if m[0] in MAIN_DELTA_KEYS]
+
+
+def pair_names(res: ComparisonResult) -> "list[str]":
+    """The name of each compared pair of res.pairs, "B vs A" (by label, with
+    the tags when the labels repeat or are missing)."""
+    from ecg.io.group_stats import pair_title
+    tags = res.tags
+    labels = [str(s.get("label") or "").strip() for s in res.segs]
+    return [pair_title(tags[j], tags[k], labels[j], labels[k]) for j, k in res.pairs]
+
+
+def delta_frame(res: ComparisonResult) -> "pd.DataFrame":
+    """The Δ % of the main measures: one row per metric (its label, no unit:
+    the values are percentages), one column per compared pair ("Post vs Pre":
+    each segment against its comparator, res.pairs). Empty without a pair."""
+    pairs = res.pairs
+    cols = pair_names(res)
+    rows = []
+    for key, label, _unit in main_metrics(res):
+        vals = [_num(s.get(key)) for s in res.segs]
+        row: "dict[str, Any]" = {"Metric": label}
+        for col, (j, k) in zip(cols, pairs):
+            row[col] = delta_pct(vals[j], vals[k])
+        rows.append(row)
+    return pd.DataFrame(rows, columns=["Metric", *cols])
+
+
 def quality_frame(res: ComparisonResult) -> "pd.DataFrame":
     """One row per segment: its window, beats and the quality checks."""
     flags = res.flags or [[] for _ in res.segs]
@@ -263,8 +306,10 @@ def _with_family(df: "pd.DataFrame") -> "pd.DataFrame":
 def _sheets(res: ComparisonResult, exported_at: str,
             prefix: str = "") -> "list[tuple[str, pd.DataFrame]]":
     """(title, frame) of every sheet, the comparison first."""
-    out = [(f"{prefix}Comparison", _with_family(comparison_frame(res))),
-           (f"{prefix}Quality", quality_frame(res)),
+    out = [(f"{prefix}Comparison", _with_family(comparison_frame(res)))]
+    if res.pairs:
+        out.append((f"{prefix}Δ %", delta_frame(res)))
+    out += [(f"{prefix}Quality", quality_frame(res)),
            (f"{prefix}Summary", pd.DataFrame(summary_rows(res, exported_at),
                                              columns=["Item", "Value"])),
            (f"{prefix}Blocks", blocks_frame(res))]
@@ -329,6 +374,8 @@ def prism_tables(res: ComparisonResult, prefix: str = ""
 
     * Column "Comparison": one row per metric (row titles), one column per
       segment -- the values of this animal;
+    * Column "Δ % (main metrics)": one row per main measure (row titles),
+      one column per compared pair -- its Δ %;
     * Column "HR block means": one column per segment, a value per block --
       plot it as a scatter / box to see the within-recording spread;
     * XY "RR <segment>": time within the segment (s) vs RR (ms);
@@ -340,6 +387,8 @@ def prism_tables(res: ComparisonResult, prefix: str = ""
     out: "list[tuple[str, pd.DataFrame, Any, bool]]" = []
     table = comparison_frame(res).set_index("Metric")[tags]
     out.append((f"{prefix}Comparison", table, 0, True))
+    if res.pairs:
+        out.append((f"{prefix}{DELTA_TITLE}", delta_frame(res).set_index("Metric"), 0, True))
     blocks = {}
     for tag, s in zip(tags, res.segs):
         blocks[tag] = pd.Series(np.asarray((s.get("blocks") or {}).get("hr_mean", []),

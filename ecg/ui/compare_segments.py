@@ -2220,11 +2220,12 @@ class CompareSegmentsMixin:
                  "The metric table as tab-separated text: paste it into Excel or Prism"),
                 ("Prism…", _export_prism, "accent",
                  "GraphPad Prism: the metric table, one table per metric (a column per "
-                 "segment; per pair in Pairs mode), the HR block means, the RR series and "
+                 "segment; per pair in Pairs mode), the Δ % of the main measures (one "
+                 "table, then one per metric), the HR block means, the RR series and "
                  "the Poincaré pairs; the windows and quality in the project notes."),
                 ("Excel…", _export_excel, "accent",
                  "Workbook: Comparison (Δ % against the reference chosen above the table), "
-                 "Quality, Summary, "
+                 "Δ % (the main measures, one column per comparison), Quality, Summary, "
                  "Blocks, then the RR series and Poincaré pairs of each segment. "
                  "Choose .csv for the metric table only.")):
             b = ctk.CTkButton(res_hdr, text=text, width=84, command=cmd, state="disabled",

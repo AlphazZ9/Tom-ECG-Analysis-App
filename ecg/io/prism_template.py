@@ -330,13 +330,45 @@ def result_tables(res: Any, layout: str = "auto") -> "list[tuple[str, pd.DataFra
     return _unique_titles(out)
 
 
+def delta_tables(res: Any, index: "Optional[pd.Index]" = None
+                 ) -> "list[tuple[str, pd.DataFrame]]":
+    """The Δ % of the main measures of one comparison, a table per metric:
+    "Δ % SDNN", one row (the recording), one column per compared pair
+    ("Post vs Pre"). The titles carry no segment label, so that one template
+    serves every protocol."""
+    from ecg.io.segment_export import DELTA_PREFIX, delta_pct, main_metrics, pair_names
+    if not res.pairs:
+        return []
+    if index is None:
+        index = pd.Index([_result_subject(res)], name="subject")
+    cols = _unique([_clean(c) for c in pair_names(res)],
+                   [f"{k + 1} vs {j + 1}" for j, k in res.pairs])
+
+    def val(seg: dict, key: str) -> float:
+        try:
+            return float(seg.get(key))
+        except (TypeError, ValueError):
+            return math.nan
+    out = []
+    for key, label, _unit in main_metrics(res):
+        data = {}
+        for c, (j, k) in zip(cols, res.pairs):
+            d = delta_pct(val(res.segs[j], key), val(res.segs[k], key))
+            data[c] = [d if math.isfinite(d) else math.nan]
+        out.append((f"{DELTA_PREFIX}{_clean(label)}", pd.DataFrame(data, index=index)))
+    return out
+
+
 def recording_tables(res: Any, layout: str = "auto") -> "list[tuple]":
     """Everything the Prism export of one comparison holds: the comparison
-    table, the per-metric tables (result_tables), then the HR block means,
+    table and the Δ % of its main measures, the per-metric tables
+    (result_tables) and their Δ % (delta_tables), then the HR block means,
     the RR series and the Poincaré pairs (segment_export.prism_tables)."""
     from ecg.io.segment_export import prism_tables
     old = [(name, df, (x or None)) for name, df, x, _rows in prism_tables(res)]
-    return _unique_titles(old[:1] + list(result_tables(res, layout)) + old[1:])
+    head = [t for t in old if _norm(t[0]) in _EXTRA_TITLES[:2]]
+    rest = [t for t in old if t not in head]
+    return _unique_titles(head + list(result_tables(res, layout)) + delta_tables(res) + rest)
 
 
 def metric_tables(source: Any, layout: str = "auto", **kw: Any) -> "list[tuple]":
@@ -884,7 +916,9 @@ def _clear_table(sub: str, nl: str) -> str:
 
 
 # Titles of a recording's extra tables (segment_export.prism_tables).
-_EXTRA_TITLES = ("comparison", "hr block means (bpm)")
+_EXTRA_TITLES = ("comparison", "δ % (main metrics)", "hr block means (bpm)")
+# The Δ % of a recording's main measures (delta_tables): "Δ % SDNN".
+_DELTA_PREFIX = "δ % "
 _EXTRA_XY_PREFIXES = ("rr ", "poincaré ")
 
 
@@ -899,7 +933,7 @@ def _is_ours(title: str, head: str, keys: "set[str]") -> bool:
     n = _norm(title)
     if not n:
         return False
-    if _metric_key(title) in keys or n in _EXTRA_TITLES:
+    if _metric_key(title) in keys or n in _EXTRA_TITLES or n.startswith(_DELTA_PREFIX):
         return True
     xy = re.search(r'\bTableType\s*=\s*"XY"', head) is not None
     return xy and n.startswith(_EXTRA_XY_PREFIXES)

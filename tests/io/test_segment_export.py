@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from ecg.core.analysis import compare_segments, compute_segment_stats
-from ecg.core.segment_plan import quality_flags
+from ecg.core.segment_plan import PAIRWISE, quality_flags, reference_comparators
 from ecg.io import segment_export as se
 
 FS = 1000.0
@@ -45,6 +45,52 @@ def test_comparison_frame_has_each_segment_and_its_delta_to_the_first():
     assert se.delta_pct(0.0, 5.0) != se.delta_pct(0.0, 5.0)        # NaN on a zero reference
 
 
+def test_delta_frame_has_the_main_measures_per_pair():
+    res = _result(3)
+    df = se.delta_frame(res)
+    # Beats is a count, not a main measure; no unit: these are percentages.
+    assert list(df.columns) == ["Metric", "After vs Before", "Late vs Before"]
+    assert list(df["Metric"]) == ["Mean HR", "Poincaré SD1", "LF/HF"]
+    full = se.comparison_frame(res).set_index("Metric")
+    got = df.set_index("Metric")
+    assert got.loc["Mean HR", "Late vs Before"] == pytest.approx(
+        full.loc["Mean HR (bpm)", "Δ% Before→Late"])
+
+
+def test_delta_frame_follows_the_comparators():
+    res = _result(3)
+    res.comparators = reference_comparators(3, PAIRWISE)
+    assert list(se.delta_frame(res).columns) == ["Metric", "After vs Before", "Late vs After"]
+
+
+def test_one_segment_has_no_delta_sheet_or_table(tmp_path):
+    res = _result(1)
+    assert se.delta_frame(res).shape[1] == 1
+    path = tmp_path / "one.xlsx"
+    se.write_xlsx(res, str(path))
+    assert "Δ %" not in pd.read_excel(path, sheet_name=None)
+    assert se.DELTA_TITLE not in [t[0] for t in se.prism_tables(res)]
+
+
+def test_prism_delta_tables(tmp_path):
+    from ecg.io.prism_template import read_tables, recording_tables
+    res = _result(3)
+    specs = {t[0]: t for t in recording_tables(res)}
+    titles = list(specs)
+    assert titles[:2] == ["Comparison", se.DELTA_TITLE]
+    summary = specs[se.DELTA_TITLE][1]
+    assert list(summary.index) == ["Mean HR", "Poincaré SD1", "LF/HF"]
+    hr = specs["Δ % Mean HR"][1]
+    assert list(hr.index) == ["M1"] and list(hr.columns) == ["After vs Before", "Late vs Before"]
+    assert hr.iloc[0, 1] == pytest.approx(summary.loc["Mean HR", "Late vs Before"])
+    # After the metric tables, before the RR series.
+    assert titles.index("Δ % Mean HR") > titles.index("LF/HF")
+    assert titles.index("Δ % LF/HF") < titles.index("HR block means (bpm)")
+    path = tmp_path / "d.pzfx"
+    se.write_pzfx(res, str(path))
+    assert {"Δ % (main metrics)", "Δ % Mean HR", "Δ % LF/HF"} <= set(read_tables(str(path)))
+
+
 def test_tsv_is_the_same_table():
     res = _result()
     lines = se.comparison_tsv(res).split("\n")
@@ -59,7 +105,7 @@ def test_xlsx_holds_every_sheet_and_the_summary(tmp_path):
     path = tmp_path / "cmp.xlsx"
     se.write_xlsx(res, str(path), exported_at="2026-11-06 12:00")
     book = pd.read_excel(path, sheet_name=None)
-    assert list(book)[:4] == ["Comparison", "Quality", "Summary", "Blocks"]
+    assert list(book)[:5] == ["Comparison", "Δ %", "Quality", "Summary", "Blocks"]
     assert {"RR Before", "RR Late", "Poincaré After"} <= set(book)
     summary = dict(zip(book["Summary"]["Item"], book["Summary"]["Value"]))
     assert summary["Template"] == "Before / after, 5 min" and summary["Reference"] == "Before"
@@ -89,7 +135,7 @@ def test_added_to_the_main_workbook_without_clashing():
     wb.active.title = "Seg Comparison"                        # a name already taken
     n = se.add_sheets(wb, _result(), exported_at="x")
     titles = [ws.title for ws in wb.worksheets]
-    assert n == 4 + 2 + 2 and len(set(t.lower() for t in titles)) == len(titles)
+    assert n == 5 + 2 + 2 and len(set(t.lower() for t in titles)) == len(titles)
     ws = wb[titles[1]]                                        # the comparison, renamed
     # The Excel sheet only has a Family column after Metric (CSV / Prism: not).
     assert [c.value for c in ws[1]][:4] == ["Metric", "Family", "Before", "After"]
@@ -106,7 +152,8 @@ def test_prism_file_reads_back(tmp_path):
     tables = pzfx.read_pzfx(str(path))
     names = list(tables) if isinstance(tables, dict) else None
     from ecg.io.prism_template import recording_tables
-    assert n == len(recording_tables(res)) == len(se.prism_tables(res)) + len(METRICS)
+    # + the Δ % of the main measures (Mean HR, SD1, LF/HF; not Beats)
+    assert n == len(recording_tables(res)) == len(se.prism_tables(res)) + len(METRICS) + 3
     if names is not None:
         assert "Comparison" in names and "HR block means (bpm)" in names
         assert "RR Late" in names and "Poincaré Before" in names
