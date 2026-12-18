@@ -229,7 +229,7 @@ QT_NOT_REPORTED_TEXT: str = (
 # plot and export while QT_REPORTED is False. RR_ensemble_ms is the RR the
 # QTc of a rolling-median row was corrected with.
 QT_COLUMNS: "tuple[str, ...]" = ("QT_ms", "QTc_ms", "T_peak_s", "T_peak_ms", "T_offset_s",
-                                 "T_offset_ms", "RR_ensemble_ms", "RR_prev_ms")
+                                 "T_offset_ms", "RR_ensemble_ms", "RR_prev_ms", "T_amp")
 
 
 def reported_interval_columns(columns) -> "list[str]":

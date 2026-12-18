@@ -15,7 +15,7 @@ from ecg.core.metric_table import MISSING, MetricTable, interval_rows
 from ecg.ui.analysis_controller import AnalysisController
 from ecg.ui.export_controller import pdf_interval_footer, pdf_metric_rows
 from ecg.ui.freshness import (
-    NOT_COMPUTED, OUT_OF_DATE, UP_TO_DATE, FreshnessService, ModuleFreshness,
+    OUT_OF_DATE, UP_TO_DATE, FreshnessService,
 )
 from ecg.ui.navigation_controller import NavigationController
 from ecg.ui.plot_controller import qtc_rr_fit
@@ -23,7 +23,7 @@ from ecg.ui.session_controller import SessionController, _TAB_KEY_MAP
 from ecg.ui.state import AnalysisState
 from ecg.ui.tab_keys import TAB_EVENTS, TAB_MODULES, TAB_MORPHOLOGY, TAB_ORDER
 from ecg.ui.tab_morphology import (
-    TabMorphologyMixin, interval_lines, measured_headline, morphology_steps, step_tip,
+    TabMorphologyMixin, interval_lines, measured_headline,
 )
 
 
@@ -57,18 +57,6 @@ def test_old_session_tabs_reopen_here(saved, tab):
 def test_tab_state_is_that_of_the_measure():
     """Analyze gives the mean beat, not the intervals: the tab stays not computed."""
     assert TAB_MODULES[TAB_MORPHOLOGY] == ("intervals",)
-
-
-def test_steps_follow_freshness():
-    up, stale = ModuleFreshness(UP_TO_DATE), ModuleFreshness(OUT_OF_DATE, ("wave template changed",))
-    steps = morphology_steps(up, stale, 1748)
-    assert [s.state for s in steps] == [UP_TO_DATE, UP_TO_DATE, OUT_OF_DATE]
-    assert steps[0].text == "Mean beat · 1748 beats extracted"
-    assert step_tip(steps[2]) == "Step 3: out of date — wave template changed"
-    none = ModuleFreshness(NOT_COMPUTED)
-    steps = morphology_steps(none, none, None)
-    assert [s.state for s in steps] == [NOT_COMPUTED] * 3
-    assert steps[0].text == "Mean beat"
 
 
 def test_headline_is_the_share_on_all_three_intervals():

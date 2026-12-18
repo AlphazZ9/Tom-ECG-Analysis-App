@@ -23,6 +23,8 @@
    "N_beats": 700.0,
    "N_excluded": 0.0,
    "N_valid": 699.0,
+   "PR_median": 41.8,
+   "QRS_median": 12.45,
    "RMSSD": 2.41,
    "SDNN": 3.09,
    "pNN6": 0.0
@@ -894,6 +896,12 @@
    "state": "up to date",
    "value": 0.0
   },
+  "intervals.J_amp": {
+   "basis_n": 1397,
+   "basis_total": 1400,
+   "state": "up to date",
+   "value": 0.9304413707374213
+  },
   "intervals.PR_ms": {
    "basis_n": 1392,
    "basis_total": 1400,
@@ -918,6 +926,12 @@
    "state": "up to date",
    "value": 0.9119909956989133
   },
+  "intervals.P_amp": {
+   "basis_n": 1397,
+   "basis_total": 1400,
+   "state": "up to date",
+   "value": 0.6109581253309222
+  },
   "intervals.QRS_ms": {
    "basis_n": 1397,
    "basis_total": 1400,
@@ -941,6 +955,18 @@
    "basis_total": 1400,
    "state": "up to date",
    "value": 0.09731787001137845
+  },
+  "intervals.R_amp": {
+   "basis_n": 1397,
+   "basis_total": 1400,
+   "state": "up to date",
+   "value": 4.979739163109722
+  },
+  "intervals.S_amp": {
+   "basis_n": 1397,
+   "basis_total": 1400,
+   "state": "up to date",
+   "value": -2.2130854871379277
   },
   "intervals.beats_measured": {
    "basis_n": 1392,

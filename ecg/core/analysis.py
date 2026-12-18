@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 import warnings
-from typing import Any, Callable, Iterable, Mapping, Optional, cast
+from typing import Any, Callable, Iterable, Mapping, Optional, Sequence, cast
 
 import numpy as np
 import pandas as pd
@@ -3047,6 +3047,9 @@ def interval_disclosure_rows(intervals: "Optional[pd.DataFrame]") -> "list[tuple
         return []
     rows = [("Interval definitions", interval_definitions_text(intervals)),
             ("Delineation", ensemble_disclosure(intervals))]
+    sig_text = intervals.attrs.get("delineation_signal")
+    if sig_text:
+        rows.append(("Delineated on", str(sig_text)))
     n_ens = ensemble_beats_used(intervals)
     if not MODELS_QT_REPORTED():
         rows.append(("QT / QTc", QT_NOT_REPORTED_TEXT))
@@ -3132,6 +3135,47 @@ def recompute_qtc_column(intervals: "pd.DataFrame", formula: str) -> "pd.DataFra
     return out
 
 
+AMPLITUDE_BASE_MS: "tuple[float, float]" = (4.0, 1.0)   # PR baseline: QRS onset - 4 .. - 1 ms
+
+
+def wave_amplitudes(cleaned: "np.ndarray", fs: float, r_pos: "np.ndarray",
+                    qrs_on: "np.ndarray", peaks: "dict[str, np.ndarray]",
+                    scale: float = 1.0, n_smooth: int = 1) -> "dict[str, np.ndarray]":
+    """Amplitude of R and of each wave in *peaks* (sample positions, NaN when
+    not found) from the PR baseline: the median of *cleaned* between 4 and
+    1 ms before the row's QRS onset, times *scale* (back to the recording's
+    units). With *n_smooth* > 1 (rolling-median rows), each amplitude is the
+    median of the N rows around it, as the row's landmarks come from the
+    median of N beats: a single beat's P is at noise level. NaN where the
+    QRS onset or the wave is missing."""
+    n = len(r_pos)
+    x = np.asarray(cleaned, dtype=float)
+    lo_ms, hi_ms = AMPLITUDE_BASE_MS
+    base = np.full(n, np.nan)
+    for i in range(n):
+        if np.isfinite(qrs_on[i]):
+            a = int(round(qrs_on[i] - lo_ms / 1000.0 * fs))
+            b = int(round(qrs_on[i] - hi_ms / 1000.0 * fs)) + 1
+            if 0 <= a < b <= len(x):
+                base[i] = float(np.median(x[a:b]))
+
+    def _at(pos: "np.ndarray") -> "np.ndarray":
+        out = np.full(n, np.nan)
+        ok = np.isfinite(pos) & np.isfinite(base)
+        idx = np.clip(np.round(pos[ok]).astype(np.int64), 0, len(x) - 1)
+        out[ok] = (x[idx] - base[ok]) * float(scale)
+        return out
+
+    res = {"R_amp": _at(np.asarray(r_pos, dtype=float))}
+    res.update({k: _at(np.asarray(v, dtype=float)) for k, v in peaks.items()})
+    if n_smooth > 1:
+        res = {k: pd.Series(v).rolling(n_smooth, center=True,
+                                       min_periods=max(1, n_smooth // 4)).median()
+               .to_numpy(dtype=float) * np.where(np.isfinite(v), 1.0, np.nan)
+               for k, v in res.items()}
+    return res
+
+
 def analyse_intervals(
     cleaned:           "np.ndarray",
     rpeaks:            "np.ndarray",
@@ -3147,6 +3191,7 @@ def analyse_intervals(
     rr_min_ms:         float = MouseECG.RR_MIN_MS,
     rr_max_ms:         float = MouseECG.RR_MAX_MS,
     ensemble_beats:    int = 1,
+    amplitude_scale:   float = 1.0,
 ) -> "pd.DataFrame":
     """Template-guided per-beat ECG interval delineation.  No NeuroKit2.
 
@@ -3174,6 +3219,9 @@ def analyse_intervals(
         interval is valid under the defaults). ``RR_ms`` -- hence QTc -- is
         NaN outside them; a neighbour closer than *rr_min_ms* does not size
         the beat window (``beat_window_sides``).
+    amplitude_scale : factor from *cleaned* back to the recording's units
+        (its normalisation SD): the wave amplitudes (``P_amp``, ``R_amp``,
+        ``S_amp``, ``J_amp``, ``T_amp``, ``wave_amplitudes``) are in those units.
     ensemble_beats : N. 0 or 1 delineates each beat on itself. Above 1 each row
         is delineated on the sample-wise median of N neighbouring beats centred
         on it and aligned on R (each neighbour within its own beat window), with
@@ -3460,6 +3508,14 @@ def analyse_intervals(
     log.info("analyse_intervals: %d beats, %d complete (%.0f%%)",
              n, n_complete, 100.0 * n_complete / max(n, 1))
 
+    # ── Wave amplitudes (recording units, from the PR baseline) ──────────
+    amps = wave_amplitudes(cleaned, fs, r_pos_n, qrs_on_n,
+                           {"P_amp": p_peak_n, "S_amp": s_peak_n, "J_amp": j_peak_n,
+                            "T_amp": t_peak_n}, amplitude_scale,
+                           n_ens if ens_on else 1)
+    for col, v in amps.items():
+        df[col] = v
+
     # ── Template used (disclosed in exports, kept in sessions) ───────────
     # The template is NOT updated or saved from this run: a recording's
     # intervals depend only on that recording and the template chosen for
@@ -3518,6 +3574,66 @@ def analyse_intervals(
 
     _prog(100, f"Done — {n_complete}/{n} complete beats")
     return df
+
+
+# ── Intervals for the exports: a per-minute summary and the sheet split ──
+
+INTERVAL_BIN_S: float = 60.0
+# The interval-frame columns of the ECG_Intervals sheet (the values); the
+# wave positions go to an ECG_Landmarks sheet of their own.
+_INTERVAL_VALUE_COLUMNS: "tuple[str, ...]" = (
+    "beat_idx", "R_peak_s", "RR_ms", "PR_ms", "QRS_ms", "QT_ms", "QTc_ms",
+    "RR_ensemble_ms", "ensemble_n", "P_duration_ms",
+    "P_amp", "R_amp", "S_amp", "J_amp", "T_amp")
+
+
+def interval_sheet_frames(intervals: "Optional[pd.DataFrame]"
+                          ) -> "tuple[Optional[pd.DataFrame], Optional[pd.DataFrame]]":
+    """(values, landmarks) of an interval frame for the workbook: one row per
+    beat (or rolling-median row) with its intervals, and the times of its
+    waves (``_s`` from the recording start, ``_ms`` from R) with ``beat_idx``
+    and ``R_peak_s`` to join them. Either None when empty."""
+    if intervals is None or intervals.empty:
+        return None, None
+    vals = [c for c in _INTERVAL_VALUE_COLUMNS if c in intervals.columns]
+    keys = [c for c in ("beat_idx", "R_peak_s") if c in intervals.columns]
+    marks = keys + [c for c in intervals.columns
+                    if c not in vals and c not in keys and c != "accepted"]
+    v = intervals[vals] if vals else None
+    m = intervals[marks] if len(marks) > len(keys) else None
+    return v, m
+
+
+def interval_bins(intervals: "Optional[pd.DataFrame]", bin_s: float = INTERVAL_BIN_S,
+                  columns: "Sequence[str]" = ("PR_ms", "QRS_ms")) -> "Optional[pd.DataFrame]":
+    """Median of each interval column per *bin_s* window of R peak time:
+    ``Time (min)`` (window start), one median column per interval and
+    ``n`` the rows with a PR there (or the first column given). One value per
+    minute is what a Prism XY graph of a recording needs: the rows
+    themselves are thousands, and rolling-median rows overlap. None without
+    measured intervals."""
+    if (intervals is None or intervals.empty or "R_peak_s" not in intervals.columns
+            or not any(c in intervals.columns for c in columns)):
+        return None
+    t = pd.to_numeric(intervals["R_peak_s"], errors="coerce").to_numpy(dtype=float)
+    ok = np.isfinite(t)
+    if not ok.any():
+        return None
+    k = np.floor(t / bin_s)
+    cols = [c for c in columns if c in intervals.columns]
+    rows = []
+    for b in np.unique(k[ok]):
+        sel = k == b
+        row = {"Time (min)": float(b * bin_s / 60.0)}
+        n = 0
+        for i, c in enumerate(cols):
+            v = pd.to_numeric(intervals.loc[sel, c], errors="coerce").dropna()
+            row[c.replace("_ms", " (ms)")] = float(v.median()) if len(v) else float("nan")
+            if i == 0:
+                n = int(len(v))
+        row["n"] = n
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 def refine_template_from_intervals(
@@ -3668,6 +3784,35 @@ def align_interval_column_to_peaks(
 #  SEGMENT COMPARISON
 # ════════════════════════════════════════════════════════════
 
+# The intervals a segment reports (key, column of the analyse_intervals frame).
+SEGMENT_INTERVAL_KEYS: "tuple[tuple[str, str], ...]" = (
+    ("pr_median", "PR_ms"), ("qrs_median", "QRS_ms"))
+
+
+def segment_interval_stats(intervals: "Optional[pd.DataFrame]", t_lo: float,
+                           t_hi: float) -> dict:
+    """Median PR and QRS (ms) of the interval rows whose R peak is in
+    [t_lo, t_hi), and ``intervals_n`` the rows with a PR there; NaN / 0
+    without measured intervals. A rolling-median row near an edge also rests
+    on beats just outside the window (its N neighbours)."""
+    out: dict = {k: float("nan") for k, _c in SEGMENT_INTERVAL_KEYS}
+    out["intervals_n"] = 0
+    if (intervals is None or getattr(intervals, "empty", True)
+            or "R_peak_s" not in intervals.columns):
+        return out
+    t = pd.to_numeric(intervals["R_peak_s"], errors="coerce").to_numpy(dtype=float)
+    inside = (t >= t_lo) & (t < t_hi)
+    for key, col in SEGMENT_INTERVAL_KEYS:
+        if col in intervals.columns:
+            v = pd.to_numeric(intervals[col], errors="coerce").to_numpy(dtype=float)[inside]
+            v = v[np.isfinite(v)]
+            if len(v):
+                out[key] = float(np.median(v))
+            if col == "PR_ms":
+                out["intervals_n"] = int(len(v))
+    return out
+
+
 def compute_segment_stats(
     signal:  np.ndarray,
     rpeaks:  np.ndarray,
@@ -3682,6 +3827,7 @@ def compute_segment_stats(
     breaks:    "Optional[np.ndarray]" = None,
     block_s:   float = MouseECG.SEGMENT_BLOCK_S,
     vlf_band:  "tuple[float, float]" = MouseECG.VLF,
+    intervals: "Optional[pd.DataFrame]" = None,
 ) -> dict:
     """Compute HRV and cardiac stats for a time window [t_lo, t_hi] seconds.
 
@@ -3707,6 +3853,9 @@ def compute_segment_stats(
               intervals spanning one are excluded (see rr_interval_series).
     block_s : length (s) of the non-overlapping blocks of ``segment_blocks``.
     vlf_band: (lo, hi) Hz VLF band.
+    intervals : the recording's ``analyse_intervals`` frame, when measured:
+              the median PR / QRS of its rows whose R peak lies in the
+              window (``segment_interval_stats``).
 
     Returns
     -------
@@ -3735,6 +3884,7 @@ def compute_segment_stats(
         "vlf":      _NAN, "lf":       _NAN, "hf":      _NAN,
         "lf_nu":    _NAN, "hf_nu":    _NAN, "lf_hf":   _NAN,
         "sd1":      _NAN, "sd2":      _NAN, "sd_ratio": _NAN,
+        **segment_interval_stats(intervals, t_lo, t_hi),
         "rpeaks_seg": np.array([], dtype=int),
         "rr_ms":      np.array([], dtype=float),
         # The Poincaré pairs (RR_n, RR_n+1): successive valid intervals only.
@@ -3819,6 +3969,7 @@ def compute_segment_stats(
         "lf_nu":    lf_nu,  "hf_nu":    hf_nu,  "lf_hf":    lf_hf_r,
         "sd1":      float(pc["sd1"]), "sd2": float(pc["sd2"]),
         "sd_ratio": float(pc["sd1_sd2"]),
+        **segment_interval_stats(intervals, t_lo, t_hi),
         "rpeaks_seg": rp,
         "rr_ms":      rr_ok,
         "pairs_x":    np.asarray(rr_a, dtype=float),

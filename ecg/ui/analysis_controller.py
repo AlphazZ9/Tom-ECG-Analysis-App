@@ -38,12 +38,13 @@ from ecg.core.analysis import (
     mean_hr_bpm, poincare_sd1_sd2,
     recompute_qtc_column, rr_bounds_label, rr_bounds_text, rr_exclusion_text,
     noise_breaks, rr_interval_series, slow_rhythm_beyond_max_rr, spectrum_segments_text,
-    successive_valid_pairs,
+    segment_interval_stats, successive_valid_pairs,
     dfa_seconds_estimate, window_dfa,
 )
 from ecg.core.autonomic import COV_METHODS, METHOD_NOTES, compute_autonomic_indices
-from ecg.core.filtering import break_line_at_gaps
-from ecg.core.metric_table import MISSING, format_metric
+from ecg.core.filtering import break_line_at_gaps, delineation_scale, delineation_signal
+from ecg.core.metric_table import (MISSING, artifact_rows_text, format_metric,
+                                    intervals_artifact_rows)
 from ecg.core.spwvd import spwvd_lf_hf
 from ecg.core.wave_template import WaveTemplate
 from ecg.io.session import session_exists
@@ -2606,23 +2607,30 @@ class AnalysisController:
         n_ok    = int((~ivl[interval_cols].isna().any(axis=1)).sum()) if interval_cols else 0  # type: ignore[arg-type]
         n_total = len(ivl)
         pct     = 100.0 * n_ok / n_total if n_total else 0.0
+        n_art   = intervals_artifact_rows(ivl)
+        readable = n_total - n_art
+        pct_read = 100.0 * n_ok / readable if readable > 0 else 0.0
         # Graded by completion ratio, not "any beat succeeded" -- a
         # measurement drawn from a small, possibly-biased subset (wave
         # delineation tends to fail on exactly the abnormal beats) is a
         # very different result from a near-complete one, and both used
         # to render identically as plain green.
-        if pct >= 90:
+        # (of the rows that could be read: artifact rows, often the breaths,
+        # are left out on purpose, not failures).
+        if pct_read >= 90:
             note_color = GREEN
-        elif pct >= 50:
+        elif pct_read >= 50:
             note_color = ORANGE
         else:
             note_color = RED
         tmpl_note = f"  ·  template: {provenance}" if provenance else ""
         note = f"  {n_ok}/{n_total} beats measured ({pct:.0f}%){tmpl_note}"
-        if n_ok < n_total:
+        if n_art:
+            note += f"  — {artifact_rows_text(n_art)}"
+        if n_ok < readable:
             remedy = ("check template / filters" if n_ok == 0
                       else "try Permissive Bounds or adjust Landmarks")
-            note += f"  — {n_total - n_ok} outside bounds: {remedy}"
+            note += f"  — {readable - n_ok} outside bounds: {remedy}"
         return note, note_color, n_ok, n_total
 
     def _intervals_status(self, ivl: "pd.DataFrame | None") -> "tuple[str, str]":
@@ -2647,7 +2655,13 @@ class AnalysisController:
             messagebox.showwarning("Not ready", "Not enough peaks in the analysis window.")
             return
         fs  = self.app.signal.fs
-        sig = self.app.signal.filtered
+        # Landmarks on a signal that keeps the waves' shape: the detection
+        # filters (when on) reshape them (filtering.delineation_signal).
+        sig, delin_text = delineation_signal(
+            self.app.signal.raw, self.app.signal.filtered, fs,
+            bool(self.app.signal.no_filter_mode), rp,
+            notch_on=bool((self.app.signal.prepare_params or {}).get("notch", False)))
+        amp_scale = delineation_scale(self.app.signal.raw, sig, rp)
         # Recompute rr_ms from the windowed rp — do NOT use self.app.analysis.results["rr_ms"]
         # which came from a potentially different window in Core Analysis.
         rr  = np.diff(rp).astype(float) / fs * 1000
@@ -2677,13 +2691,16 @@ class AnalysisController:
             def _prog(p: int, m: str) -> None:
                 self.app.after(0, lambda pp=p, mm=m: self.app._set_progress(pp, mm))
 
-            return analyse_intervals(sig, rp, fs, rr,
-                                     progress_cb=_prog,
-                                     wave_template=wt_for_worker,
-                                     permissive_bounds=permissive_for_worker,
-                                     qtc_formula=qtc_formula_for_worker,
-                                     rr_min_ms=rr_lo, rr_max_ms=rr_hi,
-                                     ensemble_beats=ensemble_for_worker)
+            df = analyse_intervals(sig, rp, fs, rr,
+                                   progress_cb=_prog,
+                                   wave_template=wt_for_worker,
+                                   permissive_bounds=permissive_for_worker,
+                                   qtc_formula=qtc_formula_for_worker,
+                                   rr_min_ms=rr_lo, rr_max_ms=rr_hi,
+                                   ensemble_beats=ensemble_for_worker,
+                                   amplitude_scale=amp_scale)
+            df.attrs["delineation_signal"] = delin_text
+            return df
 
         def _done(df: "pd.DataFrame") -> None:
             if self.app.analysis.results is None or getattr(self.app, "_generation", 0) != _gen:
@@ -2696,6 +2713,7 @@ class AnalysisController:
             self.app.analysis.results["intervals"] = df
             self._stamp_basis("intervals", basis)
             self.note_intervals_measured(df)
+            self._refresh_interval_consumers()
 
             lbl_tmpl = getattr(self.app, "lbl_template_info", None)
             if lbl_tmpl is not None:
@@ -2716,6 +2734,18 @@ class AnalysisController:
                     f"Interval delineation done — {n_ok}/{n_total} beats", note_color))
 
         self.app._start_async_result(self.app.btn_run_ivl, "Delineating…", _worker, _done)  # type: ignore[arg-type]
+
+    def _refresh_interval_consumers(self) -> None:
+        """New intervals: the results that carry their PR / QRS were computed
+        without them (or from older ones). The event-locked result is marked
+        stale, the epochs (cheap) are computed again, and the Compare
+        segments run drops out of the exports until it is run again
+        (_current_comparison). Main thread only."""
+        a = self.app.analysis
+        if getattr(a, "event_locked", None) is not None:
+            self._invalidate_event_locked("intervals")
+        if (a.windowed_view or {}).get("epochs"):
+            self._when_idle(self.app._compute_epochs)
 
     def refresh_epoch_feasibility(self) -> None:
         """Proactively warn if the current Epoch (s) value can't fit the
@@ -2836,6 +2866,12 @@ class AnalysisController:
                     text_color=ORANGE)
             return
 
+        # PR / QRS per epoch once the intervals are measured (read here, on
+        # the main thread).
+        ivl_ep = (self.app.analysis.results or {}).get("intervals")
+        if ivl_ep is not None and ("PR_ms" not in getattr(ivl_ep, "columns", ())):
+            ivl_ep = None
+
         def _worker():
             """Runs on background thread — no Tkinter access allowed."""
             rows = []
@@ -2899,6 +2935,12 @@ class AnalysisController:
                     row.update(LF_nu=round(lf_nu, 1) if np.isfinite(lf_nu) else np.nan,
                                HF_nu=round(hf_nu, 1) if np.isfinite(hf_nu) else np.nan,
                                LF_HF=round(lf_hf, 3) if np.isfinite(lf_hf) else np.nan)
+                if ivl_ep is not None:
+                    st = segment_interval_stats(ivl_ep, t0, t1)
+                    row.update(PR_median=round(st["pr_median"], 1)
+                               if np.isfinite(st["pr_median"]) else np.nan,
+                               QRS_median=round(st["qrs_median"], 1)
+                               if np.isfinite(st["qrs_median"]) else np.nan)
                 rows.append({k: v for k, v in row.items()
                              if k not in self.EPOCH_OPTIONAL or k in extra})
                 # Progress via after() — safe cross-thread call, throttled to every 5%
@@ -2979,6 +3021,11 @@ class AnalysisController:
         }
         panels = [specs[m] for m in (view.get("active") or self.EPOCH_BASE_METRICS)
                   if m in specs and specs[m][0] in df.columns]
+        # PR / QRS: there whenever the intervals were measured when the
+        # epochs were computed.
+        panels += [p for p in (("PR_median", "PR (ms)", CHART["GREEN_DARK"], "PR per Epoch"),
+                               ("QRS_median", "QRS (ms)", CHART["BLUE_DARK"], "QRS per Epoch"))
+                   if p[0] in df.columns and df[p[0]].notna().any()]
         self.app._slots["epochs"].update(lambda fig: draw_windowed_panels(
             fig, t_mid, df, panels, low_n, step * 1.5, list(self.app.analysis.annotations)))
         table_text = df.to_string(index=False) + old_note

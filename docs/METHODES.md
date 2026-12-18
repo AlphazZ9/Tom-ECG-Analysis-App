@@ -438,12 +438,12 @@ est devenu Sliding, *Beat Template* et *Intervals* sont Morphology & Intervals,
 - **Template d'onde par enregistrement.** Les fenêtres de recherche des
   repères utilisées pour un enregistrement sont son propre template : le
   template par défaut enregistré (ou les valeurs souris intégrées) tant que
-  vous ne le modifiez pas dans **Landmarks** (onglet Beat Template) —
-  auto-calibré sur le battement moyen, affiné à partir de la délinéation de
-  cet enregistrement, modifié à la main ou chargé depuis un fichier.
-  **Apply to this recording** n'écrit rien sur le disque ; le template est
-  conservé dans la session de l'enregistrement. Seuls **Save as default
-  template** (ou **Save to file…**) écrivent un template, et le défaut ne
+  vous ne le modifiez pas dans **Advanced › Search windows…** (onglet
+  Morphology & Intervals) — ajusté sur le battement moyen (**Fit to this
+  beat**) ou modifié à la main. **Apply to this recording** n'écrit rien sur
+  le disque ; le template est conservé dans la session de l'enregistrement,
+  et les intervalles déjà mesurés sont remesurés. Seul **Save as default for
+  new recordings** écrit un template, et le défaut ne
   s'applique qu'aux enregistrements ouverts ensuite. Une autre voie du même
   fichier est un autre enregistrement (souvent un autre animal) : détecter
   les pics sur une autre voie abandonne le template fait sur la précédente,
@@ -482,6 +482,23 @@ est devenu Sliding, *Beat Template* et *Intervals* sont Morphology & Intervals,
   dérivations d'un même battement), nom sous lequel les versions antérieures
   la présentaient ; l'étendue est dominée par les erreurs de délinéation,
   rapportez l'IQR.
+
+**Valeurs modifiées (début du QRS entre deux creux, 6.5) :** quand deux creux de
+profondeur voisine précèdent R (15 - STIM OPTO NA, voie BIP : −4,5 et −1,5 ms, avec une
+pointe entre les deux), l'onde Q était le plus profond des deux, si bien que le début du
+QRS sautait de 6 ms d'une ligne à l'autre (PR 34 / 40 ms, QRS 14 / 8 ms, par blocs). La
+remontée depuis Q (ou R) continue désormais à travers une déflexion plus précoce du
+complexe (au-delà du seuil de R, au moins la moitié de l'onde déjà parcourue, commençant
+moins de 8 ms avant elle et séparée par moins de 1 ms de ligne de base) : le QRS commence
+au bord de la plus précoce. Sur ce fichier, PR 34,0–34,6 ms et QRS 14,1–14,4 ms sur toutes
+les fenêtres de 2 min testées. Avec le filtrage activé, les repères sont mesurés sur le
+signal brut passé-haut à 0,5 Hz (et le coupe-bande s'il est actif), plus sur le signal
+préparé pour la détection (le nettoyage NeuroKit ajoute une moyenne mobile de 20 ms).
+
+**Amplitudes (6.5) :** P, R, S et onde J, depuis la ligne de base PR (médiane de 4 à 1 ms
+avant le début du QRS), dans les unités de l'enregistrement et la polarité du signal
+analysé ; sur une médiane glissante, médiane des N lignes autour. L'amplitude de T suit le
+QT (non rapportée). La durée de P n'est pas mesurée (pas de fin de P validée).
 
 ### Événements anormaux (classification du rythme)
 

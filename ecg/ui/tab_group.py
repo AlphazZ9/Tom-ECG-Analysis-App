@@ -158,7 +158,8 @@ def session_segment_row(state: dict, results: dict, subject: str, filepath: str,
     segs, flags, notes = cmp
     name = getattr(segments, "name", "") if segments not in (None, gs.AS_SAVED) else ""
     res = SimpleNamespace(subject=subject, filepath=filepath, segs=segs,
-                          metrics=list(CompareSegmentsMixin._SEGMENT_TABLE_METRICS),
+                          metrics=list(CompareSegmentsMixin._SEGMENT_TABLE_METRICS)
+                          + list(CompareSegmentsMixin._SEGMENT_INTERVAL_METRICS),
                           template=name, flags=flags)
     line = recording_lines(None, [], None, None, comparison=res, sex=sex)[gd.SHEET_SEGMENTS]
     return line, f"{len(segs)} segment{'s' if len(segs) != 1 else ''}: {how}", notes

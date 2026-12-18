@@ -1329,12 +1329,16 @@ class DelegatesMixin:
         self._session_dirty = True     # the template is kept in the session
         self._update_session_ui(
             has_session=session_exists(self._filepath) if self._filepath else False)
-        # The mean beat shows the windows; step 3 turns out of date by itself.
-        if self._results is not None:
+        if self._results is None:
+            return
+        # Measured with the old windows: measure again with these at once
+        # (one click less, and no table left out of date).
+        if self._results.get("intervals") is not None:
+            self._set_status("Search windows applied — measuring the intervals again…", GREEN)
+            self._run_intervals()
+        else:
             self._plot_beat_template(self._results)
-        self._set_status(
-            "Wave template applied to this recording — Measure intervals "
-            "again to apply changes.", GREEN)
+            self._set_status("Search windows applied to this recording.", GREEN)
 
     # ════════════════════════════════════════════════════════
     #  CLIPBOARD / TXT SAVE

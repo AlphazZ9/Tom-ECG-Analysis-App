@@ -50,6 +50,7 @@ class EventLockedController:
         "peaks":       "  Peaks changed — compute the Autonomic mode, then event-locked, again",
         "autonomic":   "  Autonomic indices recomputed — click Compute event-locked again",
         "annotations": "  Annotations changed — click Compute event-locked again",
+        "intervals":   "  Intervals measured — click Compute event-locked again for PR / QRS",
     }
 
     def __init__(self, app: "ECGApp") -> None:
@@ -149,7 +150,7 @@ class EventLockedController:
         """Drop the event-locked result (and its table) and blank the panel
         -- via AnalysisController._invalidate_event_locked whenever the
         Autonomic result goes, and when the annotations it was locked to
-        change. *reason* "peaks", "autonomic" or "annotations" says why a
+        change. *reason* "peaks", "autonomic", "annotations" or "intervals" says why a
         result went stale; None shows the idle hint. Main thread only."""
         a = self.app.analysis
         # From the state, not the slot: _reset_result_plots() may already
@@ -274,7 +275,8 @@ class EventLockedController:
             el = compute_event_locked(res, events, p["pre_s"], p["post_s"],
                                       spwvd=a.autonomic_spwvd, label_filter=p["label"],
                                       other_onsets=other_annotation_onsets(a.annotations,
-                                                                           events))
+                                                                           events),
+                                      intervals=(a.results or {}).get("intervals"))
         except ValueError as exc:
             self._fail(str(exc))
             return

@@ -633,6 +633,12 @@ class CompareSegmentsMixin:
         ("sd2",           "Poincaré SD2",               "ms"),
         ("sd_ratio",      "SD1/SD2",                    ""),
     ]
+    # Shown once the recording's intervals are measured (Morphology &
+    # Intervals): median of the rows whose R peak is in the segment.
+    _SEGMENT_INTERVAL_METRICS: "list[tuple[str, str, str]]" = [
+        ("pr_median",     "PR (median)",                "ms"),
+        ("qrs_median",    "QRS (median)",               "ms"),
+    ]
 
     def _open_compare_segments(self: ECGApp) -> None:
         """Show the Compare Segments tab (Ctrl+M, Time course > Autonomic)."""
@@ -669,7 +675,13 @@ class CompareSegmentsMixin:
         if res is None:
             return None
         basis = getattr(self.analysis, "last_comparison_basis", None)
-        return res if basis is not None and basis == self._compare_signature() else None
+        if basis is None or basis != self._compare_signature():
+            return None
+        # Intervals measured since: the run lacks their PR / QRS.
+        ivl = (getattr(self.analysis, "results", None) or {}).get("intervals")
+        if ivl is not getattr(self.analysis, "last_comparison_intervals", None):
+            return None
+        return res
 
     def _refresh_compare_tab(self: ECGApp) -> None:
         """Build the tab's content for the current recording, unless it is
@@ -1483,9 +1495,13 @@ class CompareSegmentsMixin:
             carry them (breaths found on the Breathing tab)."""
             from ecg.experimental.breath_hr import COUPLING_METRICS
             from ecg.experimental.respiration import BREATH_METRICS
+            out = list(_METRICS)
+            if any(np.isfinite(s_.get("pr_median", np.nan))
+                   or np.isfinite(s_.get("qrs_median", np.nan)) for s_ in segs):
+                out += list(self._SEGMENT_INTERVAL_METRICS)
             if any("br_n" in s_ for s_ in segs):
-                return _METRICS + list(BREATH_METRICS) + list(COUPLING_METRICS)
-            return list(_METRICS)
+                out += list(BREATH_METRICS) + list(COUPLING_METRICS)
+            return out
 
         def _add_breathing(segs: "list[dict]") -> bool:
             """Each segment's breathing metrics, from the breaths of the
@@ -1863,6 +1879,8 @@ class CompareSegmentsMixin:
             # the beats removed by artifact correction (excluded spans).
             rr_lo, rr_hi = self.analysis_ctrl.hrv_rr_bounds()
             seg_breaks   = self.analysis_ctrl.hrv_breaks(rp)
+            seg_ivl      = (getattr(self.analysis, "results", None) or {}).get("intervals")
+            _state["ivl"] = seg_ivl     # what the run read (_current_comparison)
             import threading as _th
 
             def _worker():
@@ -1870,7 +1888,8 @@ class CompareSegmentsMixin:
                     from ecg.core.analysis import compute_segment_stats
                     seg_kw = dict(lf_band=lf, hf_band=hf, vlf_band=vlf,
                                   rr_min_ms=rr_lo, rr_max_ms=rr_hi,
-                                  breaks=seg_breaks, block_s=block_s)
+                                  breaks=seg_breaks, block_s=block_s,
+                                  intervals=seg_ivl)
                     segs = [compute_segment_stats(sig, rp, fs, lo, hi, lbl, **seg_kw)
                             for lbl, lo, hi in windows]
                 except Exception as exc:
@@ -1936,6 +1955,7 @@ class CompareSegmentsMixin:
             # built for, not the app's now (peaks may have been edited
             # on another tab while the worker ran).
             self.analysis.last_comparison_basis = built_for
+            self.analysis.last_comparison_intervals = _state.get("ivl")
             self.analysis.last_comparison_run = run_spec
             for b, kind in _export_btns:
                 self._set_btn_enabled(b, True, kind)
@@ -2251,6 +2271,7 @@ class CompareSegmentsMixin:
             if (res_ is not None and getattr(res_, "segs", None)
                     and getattr(self.analysis, "last_comparison_basis", None) == built_for
                     and getattr(self.analysis, "last_comparison_run", None) == run):
+                _state["ivl"] = getattr(self.analysis, "last_comparison_intervals", None)
                 _on_done(res_.segs, [tuple(r) for r in run["rows"]], run["block_s"])
             else:
                 _run_compare(run)

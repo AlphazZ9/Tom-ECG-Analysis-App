@@ -251,6 +251,24 @@ def intervals_measured(ivl: "Optional[pd.DataFrame]") -> "tuple[int, int]":
     return n_ok, len(ivl)
 
 
+def intervals_artifact_rows(ivl: "Optional[pd.DataFrame]") -> int:
+    """Rows of a rolling-median frame left empty because their beat is an
+    artifact (``ensemble_n`` 0: noise burst, movement, very often a breath
+    of an anaesthetised mouse): no landmark was searched on them, so they
+    are not a delineation failure. 0 for a per-beat frame."""
+    if ivl is None or ivl.empty or "ensemble_n" not in ivl.columns:
+        return 0
+    return int((pd.to_numeric(ivl["ensemble_n"], errors="coerce") == 0).sum())
+
+
+def artifact_rows_text(n_art: int) -> str:
+    """'109 rows left out as artifacts (often breaths)', or ''."""
+    if n_art <= 0:
+        return ""
+    return (f"{n_art} row{'s' if n_art != 1 else ''} left out as artifacts "
+            "(noise or movement, often on breaths)")
+
+
 # ── sections ─────────────────────────────────────────────────────────────
 
 def _rr_basis(n: "Optional[int]", total: "Optional[int]") -> str:
@@ -421,6 +439,18 @@ def interval_rows(ivl: "Optional[pd.DataFrame]") -> "list[MetricRow]":
                                   f"{label} {name.upper()} {across}",
                                   float(np.percentile(d, q)) if n else float("nan"), "ms", n, total,
                                   text, tier=TIER_ALL, decimals=1))
+    # Wave amplitudes from the PR baseline (analysis.wave_amplitudes), in the
+    # recording's units, as the analysed signal's polarity shows them.
+    for col, label in (("P_amp", "P amplitude"), ("R_amp", "R amplitude"),
+                       ("S_amp", "S amplitude"), ("J_amp", "J wave amplitude")):
+        if col not in ivl.columns:
+            continue
+        d = pd.to_numeric(ivl[col], errors="coerce").dropna()
+        n = int(len(d))
+        rows.append(MetricRow(f"intervals.{col}", "intervals", "Intervals", label,
+                              float(d.median()) if n else float("nan"), "signal units", n, total,
+                              f"median of {n} of {total} rows, from the PR baseline, in the "
+                              "recording's units", tier=TIER_ALL, decimals=4))
     if QT_REPORTED and "QT_ms" in ivl.columns and not smoothed:
         q = qt_beat_variability(ivl["QT_ms"].to_numpy(dtype=float))
         rows.append(MetricRow("intervals.QT_iqr", "intervals", "Intervals",
