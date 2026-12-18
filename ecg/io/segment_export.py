@@ -135,6 +135,9 @@ MAIN_DELTA_LABELS: "tuple[str, ...]" = (
 )
 DELTA_TITLE = "Δ % (main metrics)"
 DELTA_PREFIX = "Δ % "
+# The Δ % of a main measure along every segment, the reference at 0 %
+# (prism_template.course_tables): "Δ % SDNN · all segments".
+COURSE_SUFFIX = " · all segments"
 
 
 def main_metrics(res: ComparisonResult) -> "list[tuple[str, str, str]]":

@@ -1,0 +1,2 @@
+### Added
+- **Compare segments: Δ % along all the segments in the Prism export.** When every segment is compared with the same reference (Pre against Stim and Post), each main measure also gets a table "Δ % SDNN · all segments": the reference at 0 %, then the other segments in % of it, one row per recording. It draws the Pre / Stim / Post graph with the animals linked, on top of the per-comparison tables.

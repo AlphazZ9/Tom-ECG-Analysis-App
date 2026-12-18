@@ -522,12 +522,15 @@ def test_delta_tables_pairs_mode_one_column_per_pair():
     assert list(hr.columns) == ["Post 1 vs Pre 1", "Post 5 vs Pre 5"]
     assert list(hr.index) == ["M7"]
     assert hr.iloc[0, 0] == pytest.approx(100 * 10 / 480)
+    # Two references: no table along all the segments.
+    assert not [t for t, _ in pt.delta_tables(res) if t.endswith("all segments")]
 
 
 def test_delta_tables_of_a_template_are_ours():
     # Emptied when this export has none, never left with older values.
     assert pt._is_ours("Δ % SDNN", "<Table>", set())
     assert pt._is_ours("Δ % (main metrics)", "<Table>", set())
+    assert pt._is_ours("Δ % SDNN · all segments", "<Table>", set())
     assert not pt._is_ours("My SDNN", "<Table>", set())
 
 
