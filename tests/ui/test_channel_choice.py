@@ -123,13 +123,6 @@ def test_the_dialog_lists_every_channel_and_greys_out_the_empty_one():
         root.destroy()
 
 
-def test_the_preference_is_off_by_default_and_kept(tmp_path):
-    from ecg.io import channel_prefs
-    assert channel_prefs.open_most_ecg_like() is False
-    assert channel_prefs.save({"open_most_ecg_like": True})
-    assert channel_prefs.open_most_ecg_like() is True
-
-
 def _dialogs(monkeypatch):
     shown = []
     monkeypatch.setattr(channel_dialog, "ChannelChoiceDialog",
@@ -137,9 +130,7 @@ def _dialogs(monkeypatch):
     return shown
 
 
-def test_with_the_preference_the_ecg_like_channel_opens_without_asking(monkeypatch):
-    from ecg.io import channel_prefs
-    channel_prefs.save({"open_most_ecg_like": True})
+def test_the_ecg_like_channel_opens_without_asking(monkeypatch):
     shown = _dialogs(monkeypatch)
     monkeypatch.setattr(sc_mod, "list_channel_choices", lambda _p: CHOICES)
     app = _app()
@@ -148,14 +139,13 @@ def test_with_the_preference_the_ecg_like_channel_opens_without_asking(monkeypat
     ctrl.choose_channel(got.append)
     assert got == ["BIP"] and not shown
     assert "BIP opened" in ctrl._auto_channel_note
-    # Choose… still lists them all.
+    assert "Change channel" in ctrl._auto_channel_note
+    # Change channel… still lists them all.
     ctrl.choose_channel(got.append, always_ask=True)
     assert len(shown) == 1
 
 
-def test_with_the_preference_no_ecg_like_channel_still_asks(monkeypatch):
-    from ecg.io import channel_prefs
-    channel_prefs.save({"open_most_ecg_like": True})
+def test_no_ecg_like_channel_still_asks(monkeypatch):
     shown = _dialogs(monkeypatch)
     flat = [dict(c, ecg_score=0.5) for c in CHOICES]
     monkeypatch.setattr(sc_mod, "list_channel_choices", lambda _p: flat)
@@ -164,9 +154,39 @@ def test_with_the_preference_no_ecg_like_channel_still_asks(monkeypatch):
     assert got == [] and len(shown) == 1
 
 
-def test_without_the_preference_the_list_is_shown(monkeypatch):
-    shown = _dialogs(monkeypatch)
-    monkeypatch.setattr(sc_mod, "list_channel_choices", lambda _p: CHOICES)
-    got = []
-    SignalController(_app()).choose_channel(got.append)
-    assert got == [] and len(shown) == 1
+def test_the_same_window_asks_for_the_experiment():
+    from ecg.io.experiments import Experiment
+    try:
+        root = ctk.CTk()
+    except tk.TclError as exc:
+        pytest.skip(f"no display: {exc}")
+    try:
+        events = []
+        exps = [Experiment("Opto BNST", "2026-12-01"), Experiment("Pilot", "")]
+        dlg = channel_dialog.ChannelChoiceDialog(
+            root, "rec.smr", CHOICES, on_choose=lambda n: events.append(("channel", n)),
+            current="", experiments=exps,
+            on_experiment=lambda c: events.append(("experiment", c)))
+        root.update()
+        assert dlg.cb_experiment.cget("values") == (
+            ["Opto BNST (2026-12-01)", "Pilot", channel_dialog.EXP_NONE, channel_dialog.EXP_NEW])
+        dlg.cb_experiment.set("Opto BNST (2026-12-01)")
+        assert dlg.chosen_experiment() == "Opto BNST"
+        dlg.btn_load.invoke()
+        assert events == [("experiment", "Opto BNST"), ("channel", "BIP")]
+    finally:
+        root.destroy()
+
+
+def test_without_experiments_the_window_asks_only_the_channel():
+    try:
+        root = ctk.CTk()
+    except tk.TclError as exc:
+        pytest.skip(f"no display: {exc}")
+    try:
+        dlg = channel_dialog.ChannelChoiceDialog(root, "rec.smr", CHOICES,
+                                                 on_choose=lambda n: None, current="")
+        root.update()
+        assert dlg.cb_experiment is None and dlg.chosen_experiment() is None
+    finally:
+        root.destroy()

@@ -16,6 +16,8 @@ Nothing here may import from ecg.ui.
 """
 from __future__ import annotations
 
+import bisect
+
 import json
 import math
 from dataclasses import dataclass
@@ -343,7 +345,8 @@ def stim_choices(annotations: "Iterable[dict]", markers: "dict[str, Sequence[flo
     label the channel's, as Suggest from channels… writes it, and its start
     at the train's onset) is left out for that train, found by the marker
     channel in the next recording too; an annotation the user named
-    otherwise (“Stim”) stays, and the train at its start is left out."""
+    otherwise (“Stim”) stays, and the train at its start is left out. A
+    single marker at the onset of another channel's train is left out too."""
     chans = [(str(name), marker_onsets(ts, gap_s)) for name, ts in (markers or {}).items()]
     chans = [(n, o) for n, o in chans if o]
     dropped_trains: "set[tuple[str, int]]" = set()
@@ -360,6 +363,21 @@ def stim_choices(annotations: "Iterable[dict]", markers: "dict[str, Sequence[flo
             out.append((f"Annotation  {name}{num}  {t:.1f} s", t,
                         StimRule("annotation", name, i)))
     out.sort(key=lambda x: x[1])
+    # A single marker of one channel (a key typed at the stim) at the onset
+    # of another channel's train (the stim itself) is that stim: listed once,
+    # as the train.
+    trains = sorted((t2, other) for other, o2 in chans for t2, n2 in o2 if n2 > 1)
+    train_t = [t2 for t2, _other in trains]
+    for name, onsets in chans:
+        for i, (t, n) in enumerate(onsets, 1):
+            if n != 1:
+                continue
+            j = bisect.bisect_left(train_t, t - SAME_STIM_S)
+            while j < len(trains) and train_t[j] <= t + SAME_STIM_S:
+                if trains[j][1] != name:
+                    dropped_trains.add((name, i))
+                    break
+                j += 1
     room = max_n - len(out)
     if chans and room > 0:
         per = max(1, room // len(chans))

@@ -984,7 +984,7 @@ class SessionController:
         return state
 
     # FilterParams.to_dict's detection_method key -> the Method combobox label.
-    _METHOD_LABELS = {"auto": "Auto (NeuroKit2)", "sg_derivative": "SG + Derivative (10 kHz)",
+    _METHOD_LABELS = {"auto": "Auto (NeuroKit2)", "sg_derivative": "SG + Derivative",
                       "wavelet": "Wavelet (CWT)", "envelope_max": "Envelope Max",
                       "ml": "ML Detector"}
 
@@ -1557,9 +1557,9 @@ class SessionController:
         except Exception:
             s["cb_clean"] = "neurokit"
         try:
-            s["cb_det_method"] = self.app.cb_det_method.get() if self.app.cb_det_method is not None else "SG + Derivative (10 kHz)"
+            s["cb_det_method"] = self.app.cb_det_method.get() if self.app.cb_det_method is not None else "SG + Derivative"
         except Exception:
-            s["cb_det_method"] = "SG + Derivative (10 kHz)"
+            s["cb_det_method"] = "SG + Derivative"
         try:
             s["current_tab"] = self.app.tabs.get()
         except Exception:
@@ -1642,7 +1642,9 @@ class SessionController:
             log.debug("restore _on_filtering_toggle failed: %s", _exc, exc_info=True)
         try:
             if self.app.cb_det_method is not None:
-                dm = s.get("cb_det_method", "SG + Derivative (10 kHz)")
+                dm = s.get("cb_det_method", "SG + Derivative")
+                if str(dm).startswith("SG + Derivative"):
+                    dm = "SG + Derivative"     # was "SG + Derivative (10 kHz)"
                 self.app.cb_det_method.set(dm)
                 self.app._on_det_method_change(dm)
         except Exception as _exc:

@@ -848,9 +848,19 @@ class CanvasSlot:
         self.fig.clear()
         ax = self.fig.add_subplot(111)
         ax.set_facecolor(PLOT["axes"])
-        ax.text(0.5, 0.5, self._empty_text(),
+        # Wrapped to the figure's width: in a small figure (Signal quality)
+        # one long line was cut at both edges.
+        import textwrap
+        text = self._empty_text()
+        try:
+            w_pt = float(self.fig.get_figwidth()) * 72.0
+            n = max(16, int(w_pt * 0.9 / (9 * 0.55)))
+            text = "\n".join(textwrap.wrap(text, n)) or text
+        except (TypeError, ValueError):
+            pass
+        ax.text(0.5, 0.5, text,
                 ha="center", va="center", color=PLOT["muted"],
-                transform=ax.transAxes, fontsize=9)
+                transform=ax.transAxes, fontsize=9, linespacing=1.4)
         ax.set_xticks([])
         ax.set_yticks([])
         for sp in ax.spines.values():

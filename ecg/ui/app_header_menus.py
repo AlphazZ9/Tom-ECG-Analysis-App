@@ -71,6 +71,18 @@ class HeaderMenusMixin:
 
         self.recent_menu = Popover(self, on_open=self._fill_recent_menu)
 
+        # The header's Export…: the recording's exports in one click (the
+        # same as the Report tab's), each tab keeping its own for its table.
+        self.export_menu = Popover(self)
+        e = self.export_menu.body
+        run_e = lambda command: self._menu_command(self.export_menu, command)  # noqa: E731
+        menu_section(e, "This recording", first=True)
+        menu_button(e, "Excel…", run_e(self._export_excel))
+        menu_button(e, "Prism…", run_e(self._export_prism))
+        menu_button(e, "PDF report…", run_e(self._export_pdf_report))
+        menu_separator(e)
+        menu_button(e, "Choose what goes in (Report tab)", run_e(self._open_report_tab))
+
     def _open_log_folder(self: ECGApp) -> None:
         """The folder of the log file (ecg.logging_setup): what to send with a
         bug report."""
@@ -176,11 +188,11 @@ class HeaderMenusMixin:
         for seq in ("<FocusOut>", "<Return>"):      # the file chip shows it
             self.ent_subject.bind(seq, lambda _e: self._update_topbar_filename())  # type: ignore[union-attr]
             self.ent_sex.bind(seq, lambda _e: self._normalise_sex_entry())
-        # Project name: a label spanning the whole working session (many
+        # Project name (shown as the Experiment, ecg.ui.experiment_controller): a label spanning the whole working session (many
         # recordings), not per-recording metadata like Subject ID --
         # reset_for_new_file() never touches it, so it survives opening a
         # different recording in the same session.
-        self._sheet_entry(g, 1, 1, "Project", "project_name", "")
+        self._sheet_entry(g, 1, 1, "Experiment", "project_name", "")
         self.ent_project_name.bind("<FocusOut>", self._on_project_name_change)  # type: ignore[union-attr]
         self.ent_project_name.bind("<Return>", self._on_project_name_change)  # type: ignore[union-attr]
         # Crop: what part of the file is read at all (0 = start / end), unlike
@@ -235,14 +247,28 @@ class HeaderMenusMixin:
     def _toggle_more_menu(self: ECGApp) -> None:
         self.more_menu.toggle(self.btn_more_menu)
 
+    def _toggle_export_menu(self: ECGApp) -> None:
+        self.export_menu.toggle(self.btn_toolbar_export)
+
+    def _open_report_tab(self: ECGApp) -> None:
+        from ecg.ui.tab_keys import TAB_REPORT
+        self.tabs.set(TAB_REPORT)
+
     def _toggle_recent_menu(self: ECGApp) -> None:
         self.recent_menu.toggle(self.btn_recent)
 
     def _fill_recent_menu(self: ECGApp) -> None:
-        """The last files opened (newest first), then the full registry view."""
+        """Change channel… (a file open), the last files opened (newest
+        first), then the full registry view."""
         b = self.recent_menu.body
         for child in b.winfo_children():
             child.destroy()
+        if getattr(self.signal, "filepath", None):
+            # The channel opened is the most ECG-like one: another one of
+            # the same file in one click (the list of its channels).
+            menu_button(b, "Change channel…", self._menu_command(
+                self.recent_menu, lambda: self.signal_ctrl.change_channel()))
+            ctk.CTkFrame(b, height=1, fg_color=BORDER).pack(fill="x", pady=SPACE_XS)
         paths = [p for p in self._recent if os.path.exists(p)][:_RECENT_SHOWN]
         if not paths:
             ctk.CTkLabel(b, text="No recent files yet", font=FONT_SMALL, text_color=MUTED,

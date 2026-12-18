@@ -478,7 +478,10 @@ class PlotController:
             else:
                 ax.plot(rr[0], rr[1], color=PLOT["signal"], lw=0.8, zorder=2)
                 # On a panel-coloured backing: it was written over the trace.
-                ax.text(0.004, 0.94, f"RR · whole recording · {rr[2]:.0f}–{rr[3]:.0f} ms",
+                # The RR range itself (not the axis limits, which pad it and
+                # can go below 0 ms).
+                _lo, _hi = np.nanmin(rr[1]), np.nanmax(rr[1])
+                ax.text(0.004, 0.94, f"RR · whole recording · {_lo:.0f}–{_hi:.0f} ms",
                         transform=ax.transAxes, ha="left", va="top", fontsize=7,
                         color=PLOT["muted"], zorder=8,
                         bbox=dict(boxstyle="round,pad=0.2", fc=PLOT["axes"], ec="none",
@@ -1469,9 +1472,8 @@ class PlotController:
         _rr_desc["excluded"] = float(n_excl)
         _rr_tsv  = "Metric\tRR_ms\n" + "\n".join(
             f"{k}\t{v:.5g}" for k, v in _rr_desc.items())
-        self.app._set_textbox(self.app.txt_rr,
-            "\n".join(f"  {k:<14} {v:>10.2f}" for k, v in _rr_desc.items()),
-            tsv=_rr_tsv)
+        from ecg.ui.table_text import rr_summary_text
+        self.app._set_textbox(self.app.txt_rr, rr_summary_text(_rr_desc), tsv=_rr_tsv)
 
         # Valid intervals only (already inside the RR bounds the analysis
         # used); the clip only guards results from older sessions.

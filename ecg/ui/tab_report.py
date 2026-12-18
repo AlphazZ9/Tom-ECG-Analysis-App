@@ -175,22 +175,21 @@ class TabReportMixin:
 
         bar = ctk.CTkFrame(card, fg_color="transparent")
         bar.pack(fill="x", padx=CARD_PAD, pady=(CARD_PAD, SPACE_S))
-        ctk.CTkButton(
-            bar,
-            text="Export Excel",
-            command=self._export_excel,
-            **button_style("primary"),
-        ).pack(side="left", padx=(0, SPACE_M))
-        for text, command in (("GraphPad Prism", self._export_prism),
-                              ("PDF report", self._export_pdf_report),
-                              ("Copy text", self._copy_report),
-                              ("Save .txt", self._save_report_txt)):
+        # The same words and order as every tab's exports: Excel…, Prism…,
+        # then the other formats and the copy.
+        ctk.CTkLabel(bar, text="EXPORT", font=FONT_SECTION_HDR, text_color=MUTED
+                     ).pack(side="left", padx=(0, SPACE_M))
+        for text, command, kind in (("Excel…", self._export_excel, "primary"),
+                                    ("Prism…", self._export_prism, "accent"),
+                                    ("PDF…", self._export_pdf_report, "secondary"),
+                                    (".txt…", self._save_report_txt, "secondary"),
+                                    ("Copy text", self._copy_report, "secondary")):
             ctk.CTkButton(
                 bar,
                 text=text,
                 command=command,
                 width=0,
-                **button_style("secondary"),
+                **button_style(kind),
             ).pack(side="left", padx=(0, SPACE_M))
         # The optional exports (the right panel's EXPORTS held them): one
         # click further, the three above being the ones a report needs.

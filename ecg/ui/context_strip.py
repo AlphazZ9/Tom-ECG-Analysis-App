@@ -68,6 +68,26 @@ TONE_WARN = "warn"
 TONE_MUTED = "muted"
 
 
+_KIND_KEYS = ("fg_color", "hover_color", "text_color", "border_width", "border_color", "font")
+
+
+def set_compute_button_kind(btn: Any, kind: str) -> None:
+    """*btn* in the primary (something to compute) or secondary (up to date)
+    look; a disabled button keeps its look (app_async greys it while busy)."""
+    try:
+        btn._compute_kind = kind      # also read by _set_btn_enabled
+        if not btn.winfo_exists() or str(btn.cget("state")) == "disabled":
+            return
+        from ecg.ui.theme import button_style
+        style = button_style(kind)
+        if str(btn.cget("fg_color")) == str(style["fg_color"]):
+            return
+        btn.configure(**{k: style[k] for k in _KIND_KEYS if k in style})
+        btn._ecg_look = (True, kind)
+    except tk.TclError:
+        pass
+
+
 @dataclass(frozen=True)
 class StripField:
     key: str
@@ -429,6 +449,15 @@ class ContextStripMixin:
         if not hasattr(self, "_compute_states"):
             self._compute_states = []
         self._compute_states.append((lbl, source))
+        # A blue (primary) compute button turns quiet while what it computes
+        # is up to date, so the one action still to do stands out.
+        try:
+            from ecg.ui import theme as _th
+            if str(btn.cget("fg_color")) == str(_th.BLUE):
+                lbl._compute_btn = btn
+                btn._compute_kind = "primary"
+        except Exception as exc:
+            log.debug("compute button style not tracked: %s", exc)
         self._apply_compute_state(lbl, source, self._running_modules())
         return lbl
 
@@ -444,6 +473,9 @@ class ContextStripMixin:
         text = f"{STATE_GLYPHS[state]} {state}"
         if lbl.cget("text") != text:
             lbl.configure(text=text, text_color=state_color(state))
+        btn = getattr(lbl, "_compute_btn", None)
+        if btn is not None:
+            set_compute_button_kind(btn, "secondary" if state == UP_TO_DATE else "primary")
 
     def _refresh_compute_states(self: ECGApp) -> None:
         """Every compute button's state; one whose widgets a rebuild

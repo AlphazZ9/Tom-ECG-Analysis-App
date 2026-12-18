@@ -57,7 +57,7 @@ from ecg.ui.autonomic_view import (
 from ecg.ui.theme import (
     PLOT, CHART, RED, RED_MID, RED_LIGHT, AMBER, BLUE, BLUE_MID,
     GREEN, ORANGE, ORANGE_DEEP,
-    PURPLE, CORAL, NAVY, GRAY_LIGHT, CYAN_BRIGHT, MUTED, TEXT, LIGHT,
+    PURPLE, CORAL, GRAY_LIGHT, CYAN_BRIGHT, MUTED, TEXT, LIGHT,
     CARD, BORDER, BORDER2, NK_AVAILABLE, FONT_SIDEBAR_HDR, FONT_BADGE, FONT_HINT, FONT_SUBSECTION, FONT_KPI_LABEL,
     FONT_SMALL,
     SPACE_XS, SPACE_S, SPACE_L,
@@ -71,6 +71,8 @@ from ecg.ui.tab_keys import MODE_EPOCHS, MODE_SLIDING, TAB_EVENTS, TAB_TIME_COUR
 
 if TYPE_CHECKING:
     from ecg.ui.app import ECGApp
+
+from ecg.ui.table_text import frame_text
 
 log = logging.getLogger("ecg")
 
@@ -816,8 +818,9 @@ class AnalysisController:
             text=(f"  {n} event{'s' if n != 1 else ''} — click to explore  ·  "
                   f"{n_prem} premature beat{'s' if n_prem != 1 else ''} (RR-based)  ·  "
                   f"{av_short}{bl_short}"),
-            text_color=RED if any(e.severity=="alert" for e in events)
-                       else (ORANGE if (n or not bl_reliable) else GREEN),
+            # Counts are information, not alarms (orange only for a baseline
+            # to check): each event card carries its own severity colour.
+            text_color=ORANGE if not bl_reliable else MUTED,
         )
         self.refresh_premature_label()
         self.refresh_events_head()
@@ -1020,10 +1023,11 @@ class AnalysisController:
                 ax.axvline(ev.t_start, color=c, lw=0.7, ls="--",
                            alpha=0.55, zorder=3)
             if (brady_events or not bl_reliable) and np.isfinite(bl_info["baseline_hr"]):
-                ax.legend(loc="upper right", fontsize=7,
-                          facecolor=PLOT.get("bg",NAVY),
-                          labelcolor=PLOT.get("text",GRAY_LIGHT),
-                          edgecolor=PLOT.get("border","#333"))
+                # Above the plot, on one row: inside it, the legend covered
+                # the right end of the RR series.
+                ax.legend(loc="lower right", bbox_to_anchor=(1.0, 1.0), ncol=4,
+                          fontsize=7, frameon=False, borderaxespad=0.2,
+                          labelcolor=PLOT.get("text", GRAY_LIGHT))
 
         slot.update(draw_rr_timeline)
 
@@ -1624,7 +1628,7 @@ class AnalysisController:
         # Annotations are read at draw time, like the Autonomic figure's.
         self.app._slots["rolling_hrv"].update(lambda fig: draw_windowed_panels(
             fig, t, df, panels, low_n, step_s * 1.5, list(self.app.analysis.annotations)))
-        table_text = df.to_string(index=False) + old_note
+        table_text = frame_text(df) + old_note
         if low_n.any() and not old_note:
             table_text += (
                 f"\n\n  * {int(low_n.sum())} window(s) have fewer than "
@@ -3028,7 +3032,7 @@ class AnalysisController:
                    if p[0] in df.columns and df[p[0]].notna().any()]
         self.app._slots["epochs"].update(lambda fig: draw_windowed_panels(
             fig, t_mid, df, panels, low_n, step * 1.5, list(self.app.analysis.annotations)))
-        table_text = df.to_string(index=False) + old_note
+        table_text = frame_text(df) + old_note
         if low_n.any() and not old_note:
             table_text += (
                 f"\n\n  * {int(low_n.sum())} epoch(s) have fewer than "

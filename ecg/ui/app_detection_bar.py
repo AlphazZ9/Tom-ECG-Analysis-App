@@ -81,11 +81,11 @@ class DetectionBarMixin:
         self.cb_det_method = ctk.CTkComboBox(
             g,
             width=int(210 * THEME.font_scale),
-            values=["Auto (NeuroKit2)", "SG + Derivative (10 kHz)", "Wavelet (CWT)", "Envelope Max", "ML Detector"],
+            values=["Auto (NeuroKit2)", "SG + Derivative", "Wavelet (CWT)", "Envelope Max", "ML Detector"],
             command=self._on_det_method_change,
             **combo_style(),
         )
-        self.cb_det_method.set("SG + Derivative (10 kHz)")
+        self.cb_det_method.set("SG + Derivative")
         self.cb_det_method.grid(row=1, column=0, sticky="w", padx=(0, SPACE_M))
         # ML status lives in the Signal quality panel's ML DETECTOR section,
         # whatever the Method; no second copy beside the combobox.

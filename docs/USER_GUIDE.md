@@ -106,21 +106,21 @@ buttons next to the views they concern.
 
 Click **Open** and pick a Spike2 `.smr` file or a MATLAB `.mat` file —
 legacy v5/v6 or v7.3/HDF5 (Spike2 exports), both are handled automatically,
-including sampling-rate detection. No channel name is assumed: the first
-time a file is opened, the app lists its channels and asks which one to
-analyse. The analysable ones can be picked (with their rate and duration;
-the one that looks like an ECG is marked and ticked first, or the channel
-chosen last when the file has it); the others are greyed out with the
-reason (an empty input that only shows a few ADC steps of noise, a flat
-channel, under 5 s). A file with a single analysable channel takes it
-without asking, and a restored session keeps its own channel. To skip the
-question, turn on **Open the most ECG-like channel directly** in
-Parameters (File & Subject): the channel that looks like an ECG then opens
-at once (the list is still shown when none does). The
+including sampling-rate detection. No channel name is assumed: the app
+reads the file's channels and opens the one that looks most like an ECG at
+once (the status line says which). Not the right one? **Open ▾ > Change
+channel…** lists the channels of the open file (with their rate and
+duration; the others are greyed out with the reason: an empty input that
+only shows a few ADC steps of noise, a flat channel, under 5 s) and loads
+the one you pick. The list is shown at opening only when no channel looks
+like an ECG; a file with a single analysable channel takes it, and a
+restored session keeps its own channel. The window that lists the channels
+also asks for the recording's experiment; when the channel opens by itself,
+the experiment is asked alone. The
 **Recording sheet** (click the file chip in the header) shows the channel
 and sampling rate (editable if auto-detection guesses wrong; it opens by
 itself when the rate is not found in the file); **Choose…** beside Channel
-loads another channel of the open file. The the **Filters** chip of the Signal & Detection bar
+also loads another channel of the open file. The **Filters** chip of the Signal & Detection bar
 controls whether detection
 runs on the raw signal or a bandpass/notch/cleaned version — see
 [Reading the Detection view](#reading-the-detection-view) for what that
@@ -357,7 +357,7 @@ SD1/SD2 ellipse sits next to it.
 The metric table gives each value with its unit and what it was computed on.
 **Show all NeuroKit metrics** adds the extra metrics (SDANN, TINN, HTI...) to the
 table and opens the raw NeuroKit tables at the bottom of the page, one under the
-other, each with its **Copy for Excel**. No protocol-specific reference-range status
+other, each with its **Copy table**. No protocol-specific reference-range status
 markers are shown.
 
 Next to the table, a Welch power spectral density plot with mouse-specific VLF/LF/HF band
@@ -502,7 +502,7 @@ labels for every animal so the group table lines up.
 
 **Stim at, Stim from and Configuration.** A configuration keeps the rows as
 offsets from the stimulus: type its time in **Stim at (s)**, or pick it in
-**Stim from ▾**, which lists the recording's annotations (each occurrence of
+**Stim from a marker**, which lists the recording's annotations (each occurrence of
 a label: *Stim #1*, *Stim #2*…) and the Spike2 marker trains. **Save as…**
 stores the rows relative to that time. When the time was picked in
 **Stim from**, the configuration also remembers *how* it was found (for
@@ -843,13 +843,13 @@ metrics off) a single list is shown instead, in family order. With n ≤ 5 per g
 2 / 2ⁿ (0.125 at n = 4), nor a Mann-Whitney below 2 / C(n₁ + n₂, n₁) (0.1 for
 3 vs 3), and a note says so. With tied values in small groups both p are the
 exact permutation p (every arrangement of the animals), not the normal
-approximation, so a p is never below the smallest one the note gives. **Statistics… (Excel)** saves the
+approximation, so a p is never below the smallest one the note gives. **Excel… (statistics)** saves the
 results (in the order of the analysis; the Statistics sheet has a **Family**
 column after Metric), every number behind them (means, SEM, n, Welch / one-way ANOVA
 beside the rank tests), the ANOVA, the per-animal values and the settings.
 With three segments or more in *One pair* or *All pairs*, **Pair / All segments** beside the metric chooses the figure: the pair tested, or every segment of the table in order (a square per group mean ± SEM, a thin line per animal; the default); the tests stay those of the pair(s).
-**Figure…** saves the figure shown (300 dpi PNG, PDF or SVG). **Prism… (new file /
-template)** writes, per group, one table per metric (one row per animal, Pre and Post or
+**Figure…** saves the figure shown (300 dpi PNG, PDF or SVG). **Prism…** (new file /
+template) writes, per group, one table per metric (one row per animal, Pre and Post or
 baseline and window), the changes by group (one column per group), and the time
 course as XY tables (time in min, one column per animal); or pours them into
 your template (see above).
@@ -985,7 +985,7 @@ Choose **Event-locked** in the selector of Time course.
    event, the onset, HR Δ, CSI and CPI pre → post and whether it is valid.
    **Every series and the within-recording test** opens the full list: pre, post
    and delta for HR, D, SD1, SD2, CSI, CPI (and LF / HF), and the Wilcoxon;
-   **Copy for Excel** copies one row per event. An
+   **Copy table** copies one row per event. An
    event is **valid** when **no other annotation starts inside its pre or
    post window or at its onset** (the paper's minimum duration per
    condition; every annotation counts, also those the Events filter leaves
@@ -1002,7 +1002,7 @@ Choose **Event-locked** in the selector of Time course.
    not population inference. **p** is the test's p (exact for small
    samples), **p(z)** the normal p of the z shown (MATLAB `signrank`'s
    approximate p); near 0.05 they can disagree.
-6. **Save to cohort registry.** Fill in **Subject ID** and **Project** in
+6. **Save for calibration.** Fill in **Subject ID** and **Project** in
    the Recording sheet (click the file chip) first: they are stored with
    every event, together with the method, window, ks, kp and pre / post
    windows. **Set the Subject ID for each animal**: the Recording sheet keeps
@@ -1014,7 +1014,7 @@ Choose **Event-locked** in the selector of Time course.
    replaces this recording's previously saved events of the same method
    and window (so a deleted annotation does not linger); saving one label
    only adds or updates that label's events. The status bar confirms how
-   many events were written. **Export CSV…** saves the same rows to a
+   many events were written. **CSV…** saves the same rows to a
    file.
 
 Changing the annotations, the peaks or the Autonomic parameters drops the
@@ -1434,7 +1434,7 @@ WARNING) and **premature run ≥3** (ALERT). The header of the event list
 and the action-bar status give the counts and **per-hour rates** — per
 hour of the analysed span (first to last analysed beat), so a rate from a
 short window is an extrapolation; the span is shown next to it. The same
-counts, rates, span and definition go to "Copy for Excel", the Excel
+counts, rates, span and definition go to "Copy table", the Excel
 export (`Premature_Beats` and `Abnormal_Events` sheets, Cover rows), the
 PDF report's abnormal-events panel, the first page of the abnormal-event
 strips PDF, and the Prism project notes.
@@ -1631,9 +1631,13 @@ length).
 
 <img src="screenshots/13_parameters_dialog.png" width="420" alt="Parameters dialog, top section">
 
-Open **Parameters** (**⋯** menu of the header, right side) for every setting that
-affects analysis: channel/subject metadata, sampling rate override,
-filter cutoffs, and detection thresholds. Metrics use mouse-calibrated
+Open **Parameters** (**⋯** menu of the header, right side) for the app's
+preferences, kept between sessions:
+artifact auto-correction and what **Analyze all** includes. The settings of
+the recording open each have one place: channel, subject, experiment,
+sampling rate and crop in the **Recording sheet** (click the file name in the
+header); filters, polarity and the SG options in **Filters**, and method,
+threshold and RR bounds in the bar of Signal & Detection. Metrics use mouse-calibrated
 algorithms, but protocol-specific reference ranges are not currently
 selectable in the application. Interpret results using validated reference
 data for your strain and experimental conditions.
@@ -1660,15 +1664,17 @@ data for your strain and experimental conditions.
   Analyze all ends** (off by default): the session is written once the chain
   has run to its end on the recording.
 - The **Report** tab holds the exports with their Include ticks and the
-  provenance, and every export: **Export Excel**,
-  **GraphPad Prism** `.pzfx`, **PDF report** (signal strip, key metrics,
-  Poincaré diagram, abnormal-events summary), **Copy text** / **Save .txt**,
+  provenance, and every export: **Excel…**,
+  **Prism…** (`.pzfx`), **PDF…** (signal strip, key metrics,
+  Poincaré diagram, abnormal-events summary), **.txt…** / **Copy text**,
   and under **More ▾** the RR intervals CSV, the figures, the ZIP and the
-  per-episode annotated Events PDF. The header's **Export…** opens the
-  Report tab. Time course > Autonomic
+  per-episode annotated Events PDF. The header's **Export…** opens a menu of
+  the same Excel, Prism and PDF exports, and the Report tab. Every tab names
+  its exports the same way: **Excel…**, **Prism…**, **CSV…** for a file,
+  **Copy table** for the clipboard (it pastes into Excel cell by cell). Time course > Autonomic
   results add their own Excel sheets and Prism tables (see
   [Exports](#exports) in the Autonomic section).
-- **Save to cohort registry** (Time course > Event-locked) keeps
+- **Save for calibration** (Time course > Event-locked) keeps
   each recording's per-event autonomic results in the local registry, for
   the cohort calibration of ks / kp.
 - If you're building a training set for the ML R-peak detector, **Add
@@ -1723,7 +1729,7 @@ earlier ones (**Find breaths** again).
 
 The tab shows, on one line, the settings (band, blanking, k, **Subtract
 beat**), **Auto-tune**,
-**Find breaths**, **Export CSV…** and **?** (how the breaths are found, the
+**Find breaths**, **CSV…** and **?** (how the breaths are found, the
 settings chosen, the rules below); then the summary tiles (breaths, median
 rate, interval CV and RMSSD, burst duration, **HR swing / breath**, doubts)
 and one view at a time:
@@ -1750,7 +1756,7 @@ and one view at a time:
   duration shaded; each graph's title gives the median before → after, the
   median change and the paired two-sided Wilcoxon test (an event counts for a
   rate when 80 % of both windows have it; the excluded intervals are left
-  out). **Export events CSV…** writes one line per event (before, after,
+  out). **Events CSV…** writes one line per event (before, after,
   change, whether it counts).
 
 **The heart with the breathing.** The **HR swing / breath** tile is the

@@ -201,7 +201,7 @@ class ToolbarMixin:
 
         self.btn_toolbar_export = cmd(right, "Export…", self._show_export)
         self._bind_hover_tip(self.btn_toolbar_export,
-                             "Report tab: what goes in the exports, and the formats")
+                             "Export this recording: Excel, Prism or PDF (what goes in: Report tab)")
 
         # ── Undo / Redo (Ctrl+Z / Ctrl+Y) ─────────────────────────────────
         self.btn_toolbar_undo = cmd(right, "↩ Undo", self._undo_edit, state="disabled")
@@ -310,6 +310,8 @@ class ToolbarMixin:
             return
         # Reconfiguring a CTkButton redraws it (~15 ms with its border): the
         # tick and every detection step ask for the same look again and again.
+        if kind == "primary" and getattr(btn, "_compute_kind", None):
+            kind = btn._compute_kind   # quiet while up to date (context_strip)
         want = (bool(enabled), kind)
         if getattr(btn, "_ecg_look", None) == want and (btn.cget("state") == "normal") == enabled:
             return

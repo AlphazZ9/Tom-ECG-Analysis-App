@@ -1699,14 +1699,14 @@ class TabGroupMixin:
             from ecg.ui.compare_segments import prism_click
             prism_click(self, win, btn_prism, _prism_new, _prism_fill)
 
-        btn_stats = ctk.CTkButton(r_btns, text="Statistics… (Excel)", width=0,
+        btn_stats = ctk.CTkButton(r_btns, text="Excel… (statistics)", width=0,
                                   command=_save_stats, state="disabled",
-                                  **button_style("secondary"))
+                                  **button_style("accent"))
         btn_fig = ctk.CTkButton(r_btns, text="Figure…", width=0, command=_save_figure,
                                 state="disabled", **button_style("secondary"))
-        btn_prism = ctk.CTkButton(r_btns, text="Prism… (new file / template)", width=0,
-                                  command=_prism, state="disabled", **button_style("secondary"))
-        for b in (btn_stats, btn_fig, btn_prism):
+        btn_prism = ctk.CTkButton(r_btns, text="Prism…", width=0,
+                                  command=_prism, state="disabled", **button_style("accent"))
+        for b in (btn_stats, btn_prism, btn_fig):   # Excel, Prism, then the figure
             b.pack(side="left", padx=(0, SPACE_S))
         from ecg.ui.compare_segments import bind_prism_menu
         bind_prism_menu(self, win, btn_prism, _prism_new, _prism_fill)

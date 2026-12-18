@@ -176,3 +176,11 @@ def test_stim_choices_keep_an_annotation_of_one_marker_code():
     anns = [{"t_start": 200.0, "label": "Keyboard '2'"}]
     ch = sp.stim_choices(anns, mk)
     assert [c[0] for c in ch] == ["Annotation  Keyboard '2'  200.0 s", "Keyboard  100.0 s"]
+
+
+def test_stim_choices_drop_a_key_typed_at_another_channels_train():
+    # One Keyboard marker typed at the STIM train's onset: the stim is listed
+    # once, as the train; a lone key elsewhere stays.
+    mk = {"STIM": [600.0, 600.05, 600.1], "Keyboard": [600.2, 1200.0]}
+    ch = sp.stim_choices([], mk)
+    assert [c[0] for c in ch] == ["STIM  600.0 s  ×3", "Keyboard  1200.0 s"]

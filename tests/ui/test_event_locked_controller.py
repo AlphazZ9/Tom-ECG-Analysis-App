@@ -3,7 +3,7 @@ EventLockedController (Time course > Event-locked) without a Tk window
 -- a stub app stands in for ECGApp: computing needs an Autonomic result and
 annotations; the result is stored, drawn and disclosed; it is dropped with
 the Autonomic result (peak change, recompute, new file) and when the
-annotations it was locked to change; the cohort registry receives the rows
+annotations it was locked to change; the calibration registry receives the rows
 with the subject / project / configuration (throw-away database under
 tmp_path); the CSV export and the calibration's Apply write where they
 should; the parameters survive the session / rebuild snapshots.

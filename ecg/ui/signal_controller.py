@@ -34,7 +34,6 @@ from ecg.ui.ml_examples import NO_MODEL_STATUS, out_of_range_status
 from ecg.io.loaders import (
     list_channel_choices, load_mat_signal, read_spike2_marker_codes, read_spike2_markers,
 )
-from ecg.io import channel_prefs
 from ecg.io.db import _DB_AVAILABLE, get_notes
 from ecg.io.subject_name import (
     DEFAULT_SUBJECT, is_default_subject, subject_from_filename,
@@ -59,7 +58,7 @@ class SignalController:
         # channel name is assumed, the first load of a file asks for one.
         self._channel_chosen_for: Optional[str] = None
         # Shown on the status line once the raw signal of a channel opened
-        # without asking (channel_prefs) is loaded.
+        # without asking (the most ECG-like) is loaded.
         self._auto_channel_note: str = ""
 
     # ── Channel choice ───────────────────────────────────────────────────
@@ -87,9 +86,9 @@ class SignalController:
         user pick the one to analyse; *on_chosen(name)* once picked (the
         Channel field then holds it). A file with a single analysable
         channel takes it without asking; with none, nothing is loaded and
-        the reason is shown. With "Open the most ECG-like channel directly"
-        (Parameters) the top channel is taken when it looks like an ECG;
-        *always_ask* (Choose…) shows the list anyway."""
+        the reason is shown. The top channel is taken without asking when
+        it looks like an ECG (the list only when none does); *always_ask*
+        (Change channel…) shows the list anyway."""
         path = self.app.signal.filepath
         if not path:
             return
@@ -121,19 +120,17 @@ class SignalController:
                 log.info("%s: only analysable channel %r taken", name, ok[0]["name"])
                 _take(ok[0]["name"])
                 return
-            if not always_ask and channel_prefs.open_most_ecg_like() \
-                    and ok[0].get("ecg_score", 0.0) >= ECG_LIKE_SCORE:
-                log.info("%s: most ECG-like channel %r opened (preference)",
-                         name, ok[0]["name"])
+            if not always_ask and ok[0].get("ecg_score", 0.0) >= ECG_LIKE_SCORE:
+                log.info("%s: most ECG-like channel %r opened", name, ok[0]["name"])
                 self._auto_channel_note = (
-                    f"Channel {ok[0]['name']} opened (looks most like an ECG) — "
-                    "Choose… beside Channel to change")
+                    f"Channel {ok[0]['name']} opened (it looks most like an ECG) — "
+                    "not the right one? Open ▾ > Change channel…")
                 _take(ok[0]["name"])
                 return
 
             def _cancel() -> None:
                 self.app._set_status(
-                    f"No channel chosen for {name} — click Choose… beside Channel "
+                    f"No channel chosen for {name} — Open ▾ > Change channel… "
                     "to pick one", ORANGE)
 
             from ecg.ui.channel_dialog import ChannelChoiceDialog
@@ -144,8 +141,19 @@ class SignalController:
                     current = ent.get()
                 except Exception:
                     current = ""
-            ChannelChoiceDialog(self.app, name, choices, on_choose=_take,
-                                on_cancel=_cancel, current=current)
+            # The experiment is asked in the same window when the file has
+            # none yet (ecg.ui.experiment_controller): one window, not two.
+            from ecg.io import experiments as ex
+            from ecg.ui import experiment_controller
+            ask_exp = experiment_controller.should_ask(self.app, path)
+            ent_p = getattr(self.app, "ent_project_name", None)
+            ChannelChoiceDialog(
+                self.app, name, choices, on_choose=_take, on_cancel=_cancel,
+                current=current,
+                experiments=ex.known() if ask_exp else None,
+                experiment_current=ent_p.get().strip() if ent_p is not None else "",
+                on_experiment=lambda choice: experiment_controller.chosen_at_open(
+                    self.app, path, choice))
 
         self.app._start_async(
             self.app.btn_preview, "Reading…", f"Reading the channels of {name}…",
