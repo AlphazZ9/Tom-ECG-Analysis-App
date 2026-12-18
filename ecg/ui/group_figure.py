@@ -7,7 +7,7 @@ The group figure of a Compare segments group table, for two segments A / B:
 * two Poincaré panels on the same square axes, one ellipse per animal (centre
   at its mean RR on the identity line, half-axes SD2 along it and SD1 across
   it, the app's ellipse) and the group mean ellipse (mean of the centres, of
-  SD1 and of SD2) drawn thick -- the group counterpart of one animal's
+  SD1 and of SD2) drawn solid (the animals faded) -- the group counterpart of one animal's
   Poincaré clouds, without pooling the beats of animals of different size;
 * before-after panels (one line per animal, the median dark) of the
   metrics the paired tests are run on.
@@ -87,8 +87,8 @@ def draw_group_figure(fig, df: "pd.DataFrame", a: str, b: str,
                     color=PLOT.get("text", "#222"), alpha=0.75, zorder=6)
         m = float(rr[tag].mean())
         ax.add_patch(Ellipse((m, m), 2 * float(s2[tag].mean()), 2 * float(s1[tag].mean()),
-                             angle=45, fill=False, ec=col, lw=2.6, zorder=4))
-        ax.plot(m, m, "o", ms=7, color="white", mec=col, mew=2, zorder=5)
+                             angle=45, fill=False, ec=col, lw=1.6, zorder=4))
+        ax.plot(m, m, "o", ms=5, color="white", mec=col, mew=1.3, zorder=5)
         ax.set_xlim(*lim)
         ax.set_ylim(*lim)
         ax.set_aspect("equal", adjustable="box")
@@ -111,7 +111,7 @@ def draw_group_figure(fig, df: "pd.DataFrame", a: str, b: str,
         ax.set_xlim(-0.3, 1.3)
         ax.set_title(label, fontsize=9)
     fig.suptitle((title + "  ·  " if title else "")
-                 + "thin: each animal (centre = mean RR, half-axes SD2 / SD1) · thick: group mean; "
+                 + "faded: each animal (centre = mean RR, half-axes SD2 / SD1) · solid: group mean; "
                    "right: one line per animal, median dark", fontsize=8, color=muted)
     return True
 
