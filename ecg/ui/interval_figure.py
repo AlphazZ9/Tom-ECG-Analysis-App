@@ -132,6 +132,14 @@ def _draw_numbers(fig: Any, col_data: "Sequence[tuple[str, np.ndarray, str]]", x
     fw, fh = fig.get_size_inches()
     width = fw - x0_in - EDGE_IN
     if width < 1.5:
+        # No room on the right (QT, QTc and the QTc-RR panel on a narrow
+        # window): the note and the definitions under the plots, as before.
+        lines = [b for b in (("Each value is the " + smoothed + ": spread of smoothed values, "
+                              "not beat to beat") if smoothed else "", defs_text) if b]
+        if lines:
+            wrapped = wrap_fig_text("  ·  ".join(lines), fw - 2 * EDGE_IN, 6.5)
+            fig.text(EDGE_IN / fw, 0.02 / fh, wrapped, ha="left", va="bottom", fontsize=6.5,
+                     linespacing=1.1, color=defs_color)
         return
     muted, text = PLOT["muted"], PLOT["text"]
     rows = stats_rows(col_data)
