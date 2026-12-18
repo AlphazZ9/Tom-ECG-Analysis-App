@@ -32,7 +32,7 @@ from ecg.core.filtering import downsample_xy_for_display
 from ecg.core.wave_template import WaveTemplate
 from ecg.core.analysis import (
     ensemble_beats_used, ensemble_short_text,
-    intervals_use_legacy_definitions, qt_beat_variability, qtc_rr_column,
+    intervals_use_legacy_definitions, qtc_rr_column,
     compute_beat_correlation, hrv_freq_is_legacy, hrv_freq_withheld_reason,
     rr_bounds_label, LEGACY_SPECTRAL_TEXT,
     rr_exclusion_text,
@@ -2041,141 +2041,25 @@ class PlotController:
         col_data = [(col, ivl[col].dropna().values, color)
                     for col, color in zip(cols, palette)]
 
-        # No reference bands (the experimental-context selector they came
-        # from was removed) -- every _ref.get(col, ...) below falls
-        # through to (None, None), which the drawing code already treats
-        # as "no band to draw".
-        _ref: "dict[str, tuple[float, float]]" = {}
-
         # No QTc-RR panel while QT is not reported (models.QT_REPORTED).
         qtrr_fit = qtc_rr_fit(ivl) if QT_REPORTED else None
         have_qtrr = qtrr_fit is not None
 
         def draw_intervals(fig):
-            from matplotlib.gridspec import GridSpec
-            n_cols = len(col_data) + (1 if have_qtrr else 0)
-            # This figure now arrives from CanvasSlot with constrained_layout
-            # active, which would recompute/override the explicit margins
-            # below -- opt this one figure out so they stay pixel-identical.
-            try:
-                fig.set_layout_engine(None)
-            except Exception as exc:
-                log.debug("draw_intervals: set_layout_engine(None) failed: %s", exc)
-            # Definitions line wrapped to the figure width (it was clipped on
-            # figures narrower than ~7.6 in); the axes make room for it.
-            defs_txt = wrap_fig_text(
-                "Legacy interval definitions (older session) — re-run Intervals"
-                if legacy_ivl else interval_definitions_text(ivl),
-                0.96 * fig.get_figwidth(), 6.5)
-            n_def_lines = defs_txt.count("\n") + 1
-            gs = GridSpec(1, n_cols, figure=fig,
-                          left=0.10, right=0.97, top=0.88,
-                          bottom=min(0.30, 0.08 + (n_def_lines - 1) * 0.11
-                                     / max(fig.get_figheight(), 1.0)),
-                          wspace=0.40)
+            from ecg.ui.interval_figure import draw_interval_violins
             title_color = GREEN if pct_ivl >= 90 else ORANGE_DARK if pct_ivl >= 50 else RED
-            # A rolling median narrows every distribution below: say so on the figure.
-            fig.suptitle(
-                f"{n_ok_ivl}/{n_total_ivl} beats measured ({pct_ivl:.0f}%)"
-                + (f"  ·  {smoothed}: spread of smoothed values, not beat-to-beat"
-                   if smoothed else ""),
-                color=title_color, fontsize=9, y=0.985)
             # Which landmarks the numbers come from -- old sessions keep
-            # their legacy (Q-nadir / from-R) values until re-run.
-            fig.text(0.5, 0.005, defs_txt,
-                     ha="center", va="bottom", fontsize=6.5, linespacing=1.1,
-                     multialignment="center",
-                     color=ORANGE_DARK if legacy_ivl else PLOT["muted"])
-            for ci, (col, data, color) in enumerate(col_data):
-                ax = fig.add_subplot(gs[0, ci])
-                style_axes(ax)
-                finite = data[np.isfinite(data)] if len(data) >= 2 else np.array([])
-                if len(finite) < 2:
-                    ax.text(0.5, 0.5, f"{col.replace('_ms','')}\nn<2",
-                            ha="center", va="center", color=PLOT["muted"],
-                            transform=ax.transAxes, fontsize=9)
-                    ax.set_axis_off()
-                    continue
-                # Violin
-                try:
-                    vp = ax.violinplot(finite, positions=[0], widths=0.7,
-                                       showmedians=False, showextrema=False)
-                    for body in vp["bodies"]:
-                        body.set_facecolor(color)
-                        body.set_alpha(0.25)
-                        body.set_edgecolor(color)
-                        body.set_linewidth(0.8)
-                except (ValueError, np.linalg.LinAlgError) as exc:
-                    log.warning("Violin of %s not drawn (%s): box plot only", col, exc)
-                # Box on top of violin
-                ax.boxplot(finite, positions=[0], widths=0.18, patch_artist=True,
-                           boxprops=dict(facecolor=color, alpha=0.35, linewidth=0.8),
-                           medianprops=dict(color="white", lw=2.0),
-                           whiskerprops=dict(color=color, lw=1.0, alpha=0.7),
-                           capprops=dict(color=color, lw=1.0),
-                           flierprops=dict(marker=".", color=MUTED, ms=2, alpha=0.4))
-                # Reference range band
-                lo_ref, hi_ref = _ref.get(col, (None, None))
-                if lo_ref is not None:
-                    ax.axhspan(lo_ref, hi_ref, color=color, alpha=0.08, zorder=0)
-                    ax.axhline(lo_ref, color=color, lw=0.7, ls=":", alpha=0.5)
-                    ax.axhline(hi_ref, color=color, lw=0.7, ls=":", alpha=0.5)
-                # Stats annotation (compact)
-                med = float(np.median(finite))
-                ax.text(0.5, 0.97,
-                        f"med {med:.1f}  ±{finite.std():.1f}",
-                        ha="center", va="top", color=PLOT["muted"], fontsize=8,
-                        transform=ax.transAxes,
-                        bbox=dict(boxstyle="round,pad=0.2",
-                                  fc=PLOT["axes"], ec="none", alpha=0.8))
-                label = col.replace("_ms", "")
-                ax.set_title(label, color=color, fontsize=10, pad=4)
-                if col == "QT_ms" and len(finite) > 3 and smoothed:
-                    ax.set_xlabel("spread not beat-to-beat", color=PLOT["muted"], fontsize=7)
-                elif col == "QT_ms" and len(finite) > 3:
-                    # Beat-to-beat QT variability on this single lead. It
-                    # used to be shown as "dispersion" (max - min QT), but
-                    # classical QT dispersion is an inter-LEAD measure of
-                    # one beat; the range here is dominated by delineation
-                    # outliers, so the robust IQR is shown first.
-                    qtv = qt_beat_variability(finite)
-                    # Under the axis (no x ticks here): inside it, it met the y ticks.
-                    ax.set_xlabel(f"beat-to-beat IQR {qtv['iqr_ms']:.1f}  ·  "
-                                  f"range {qtv['range_ms']:.1f} ms",
-                                  color=PLOT["muted"], fontsize=7)
-                ax.set_ylabel("ms", fontsize=8)
-                ax.set_xticks([])
-                # Auto-range with padding, extended toward the reference
-                # band when it doesn't overlap the data -- ylim used to
-                # come from the data percentiles alone, so a band outside
-                # that range (e.g. QRS running fast/slow vs. the selected
-                # context) was drawn off-screen and never seen. The
-                # extension is capped at 2x the data's own spread so a
-                # reference band far wider than the data (the opposite
-                # failure this tab also showed -- QTc's band filling the
-                # whole panel) doesn't swallow the distribution either;
-                # past the cap, a small arrow annotation says where the
-                # band actually sits instead of silently clipping it.
-                p2, p98 = np.percentile(finite, [2, 98])
-                spread = p98 - p2
-                pad = max(spread * 0.25, 5)
-                ylo, yhi = p2 - pad, p98 + pad
-                if lo_ref is not None:
-                    cap = max(spread * 2.0, pad)
-                    if lo_ref < ylo:
-                        ylo = max(lo_ref - pad, ylo - cap)
-                    if hi_ref > yhi:
-                        yhi = min(hi_ref + pad, yhi + cap)
-                ax.set_ylim(ylo, yhi)
-                if lo_ref is not None and lo_ref < ylo:
-                    ax.text(0.5, 0.01, f"ref {lo_ref:.0f}–{hi_ref:.0f} ↓", ha="center",
-                            va="bottom", color=color, fontsize=6.5, transform=ax.transAxes)
-                elif lo_ref is not None and hi_ref > yhi:
-                    ax.text(0.5, 0.99, f"ref {lo_ref:.0f}–{hi_ref:.0f} ↑", ha="center",
-                            va="top", color=color, fontsize=6.5, transform=ax.transAxes)
-
-            if have_qtrr:
-                draw_qtc_rr(fig.add_subplot(gs[0, n_cols - 1]), qtrr_fit)
+            # their legacy (Q-nadir / from-R) values until re-run. A rolling
+            # median narrows every distribution: the figure says so.
+            draw_interval_violins(
+                fig, col_data,
+                header=f"{n_ok_ivl}/{n_total_ivl} beats measured ({pct_ivl:.0f}%)",
+                header_color=title_color,
+                defs_text=("Legacy interval definitions (older session) — re-run Intervals"
+                           if legacy_ivl else interval_definitions_text(ivl)),
+                defs_color=ORANGE_DARK if legacy_ivl else PLOT["muted"],
+                smoothed=smoothed,
+                qtrr_fit=qtrr_fit if have_qtrr else None, draw_qtrr=draw_qtc_rr)
 
         self.app._slots["intervals"].update(draw_intervals)
 

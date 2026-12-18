@@ -7,10 +7,10 @@ The figure of the Group tab, from GroupResult.figure (ecg.io.group_compare):
 * time: mean ± SEM per group and bin (a band), the time 0 dashed, the test
   window shaded, optionally one thin line per animal;
 * paired (Pre/Post segments, Event-locked): one panel per group, one line
-  per animal from the reference to the condition, the group mean thick;
+  per animal from the reference to the condition, the group mean dark;
 * segments (Pre/Post segments, all vs reference): one panel per group, the
   segments in order on x, a thin line per animal, the group mean ± SEM
-  thick (as a Δ % of the reference, at 0, with that option);
+  dark (as a Δ % of the reference, at 0, with that option);
 * dots (Whole recording): one column per group, a dot per animal, the mean
   ± SEM.
 """
@@ -21,6 +21,8 @@ from typing import Any, Optional, Sequence
 import numpy as np
 
 from ecg.io.group_compare import pct_name
+from ecg.ui.column_layout import (SHARED_GAP_IN, Panel, category_width, column_style, fit,
+                                  left_title, panel_width, place)
 from ecg.ui.plots import style_axes
 from ecg.ui.theme import CHART, CLASSIC_GROUP_COLORS, PLOT
 
@@ -178,64 +180,134 @@ def _by_group(data: dict, groups: "Sequence[str]", metric: str) -> "dict[str, li
     return {g: [(k[0], vals[k]) for k in gmap if gmap[k] == g and k in vals] for g in groups}
 
 
+def metric_order(data: dict, metric: str) -> "list[str]":
+    """The metrics of a paired / dots / segments figure, *metric* first then
+    the ones after it in the list (then those before): the figure draws as
+    many as fit, each in its narrow panels."""
+    ms = list(data.get("values", {}))
+    if metric not in ms:
+        return [metric] if metric else ms
+    i = ms.index(metric)
+    return ms[i:] + ms[:i]
+
+
+def _tag_in(names: "Sequence[str]", fontsize: float = 7) -> float:
+    """Room (inches) for name tags of *names* right of a column."""
+    longest = max((len(str(n)) for n in names), default=0)
+    return 0.1 + 0.55 * fontsize / 72.0 * longest if longest else 0.0
+
+
+def _blocks(data: dict, groups: "Sequence[str]", metrics: "Sequence[str]",
+            panel_in: "Any", fig) -> "tuple[list[str], list[list]]":
+    """The metrics that fit in *fig*, and their panels (one block per
+    metric, one panel per group sharing the block's y axis)."""
+    blocks = []
+    for m in metrics:
+        by = _by_group(data, groups, m)
+        w = [panel_in(by[g]) for g in groups]
+        blocks.append([Panel(w[0])] + [Panel(x, SHARED_GAP_IN, True) for x in w[1:]])
+    n = fit(fig.get_size_inches()[0], blocks)
+    return list(metrics[:n]), blocks[:n]
+
+
 def _draw_paired(fig, data: dict, groups: "Sequence[str]", metric: str, title: str) -> bool:
-    by = _by_group(data, groups, metric)
-    if not any(by.values()):
+    if not any(_by_group(data, groups, metric).values()):
         return _empty(fig, f"No animal with both values of {metric}")
-    na, nb = (data.get("names_by") or {}).get(metric) or data.get("names", ("A", "B"))
     muted = PLOT.get("muted", "#888")
-    axes = fig.subplots(1, len(groups), sharey=True, squeeze=False)[0]
-    for i, (ax, g) in enumerate(zip(axes, groups)):
-        style_axes(ax)
-        col = group_color(i)
-        pts = by[g]
-        for name, (a, b) in pts:
-            ax.plot([0, 1], [a, b], "-o", color=col, ms=4, lw=1, alpha=0.45)
-        if pts:
-            ma = float(np.mean([p[1][0] for p in pts]))
-            mb = float(np.mean([p[1][1] for p in pts]))
-            ax.plot([0, 1], [ma, mb], "-", color=PLOT.get("text", "#222"), lw=3, zorder=5)
-        ax.set_xticks([0, 1], [na, nb], fontsize=9)
-        ax.set_xlim(-0.3, 1.45)
-        ax.set_title(f"{g} (n = {len(pts)})", fontsize=10, color=col)
-        if i == 0:
-            ax.set_ylabel(metric, fontsize=9)
-    # The name tags once the shared y range is set, apart where they would overlap.
-    for ax, g in zip(axes, groups):
-        label_line_ends(ax, [(name, b) for name, (_a, b) in by[g]], 1.0, color=muted)
-    fig.suptitle((title + "  ·  " if title else "")
-                 + "one line per animal · thick: group mean", fontsize=8, color=muted)
+    text = PLOT.get("text", "#222")
+    metrics = [m for m in metric_order(data, metric)
+               if any(_by_group(data, groups, m).values())]
+
+    names_by = data.get("names_by") or {}
+    cat = category_width([x for m in metrics
+                          for x in (names_by.get(m) or data.get("names", ("A", "B")))])
+
+    def width(pts) -> float:
+        return panel_width(2, _tag_in([n for n, _v in pts]), cat)
+
+    shown, blocks = _blocks(data, groups, metrics, width, fig)
+    axes, _x = place(fig, [p for b in blocks for p in b])
+    k = 0
+    for m in shown:
+        by = _by_group(data, groups, m)
+        na, nb = (data.get("names_by") or {}).get(m) or data.get("names", ("A", "B"))
+        block = axes[k:k + len(groups)]
+        k += len(groups)
+        for i, (ax, g) in enumerate(zip(block, groups)):
+            style_axes(ax)
+            column_style(ax)
+            col = group_color(i)
+            pts = by[g]
+            for _name, (a, b) in pts:
+                ax.plot([0, 1], [a, b], "-o", color=col, ms=4, lw=1, alpha=0.45)
+            if pts:
+                ma = float(np.mean([p[1][0] for p in pts]))
+                mb = float(np.mean([p[1][1] for p in pts]))
+                ax.plot([0, 1], [ma, mb], "-", color=text, lw=1.6, zorder=5)
+            ax.set_xticks([0, 1], [na, nb], fontsize=8)
+            # The categories' share of the panel; the rest is for the tags.
+            ax.set_xlim(-0.4, 1.4 + _tag_in([n for n, _v in pts]) / cat)
+            ax.set_title(f"{g} (n = {len(pts)})", fontsize=9, color=col)
+            if i == 0:
+                ax.set_ylabel(m, fontsize=9)
+        # The name tags once the shared y range is set, apart where they overlap.
+        for ax, g in zip(block, groups):
+            label_line_ends(ax, [(name, b) for name, (_a, b) in by[g]], 1.0, color=muted,
+                            dx=0.12)
+    left_title(fig, (title + "  ·  " if title else "")
+               + "one line per animal · dark: group mean", muted)
     return True
 
 
 def _draw_dots(fig, data: dict, groups: "Sequence[str]", metric: str, title: str) -> bool:
-    by = _by_group(data, groups, metric)
-    if not any(by.values()):
+    if not any(_by_group(data, groups, metric).values()):
         return _empty(fig, f"No animal with {metric}")
     muted = PLOT.get("muted", "#888")
-    ax = fig.add_subplot(111)
-    style_axes(ax)
-    rng = np.random.default_rng(0)
-    for i, g in enumerate(groups):
-        col = group_color(i)
-        v = np.array([p[1] for p in by[g]], dtype=float)
-        if not len(v):
-            continue
-        x = i + rng.uniform(-0.12, 0.12, len(v))
-        ax.plot(x, v, "o", color=col, ms=6, alpha=0.75)
-        for xi, (name, vi) in zip(x, by[g]):
-            ax.annotate(name, (xi, vi), xytext=(6, -3), textcoords="offset points",
-                        fontsize=7, color=muted)
-        m = float(v.mean())
-        s = float(v.std(ddof=1) / np.sqrt(len(v))) if len(v) > 1 else 0.0
-        ax.errorbar(i + 0.32, m, yerr=s, fmt="_", color=PLOT.get("text", "#222"),
-                    ms=18, mew=2.5, capsize=5, lw=1.5)
-    ax.set_xticks(range(len(groups)),
-                  [f"{g}\n(n = {len(by[g])})" for g in groups], fontsize=9)
-    ax.set_xlim(-0.6, len(groups) - 0.2)
-    ax.set_ylabel(metric, fontsize=9)
-    ax.set_title((title + "  ·  " if title else "") + "one dot per animal · bar: mean ± SEM",
-                 fontsize=9, color=muted)
+    text = PLOT.get("text", "#222")
+    metrics = [m for m in metric_order(data, metric)
+               if any(_by_group(data, groups, m).values())]
+    # One panel per metric, the groups side by side in it (the tags of a
+    # group between its column and the next).
+    cat = category_width([f"{g}\n(n = 00)" for g in groups])
+    blocks = []
+    for m in metrics:
+        by = _by_group(data, groups, m)
+        tag = max((_tag_in([n for n, _v in by[g]]) for g in groups), default=0.0)
+        step = 1.0 + tag / cat
+        # x from -0.5 to the last column + 0.5, then its tags.
+        blocks.append([Panel(cat * ((len(groups) - 1) * step + 1.0) + tag)])
+    n = fit(fig.get_size_inches()[0], blocks)
+    axes, _x = place(fig, [b[0] for b in blocks[:n]])
+    for ax, m in zip(axes, metrics[:n]):
+        style_axes(ax)
+        column_style(ax)
+        by = _by_group(data, groups, m)
+        tag = max((_tag_in([nm for nm, _v in by[g]]) for g in groups), default=0.0)
+        step = 1.0 + tag / cat          # a column and its tags
+        rng = np.random.default_rng(0)
+        for i, g in enumerate(groups):
+            col = group_color(i)
+            v = np.array([p[1] for p in by[g]], dtype=float)
+            if not len(v):
+                continue
+            xc = i * step
+            ax.plot(xc + rng.uniform(-0.14, 0.14, len(v)), v, "o", color=col, ms=5,
+                    alpha=0.8, zorder=3)
+            mval = float(v.mean())
+            s = float(v.std(ddof=1) / np.sqrt(len(v))) if len(v) > 1 else 0.0
+            # Prism's look: the mean a line across the dots, the SEM whiskers.
+            ax.plot([xc - 0.3, xc + 0.3], [mval, mval], "-", color=text, lw=1.4, zorder=4)
+            ax.errorbar(xc, mval, yerr=s, fmt="none", ecolor=text, capsize=4, lw=1.0,
+                        zorder=4)
+        for i, g in enumerate(groups):
+            label_line_ends(ax, [(nm, float(vv)) for nm, vv in by[g]], i * step + 0.3,
+                            fontsize=6.5, color=muted, dx=0.05)
+        ax.set_xticks([i * step for i in range(len(groups))],
+                      [f"{g}\n(n = {len(by[g])})" for g in groups], fontsize=8)
+        ax.set_xlim(-0.5, (len(groups) - 1) * step + 0.5 + tag / cat)
+        ax.set_ylabel(m, fontsize=9)
+    left_title(fig, (title + "  ·  " if title else "") + "one dot per animal · line: mean ± SEM",
+               muted)
     return True
 
 
@@ -243,55 +315,69 @@ def _draw_segments(fig, data: dict, groups: "Sequence[str]", metric: str,
                    show_animals: bool, title: str) -> bool:
     """Every segment of every animal: one panel per group, the segments in
     their order on x, a thin line per animal (its name at the end), the
-    group mean ± SEM thick. With the Δ % option the values are the change
-    from the reference (0 % there, a dashed line)."""
-    by = _by_group(data, groups, metric)
-    if not any(by.values()):
+    group mean ± SEM dark. With the Δ % option the values are the change
+    from the reference (0 % there, a dashed line). The metrics after
+    *metric* follow, as many as fit."""
+    if not any(_by_group(data, groups, metric).values()):
         return _empty(fig, f"No animal with {metric}")
     tags = list(data.get("tags") or [])
     k = len(tags)
     x = np.arange(k, dtype=float)
-    pct = metric in (data.get("pct_metrics") or [])
     ref = str(data.get("ref", ""))
     muted = PLOT.get("muted", "#888")
     text = PLOT.get("text", "#222")
-    axes = fig.subplots(1, len(groups), sharey=True, squeeze=False)[0]
-    for i, (ax, g) in enumerate(zip(axes, groups)):
-        style_axes(ax)
-        col = group_color(i)
-        pts = by[g]
-        if pct:
-            ax.axhline(0, color=muted, lw=0.8, ls="--", zorder=1)
-        for _name, v in pts:
-            v = np.asarray(v, dtype=float)
-            ok = np.isfinite(v)
-            ax.plot(x[ok], v[ok], "-o", color=col, ms=3.5, lw=0.9,
-                    alpha=0.45 if show_animals or len(pts) <= 12 else 0.25, zorder=2)
-        if pts:
-            y = np.array([np.asarray(v, dtype=float) for _n, v in pts]).reshape(len(pts), k)
-            n = np.isfinite(y).sum(axis=0)
-            with np.errstate(invalid="ignore", divide="ignore"):
-                m = np.nanmean(np.where(np.isfinite(y), y, np.nan), axis=0) if n.any() else \
-                    np.full(k, np.nan)
-                sd = np.array([np.nanstd(y[:, j], ddof=1) if n[j] > 1 else np.nan
-                               for j in range(k)])
-                sem = sd / np.sqrt(np.maximum(n, 1))
-            ax.errorbar(x, m, yerr=np.where(np.isfinite(sem), sem, 0), fmt="-s", color=text,
-                        lw=2.6, ms=6, capsize=5, capthick=1.8, zorder=5)
-        ax.set_xticks(x, tags, fontsize=9)
-        ax.set_xlim(-0.35, k - 1 + 0.75)
-        ax.set_title(f"{g} (n = {len(pts)})", fontsize=10, color=col)
-        if i == 0:
-            ax.set_ylabel(pct_name(metric, ref) if pct else metric, fontsize=9)
-    # The name tags once the shared y range is set, apart where they overlap.
-    for ax, g in zip(axes, groups):
-        if by[g]:
+    metrics = [m for m in metric_order(data, metric)
+               if any(_by_group(data, groups, m).values())]
+
+    cat = category_width(tags)
+
+    def width(pts) -> float:
+        return panel_width(k, _tag_in([n for n, _v in pts]), cat)
+
+    shown, blocks = _blocks(data, groups, metrics, width, fig)
+    axes, _x = place(fig, [p for b in blocks for p in b])
+    j0 = 0
+    for m in shown:
+        by = _by_group(data, groups, m)
+        pct = m in (data.get("pct_metrics") or [])
+        block = axes[j0:j0 + len(groups)]
+        j0 += len(groups)
+        for i, (ax, g) in enumerate(zip(block, groups)):
+            style_axes(ax)
+            column_style(ax)
+            col = group_color(i)
+            pts = by[g]
+            if pct:
+                ax.axhline(0, color=muted, lw=0.8, ls="--", zorder=1)
+            for _name, v in pts:
+                v = np.asarray(v, dtype=float)
+                ok = np.isfinite(v)
+                ax.plot(x[ok], v[ok], "-o", color=col, ms=3.5, lw=0.9,
+                        alpha=0.45 if show_animals or len(pts) <= 12 else 0.25, zorder=2)
+            if pts:
+                y = np.array([np.asarray(v, dtype=float) for _n, v in pts]).reshape(len(pts), k)
+                n = np.isfinite(y).sum(axis=0)
+                with np.errstate(invalid="ignore", divide="ignore"):
+                    mean = np.nanmean(np.where(np.isfinite(y), y, np.nan), axis=0) \
+                        if n.any() else np.full(k, np.nan)
+                    sd = np.array([np.nanstd(y[:, j], ddof=1) if n[j] > 1 else np.nan
+                                   for j in range(k)])
+                    sem = sd / np.sqrt(np.maximum(n, 1))
+                ax.errorbar(x, mean, yerr=np.where(np.isfinite(sem), sem, 0), fmt="-s",
+                            color=text, lw=1.6, ms=4, capsize=4, capthick=1.1, zorder=5)
+            ax.set_xticks(x, tags, fontsize=8)
+            ax.set_xlim(-0.4, k - 1 + 0.4 + _tag_in([nm for nm, _v in pts]) / cat)
+            ax.set_title(f"{g} (n = {len(pts)})", fontsize=9, color=col)
+            if i == 0:
+                ax.set_ylabel(pct_name(m, ref) if pct else m, fontsize=9)
+        # The name tags once the shared y range is set, apart where they overlap.
+        for ax, g in zip(block, groups):
             ends = []
             for name, v in by[g]:
                 v = np.asarray(v, dtype=float)
                 if np.isfinite(v[-1]):
                     ends.append((name, float(v[-1])))
-            label_line_ends(ax, ends, float(k - 1), color=muted, dx=0.06)
-    fig.suptitle((title + "  ·  " if title else "")
-                 + "one line per animal · thick: group mean ± SEM", fontsize=8, color=muted)
+            label_line_ends(ax, ends, float(k - 1), color=muted, dx=0.12)
+    left_title(fig, (title + "  ·  " if title else "")
+               + "one line per animal · dark: group mean ± SEM", muted)
     return True

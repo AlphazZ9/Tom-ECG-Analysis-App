@@ -125,8 +125,10 @@ def test_paired_figure_tags_do_not_overlap(tmp_path):
     fig = Figure(figsize=(6, 4), dpi=100)
     draw_group_tab_figure(fig, res)
     fig.canvas.draw()
+    # The first panel is the metric chosen; the metrics after it follow,
+    # each panel with its own tags.
+    assert len(fig.axes[0].texts) == len(vals)
     boxes = [a.get_window_extent() for ax in fig.axes for a in ax.texts]
-    assert len(boxes) == len(vals)
     for i in range(len(boxes)):
         for j in range(i + 1, len(boxes)):
             assert not boxes[i].overlaps(boxes[j]), (i, j)

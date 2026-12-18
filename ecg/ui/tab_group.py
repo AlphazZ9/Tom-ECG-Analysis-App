@@ -799,6 +799,8 @@ class TabGroupMixin:
         # Family first, then the metric: the list mixes HR, SD, power... metrics
         # (All metrics, Whole recording); a short list stays one drop-down.
         cb_fm = FamilyCombo(hdr_f, width=260, command=lambda _v: _draw(), flat_max=8)
+        tip(cb_fm, "The metric drawn first; the metrics after it in the list follow on its "
+                   "right, as many as the width holds (narrow panels, as in Prism)")
         # One pair / All pairs on 3 segments or more: the tested pair, or
         # every segment at once (group mean ± SEM of each, in order).
         seg_view = PillGroup(hdr_f, [FIG_PAIR, FIG_ALL_SEGMENTS],

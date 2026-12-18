@@ -346,7 +346,7 @@ class TabMorphologyMixin:
         self._morph_dist = ctk.CTkFrame(card, fg_color="transparent")
         self._morph_dist.pack(fill="x", padx=CARD_PAD, pady=(0, CARD_PAD))
         for slot, w, h, px, placeholder in (
-                ("intervals", 14, 6.0, 380, "Click Measure intervals to display"),
+                ("intervals", 14, 3.0, 300, "Click Measure intervals to display"),
                 ("beat_dist", 14, 4.0, 280, "Click Analyze all to display")):
             holder = ctk.CTkFrame(self._morph_dist, fg_color=PANEL, corner_radius=0,
                                   height=int(px * THEME.font_scale))

@@ -7,9 +7,9 @@ The group figure of a Compare segments group table, for two segments A / B:
 * two Poincaré panels on the same square axes, one ellipse per animal (centre
   at its mean RR on the identity line, half-axes SD2 along it and SD1 across
   it, the app's ellipse) and the group mean ellipse (mean of the centres, of
-  SD1 and of SD2) drawn thick -- the group counterpart of one animal's
+  SD1 and of SD2) drawn solid (the animals faded) -- the group counterpart of one animal's
   Poincaré clouds, without pooling the beats of animals of different size;
-* before-after panels (one line per animal, the median thick) of the
+* before-after panels (one line per animal, the median dark) of the
   metrics the paired tests are run on.
 
 Only the group table is needed: it holds each segment's mean RR, SD1 and SD2.
@@ -25,6 +25,8 @@ import numpy as np
 import pandas as pd
 from matplotlib.patches import Ellipse
 
+from ecg.ui.column_layout import (AXIS_IN, EDGE_IN, SHARED_GAP_IN, Panel, category_width, column_style,
+                                  left_title, panel_width, place)
 from ecg.ui.group_tab_figure import label_line_ends, spread_labels
 from ecg.ui.plots import style_axes
 from ecg.ui.theme import CHART, PLOT
@@ -85,8 +87,8 @@ def draw_group_figure(fig, df: "pd.DataFrame", a: str, b: str,
                     color=PLOT.get("text", "#222"), alpha=0.75, zorder=6)
         m = float(rr[tag].mean())
         ax.add_patch(Ellipse((m, m), 2 * float(s2[tag].mean()), 2 * float(s1[tag].mean()),
-                             angle=45, fill=False, ec=col, lw=2.6, zorder=4))
-        ax.plot(m, m, "o", ms=7, color="white", mec=col, mew=2, zorder=5)
+                             angle=45, fill=False, ec=col, lw=1.6, zorder=4))
+        ax.plot(m, m, "o", ms=5, color="white", mec=col, mew=1.3, zorder=5)
         ax.set_xlim(*lim)
         ax.set_ylim(*lim)
         ax.set_aspect("equal", adjustable="box")
@@ -104,13 +106,13 @@ def draw_group_figure(fig, df: "pd.DataFrame", a: str, b: str,
             ax.plot([0, 1], [p0, p1], "-o", color=muted, ms=3.5, lw=0.9, alpha=0.8)
         if ok.any():
             ax.plot([0, 1], [np.median(va[ok]), np.median(vb[ok])], "-", color=PLOT.get("text", "#222"),
-                    lw=2.5)
+                    lw=1.6)
         ax.set_xticks([0, 1], [show[a], show[b]], fontsize=8)
         ax.set_xlim(-0.3, 1.3)
         ax.set_title(label, fontsize=9)
     fig.suptitle((title + "  ·  " if title else "")
-                 + "thin: each animal (centre = mean RR, half-axes SD2 / SD1) · thick: group mean; "
-                   "right: one line per animal, median thick", fontsize=8, color=muted)
+                 + "faded: each animal (centre = mean RR, half-axes SD2 / SD1) · solid: group mean; "
+                   "right: one line per animal, median dark", fontsize=8, color=muted)
     return True
 
 
@@ -127,7 +129,7 @@ def draw_all_pairs_figure(fig, res, metric: str = MAIN_METRIC, title: str = "",
                           color: "Optional[str]" = None) -> bool:
     """One panel per pair of an all-pairs run (ecg.io.group_stats.
     AllPairsResult): one before → after line per animal for *metric* (Mean
-    HR by default), the median thick, the pair's Wilcoxon p (and its Holm p)
+    HR by default), the median in colour, the pair's Wilcoxon p (and its Holm p)
     in the title; the panels share the y axis. False when no pair holds the
     metric."""
     muted = PLOT.get("muted", "#888")
@@ -141,7 +143,20 @@ def draw_all_pairs_figure(fig, res, metric: str = MAIN_METRIC, title: str = "",
                 ha="center", va="center", transform=ax.transAxes, color=muted)
         ax.set_axis_off()
         return False
-    axes = fig.subplots(1, len(pairs), sharey=True, squeeze=False)[0]
+    # Narrow panels, as in Prism (a pair stretched over a third of a 14 in
+    # figure); the pairs side by side, sharing the y axis.
+    cat = category_width([x for pr in pairs for x in (pr.name_a, pr.name_b)])
+    tag = 0.1 + 0.55 * 6.5 / 72.0 * max(
+        (len(str(s)) for pr in pairs for s in (pr.used["subject"] if "subject" in pr.used else [])),
+        default=0)
+    title_in = max(len(line) for pr in pairs for line in str(pr.title).split("\n")) * 0.5 * 9 / 72
+    w = max(panel_width(2, tag, cat), title_in)
+    # Many pairs: narrower panels rather than panels off the figure.
+    room = fig.get_size_inches()[0] - 2 * EDGE_IN - AXIS_IN \
+        - (len(pairs) - 1) * (SHARED_GAP_IN + 0.15)
+    w = max(0.8, min(w, room / len(pairs)))
+    axes, _x = place(fig, [Panel(w)] + [Panel(w, SHARED_GAP_IN + 0.15, True)
+                                        for _ in pairs[1:]], top_in=0.85)
     holm_col = "Wilcoxon p (Holm, all pairs)" if res.holm_across else "Wilcoxon p (Holm)"
     tags: "list[tuple]" = []
     for ax, pr in zip(axes, pairs):
@@ -155,9 +170,10 @@ def draw_all_pairs_figure(fig, res, metric: str = MAIN_METRIC, title: str = "",
             ax.plot([0, 1], [p0, p1], "-o", color=muted, ms=3.5, lw=0.9, alpha=0.8)
         tags.append((ax, list(zip(np.asarray(ids, dtype=object)[ok], vb[ok]))))
         if ok.any():
-            ax.plot([0, 1], [np.median(va[ok]), np.median(vb[ok])], "-", color=color, lw=2.6)
+            ax.plot([0, 1], [np.median(va[ok]), np.median(vb[ok])], "-", color=color, lw=1.6)
         ax.set_xticks([0, 1], [pr.name_a, pr.name_b], fontsize=8)
-        ax.set_xlim(-0.3, 1.35)
+        column_style(ax)
+        ax.set_xlim(-0.4, 1.4 + (w - panel_width(2, 0, cat)) / cat)
         p = ph = float("nan")
         if len(pr.stats) and metric in set(pr.stats["Metric"]):
             r = pr.stats.set_index("Metric").loc[metric]
@@ -169,10 +185,8 @@ def draw_all_pairs_figure(fig, res, metric: str = MAIN_METRIC, title: str = "",
     # The name tags once the shared y range is set, apart where they would overlap.
     for ax, items in tags:
         label_line_ends(ax, [(str(n), float(y)) for n, y in items], 1.0, fontsize=6.5,
-                        color=muted, dx=0.03)
-    for ax in axes[len(pairs):]:
-        ax.set_axis_off()
-    fig.suptitle((title + "  ·  " if title else "")
-                 + "one line per animal, median thick · two-sided Wilcoxon signed-rank across "
-                   "animals", fontsize=8, color=muted)
+                        color=muted, dx=0.1)
+    left_title(fig, (title + "  ·  " if title else "")
+               + "one line per animal, median in colour · two-sided Wilcoxon signed-rank across "
+                 "animals", muted)
     return True
