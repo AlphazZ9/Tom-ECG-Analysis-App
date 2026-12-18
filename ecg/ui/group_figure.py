@@ -25,6 +25,8 @@ import numpy as np
 import pandas as pd
 from matplotlib.patches import Ellipse
 
+from ecg.ui.column_layout import (AXIS_IN, EDGE_IN, SHARED_GAP_IN, Panel, category_width, column_style,
+                                  left_title, panel_width, place)
 from ecg.ui.group_tab_figure import label_line_ends, spread_labels
 from ecg.ui.plots import style_axes
 from ecg.ui.theme import CHART, PLOT
@@ -141,7 +143,20 @@ def draw_all_pairs_figure(fig, res, metric: str = MAIN_METRIC, title: str = "",
                 ha="center", va="center", transform=ax.transAxes, color=muted)
         ax.set_axis_off()
         return False
-    axes = fig.subplots(1, len(pairs), sharey=True, squeeze=False)[0]
+    # Narrow panels, as in Prism (a pair stretched over a third of a 14 in
+    # figure); the pairs side by side, sharing the y axis.
+    cat = category_width([x for pr in pairs for x in (pr.name_a, pr.name_b)])
+    tag = 0.1 + 0.55 * 6.5 / 72.0 * max(
+        (len(str(s)) for pr in pairs for s in (pr.used["subject"] if "subject" in pr.used else [])),
+        default=0)
+    title_in = max(len(line) for pr in pairs for line in str(pr.title).split("\n")) * 0.5 * 9 / 72
+    w = max(panel_width(2, tag, cat), title_in)
+    # Many pairs: narrower panels rather than panels off the figure.
+    room = fig.get_size_inches()[0] - 2 * EDGE_IN - AXIS_IN \
+        - (len(pairs) - 1) * (SHARED_GAP_IN + 0.15)
+    w = max(0.8, min(w, room / len(pairs)))
+    axes, _x = place(fig, [Panel(w)] + [Panel(w, SHARED_GAP_IN + 0.15, True)
+                                        for _ in pairs[1:]], top_in=0.85)
     holm_col = "Wilcoxon p (Holm, all pairs)" if res.holm_across else "Wilcoxon p (Holm)"
     tags: "list[tuple]" = []
     for ax, pr in zip(axes, pairs):
@@ -157,7 +172,8 @@ def draw_all_pairs_figure(fig, res, metric: str = MAIN_METRIC, title: str = "",
         if ok.any():
             ax.plot([0, 1], [np.median(va[ok]), np.median(vb[ok])], "-", color=color, lw=2.6)
         ax.set_xticks([0, 1], [pr.name_a, pr.name_b], fontsize=8)
-        ax.set_xlim(-0.3, 1.35)
+        column_style(ax)
+        ax.set_xlim(-0.4, 1.4 + (w - panel_width(2, 0, cat)) / cat)
         p = ph = float("nan")
         if len(pr.stats) and metric in set(pr.stats["Metric"]):
             r = pr.stats.set_index("Metric").loc[metric]
@@ -169,10 +185,8 @@ def draw_all_pairs_figure(fig, res, metric: str = MAIN_METRIC, title: str = "",
     # The name tags once the shared y range is set, apart where they would overlap.
     for ax, items in tags:
         label_line_ends(ax, [(str(n), float(y)) for n, y in items], 1.0, fontsize=6.5,
-                        color=muted, dx=0.03)
-    for ax in axes[len(pairs):]:
-        ax.set_axis_off()
-    fig.suptitle((title + "  ·  " if title else "")
-                 + "one line per animal, median thick · two-sided Wilcoxon signed-rank across "
-                   "animals", fontsize=8, color=muted)
+                        color=muted, dx=0.1)
+    left_title(fig, (title + "  ·  " if title else "")
+               + "one line per animal, median thick · two-sided Wilcoxon signed-rank across "
+                 "animals", muted)
     return True
