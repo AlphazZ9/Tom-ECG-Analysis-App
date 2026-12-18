@@ -151,7 +151,7 @@ def test_one_pair_percent_and_all_pairs_refused(tmp_path):
     res = gcond.analyse_segments_by_condition(sh, an, "Pre Stim", "Stim", pct=True)
     r = res.stats.set_index("Metric").loc[HR]
     assert r["DMX Δ Stim mean"] == pytest.approx(-40 / 530 * 100, abs=1)
-    assert f"{gc.pct_name(HR, 'Pre Stim')} (Stim) · by condition" in dict(res.prism)
+    assert f"{gc.pct_table_title(HR)} (Stim) · by condition" in dict(res.prism)
     with pytest.raises(ValueError, match="One pair or All vs reference"):
         gcond.analyse_segments_by_condition(sh, an, "Pre Stim", pairs=gc.PAIRS_ALL)
 

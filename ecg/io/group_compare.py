@@ -1047,7 +1047,7 @@ def analyse_segments_vs_reference(sheets: "Mapping[str, pd.DataFrame]", animals:
                 if "post-hoc" in ex:
                     row[f"{t} post-hoc"] = ex["post-hoc"]
                     row[f"{t} post-hoc (Mann-Whitney, Holm)"] = ex["post-hoc (Mann-Whitney, Holm)"]
-                title = (f"{pct_name(m, ref)} ({t})" if use_pct else f"Δ {m} ({t} − {ref})")
+                title = (f"{pct_table_title(m)} ({t})" if use_pct else f"Δ {m} ({t} − {ref})")
                 prism.append(_column_table(title, {g: deltas[t].get(g, []) for g in order}))
             row["group × segment p GG"] = math.nan
             complete = [k for k in keys if all(math.isfinite(x) for x in vals[k])]

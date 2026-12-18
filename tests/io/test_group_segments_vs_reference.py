@@ -126,7 +126,8 @@ def test_percent_change_of_the_reference(tmp_path):
     assert name == "Mean HR (60000/mean NN) (Δ % vs Pre Stim)"
     # Prism: the title Compare segments gives it, without the reference.
     assert gc.pct_table_title(HR) == "Δ % Mean HR (60000/mean NN)"
-    assert f"{gc.pct_table_title(HR)} · Control" in titles and f"{name} (Stim)" in titles
+    pct = gc.pct_table_title(HR)
+    assert f"{pct} · Control" in titles and f"{pct} (Stim)" in titles
     # The figure starts every animal at 0 %.
     fig_v = res.figure["values"][HR]
     assert all(v[0] == 0.0 for v in fig_v.values())

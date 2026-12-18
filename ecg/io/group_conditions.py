@@ -499,7 +499,7 @@ def analyse_segments_by_condition(sheets: "Mapping[str, pd.DataFrame]",
             row[f"{t} conditions n"], row[f"{t} dz"] = pt["n"], pt["dz"]
             row[f"_{t} ph"] = pt["post-hoc"]
             subjects = sorted({s for c in order for s in deltas[t].get(c, {})}, key=str)
-            title = f"{pct_name(m, ref)} ({t})" if use_pct else f"Δ {m} ({t} − {ref})"
+            title = f"{pct_table_title(m)} ({t})" if use_pct else f"Δ {m} ({t} − {ref})"
             prism.append(_paired_table(f"{title} · by condition", subjects,
                                        {c: [deltas[t].get(c, {}).get(s, math.nan)
                                             for s in subjects] for c in order}))
