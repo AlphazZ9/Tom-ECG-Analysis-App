@@ -36,6 +36,7 @@ from ecg.io.group_compare import (
     GroupResult, _decimals, _display, _grouped_table, _holm_column, _num, _paired_table,
     check_rows,
     cohen_dz, describe, fmt_mean, fmt_p, friedman_p, metric_names, pct_change, pct_name,
+    pct_table_title,
     segment_tags, whole_metrics, within_test,
 )
 from ecg.io.group_data import SHEET_SEGMENTS, SHEET_WHOLE
@@ -472,7 +473,7 @@ def analyse_segments_by_condition(sheets: "Mapping[str, pd.DataFrame]",
             none = [math.nan] * k_all
             for gt in (_grouped_table(f"{m} · by condition", tags, {
                            c: [(s, vals[m][c].get(s, none)) for s in everyone] for c in order}),
-                       _grouped_table(f"{pct_name(m, ref)} · by condition", others, {
+                       _grouped_table(f"{pct_table_title(m)} · by condition", others, {
                            c: [(s, [change(vals[m][c].get(s, none), j, True)
                                     for j in range(k_all) if j != ir]) for s in everyone]
                            for c in order}) if use_pct else None):

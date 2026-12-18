@@ -192,5 +192,5 @@ def test_grouped_prism_table_by_condition(tmp_path):
     df = sh[gd.SHEET_SEGMENTS]
     na2 = df.loc[df["file"] == "2 - STIM OPTO NA.smr", f"{HR} Stim"].iloc[0]
     assert float(tb["subcolumns"]["NA"][1][1]) == pytest.approx(na2)
-    pct = tables[f"{gc.pct_name(HR, 'Pre Stim')} · by condition{gc.GROUPED}"]
+    pct = tables[f"{gc.pct_table_title(HR)} · by condition{gc.GROUPED}"]
     assert pct["rows"] == ["Stim", "Post Stim"]

@@ -1,0 +1,2 @@
+### Changed
+- **Group tab: the Prism Δ % tables have the same titles as in Compare segments.** With "Δ % of reference" ticked, the per-group and Grouped tables are now "Δ % SDNN · Control", "Δ % SDNN · Grouped", "Δ % SDNN · by condition · Grouped" (before: "SDNN (Δ % vs Pre)…"): the reference is no longer in the title (it is in the project notes), so the Δ % graphs of the Prism templates fill whatever the reference is called. A template table is emptied only when it is the Δ % of a main measure or of a metric of the export, never any table whose title starts with "Δ %".

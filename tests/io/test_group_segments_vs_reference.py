@@ -124,7 +124,9 @@ def test_percent_change_of_the_reference(tmp_path):
     titles = [t[0] for t in res.prism]
     name = gc.pct_name(HR, "Pre Stim")
     assert name == "Mean HR (60000/mean NN) (Δ % vs Pre Stim)"
-    assert f"{name} · Control" in titles and f"{name} (Stim)" in titles
+    # Prism: the title Compare segments gives it, without the reference.
+    assert gc.pct_table_title(HR) == "Δ % Mean HR (60000/mean NN)"
+    assert f"{gc.pct_table_title(HR)} · Control" in titles and f"{name} (Stim)" in titles
     # The figure starts every animal at 0 %.
     fig_v = res.figure["values"][HR]
     assert all(v[0] == 0.0 for v in fig_v.values())
@@ -221,7 +223,7 @@ def test_grouped_prism_tables_groups_by_segments(tmp_path):
     df = sh[gd.SHEET_SEGMENTS].set_index("subject")
     assert float(cno[0][1]) == pytest.approx(df.loc["M2", f"{HR} Stim"])
     assert cno[1][2] is None                     # M4 has no Post Stim
-    pct = tables[f"{gc.pct_name(HR, 'Pre Stim')}{gc.GROUPED}"]
+    pct = tables[f"{gc.pct_table_title(HR)}{gc.GROUPED}"]
     assert pct["rows"] == ["Stim", "Post Stim"]
     m1 = pct["subcolumns"]["Control"][0]
     assert float(m1[0]) == pytest.approx(

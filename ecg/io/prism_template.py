@@ -927,13 +927,27 @@ def _metric_key(title: str) -> str:
     return _norm(_clean(title).split(PAIR_SEP.strip(), 1)[0])
 
 
+def _is_main_delta(n: str, keys: "set[str]") -> bool:
+    """*n* (a normalised title) is the Δ % table of a main measure, as
+    Compare segments and the Group tab make it ("Δ % SDNN", "Δ % SDNN ·
+    Grouped"...), or of a metric of this export (*keys*, units dropped) --
+    not just any title that starts with "Δ %"."""
+    from ecg.io.segment_export import MAIN_DELTA_LABELS
+    if not n.startswith(_DELTA_PREFIX):
+        return False
+    rest = n[len(_DELTA_PREFIX):].split(PAIR_SEP.strip(), 1)[0].strip()
+    known = {_norm(lbl) for lbl in MAIN_DELTA_LABELS}
+    known |= {re.sub(r"\s*\([^()]*\)\s*$", "", k).strip() for k in keys}
+    return rest in known
+
+
 def _is_ours(title: str, head: str, keys: "set[str]") -> bool:
     """A template table this app makes: a metric of the tables written (all
     segments or a pair), or one of a recording's extra tables."""
     n = _norm(title)
     if not n:
         return False
-    if _metric_key(title) in keys or n in _EXTRA_TITLES or n.startswith(_DELTA_PREFIX):
+    if _metric_key(title) in keys or n in _EXTRA_TITLES or _is_main_delta(n, keys):
         return True
     xy = re.search(r'\bTableType\s*=\s*"XY"', head) is not None
     return xy and n.startswith(_EXTRA_XY_PREFIXES)

@@ -819,6 +819,15 @@ def pct_name(metric: str, ref: str) -> str:
     return f"{base} (Δ % vs {ref})"
 
 
+def pct_table_title(metric: str) -> str:
+    """The Prism title of a metric's Δ % table ("SDNN (ms)" -> "Δ % SDNN"):
+    the same as Compare segments' (segment_export.delta_frame), without the
+    reference's name, so that one Prism template serves every protocol (the
+    reference is in the project notes)."""
+    base = re.sub(r"\s*\([^()]*\)\s*$", "", metric).strip() or metric
+    return f"Δ % {base}"
+
+
 def pct_change(ref: float, value: float) -> float:
     """100 · (value − ref) / ref; NaN when *ref* is not a positive number
     (a % of zero or of a negative value means nothing)."""
@@ -1007,14 +1016,14 @@ def analyse_segments_vs_reference(sheets: "Mapping[str, pd.DataFrame]", animals:
                                        {t: [vals[k][j] for k in ks] for j, t in enumerate(tags)}))
             if use_pct:
                 prism.append(_paired_table(
-                    f"{pct_name(m, ref)}{sub}", [titles[k] for k in ks],
+                    f"{pct_table_title(m)}{sub}", [titles[k] for k in ks],
                     {t: [change(vals[k], j, True) for k in ks]
                      for j, t in enumerate(tags) if j != ir}))
         if multi and not desc:
             # Groups × segments, ready for Prism's two-way RM ANOVA.
             for gt in (_grouped_table(m, tags, {g: [(titles[k], vals[k]) for k in keys
                                                     if gmap[k] == g] for g in order}),
-                       _grouped_table(pct_name(m, ref), others, {
+                       _grouped_table(pct_table_title(m), others, {
                            g: [(titles[k], [change(vals[k], j, True) for j in range(k_all)
                                             if j != ir]) for k in keys if gmap[k] == g]
                            for g in order}) if use_pct else None):

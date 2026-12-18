@@ -126,6 +126,13 @@ MAIN_DELTA_KEYS: "tuple[str, ...]" = (
     "hr_mean", "rr_mean", "sdnn", "rmssd", "pnn6", "lf", "hf", "lf_hf",
     "sd1", "sd2", "pr_median", "qrs_median", "br_rate",
 )
+# Their labels in the comparison table (the titles of their Δ % tables,
+# "Δ % SDNN", in Compare segments and the Group tab alike).
+MAIN_DELTA_LABELS: "tuple[str, ...]" = (
+    "Mean HR (60000/mean NN)", "Mean RR", "SDNN", "RMSSD", "pNN6", "LF power", "HF power",
+    "LF/HF", "Poincaré SD1", "Poincaré SD2", "PR (median)", "QRS (median)",
+    "Breathing rate (median)",
+)
 DELTA_TITLE = "Δ % (main metrics)"
 DELTA_PREFIX = "Δ % "
 

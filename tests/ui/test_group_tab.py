@@ -272,7 +272,7 @@ def test_all_vs_reference_and_percent_in_the_tab(root, tmp_path, monkeypatch):
     menus[-1]()
     got = pt.read_tables(str(out))
     assert list(got[f"{HR} · Control"]["columns"]) == ["Pre Stim", "Stim", "Post Stim"]
-    assert list(got[f"{gc.pct_name(HR, 'Pre Stim')} · CNO"]["columns"]) == ["Stim", "Post Stim"]
+    assert list(got[f"{gc.pct_table_title(HR)} · CNO"]["columns"]) == ["Stim", "Post Stim"]
     assert not root.errors
 
 
