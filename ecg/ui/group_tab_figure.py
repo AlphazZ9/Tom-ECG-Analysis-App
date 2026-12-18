@@ -7,10 +7,10 @@ The figure of the Group tab, from GroupResult.figure (ecg.io.group_compare):
 * time: mean ± SEM per group and bin (a band), the time 0 dashed, the test
   window shaded, optionally one thin line per animal;
 * paired (Pre/Post segments, Event-locked): one panel per group, one line
-  per animal from the reference to the condition, the group mean thick;
+  per animal from the reference to the condition, the group mean dark;
 * segments (Pre/Post segments, all vs reference): one panel per group, the
   segments in order on x, a thin line per animal, the group mean ± SEM
-  thick (as a Δ % of the reference, at 0, with that option);
+  dark (as a Δ % of the reference, at 0, with that option);
 * dots (Whole recording): one column per group, a dot per animal, the mean
   ± SEM.
 """
@@ -243,7 +243,7 @@ def _draw_paired(fig, data: dict, groups: "Sequence[str]", metric: str, title: s
             if pts:
                 ma = float(np.mean([p[1][0] for p in pts]))
                 mb = float(np.mean([p[1][1] for p in pts]))
-                ax.plot([0, 1], [ma, mb], "-", color=text, lw=3, zorder=5)
+                ax.plot([0, 1], [ma, mb], "-", color=text, lw=1.6, zorder=5)
             ax.set_xticks([0, 1], [na, nb], fontsize=8)
             # The categories' share of the panel; the rest is for the tags.
             ax.set_xlim(-0.4, 1.4 + _tag_in([n for n, _v in pts]) / cat)
@@ -255,7 +255,7 @@ def _draw_paired(fig, data: dict, groups: "Sequence[str]", metric: str, title: s
             label_line_ends(ax, [(name, b) for name, (_a, b) in by[g]], 1.0, color=muted,
                             dx=0.12)
     left_title(fig, (title + "  ·  " if title else "")
-               + "one line per animal · thick: group mean", muted)
+               + "one line per animal · dark: group mean", muted)
     return True
 
 
@@ -296,8 +296,8 @@ def _draw_dots(fig, data: dict, groups: "Sequence[str]", metric: str, title: str
             mval = float(v.mean())
             s = float(v.std(ddof=1) / np.sqrt(len(v))) if len(v) > 1 else 0.0
             # Prism's look: the mean a line across the dots, the SEM whiskers.
-            ax.plot([xc - 0.3, xc + 0.3], [mval, mval], "-", color=text, lw=2, zorder=4)
-            ax.errorbar(xc, mval, yerr=s, fmt="none", ecolor=text, capsize=4, lw=1.2,
+            ax.plot([xc - 0.3, xc + 0.3], [mval, mval], "-", color=text, lw=1.4, zorder=4)
+            ax.errorbar(xc, mval, yerr=s, fmt="none", ecolor=text, capsize=4, lw=1.0,
                         zorder=4)
         for i, g in enumerate(groups):
             label_line_ends(ax, [(nm, float(vv)) for nm, vv in by[g]], i * step + 0.3,
@@ -315,7 +315,7 @@ def _draw_segments(fig, data: dict, groups: "Sequence[str]", metric: str,
                    show_animals: bool, title: str) -> bool:
     """Every segment of every animal: one panel per group, the segments in
     their order on x, a thin line per animal (its name at the end), the
-    group mean ± SEM thick. With the Δ % option the values are the change
+    group mean ± SEM dark. With the Δ % option the values are the change
     from the reference (0 % there, a dashed line). The metrics after
     *metric* follow, as many as fit."""
     if not any(_by_group(data, groups, metric).values()):
@@ -364,7 +364,7 @@ def _draw_segments(fig, data: dict, groups: "Sequence[str]", metric: str,
                                    for j in range(k)])
                     sem = sd / np.sqrt(np.maximum(n, 1))
                 ax.errorbar(x, mean, yerr=np.where(np.isfinite(sem), sem, 0), fmt="-s",
-                            color=text, lw=2.6, ms=6, capsize=5, capthick=1.8, zorder=5)
+                            color=text, lw=1.6, ms=4, capsize=4, capthick=1.1, zorder=5)
             ax.set_xticks(x, tags, fontsize=8)
             ax.set_xlim(-0.4, k - 1 + 0.4 + _tag_in([nm for nm, _v in pts]) / cat)
             ax.set_title(f"{g} (n = {len(pts)})", fontsize=9, color=col)
@@ -379,5 +379,5 @@ def _draw_segments(fig, data: dict, groups: "Sequence[str]", metric: str,
                     ends.append((name, float(v[-1])))
             label_line_ends(ax, ends, float(k - 1), color=muted, dx=0.12)
     left_title(fig, (title + "  ·  " if title else "")
-               + "one line per animal · thick: group mean ± SEM", muted)
+               + "one line per animal · dark: group mean ± SEM", muted)
     return True

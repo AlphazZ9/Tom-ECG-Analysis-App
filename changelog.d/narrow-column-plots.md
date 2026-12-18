@@ -10,3 +10,5 @@
   median, IQR, mean ± SD, CV, 2–98 % range) with the landmark definitions,
   the figure is lower, and its y scale no longer flattens a spread of a few
   tenths of a ms into a line.
+- The mean / median lines of these plots are thinner (about half), as in
+  Prism.

@@ -9,7 +9,7 @@ The group figure of a Compare segments group table, for two segments A / B:
   it, the app's ellipse) and the group mean ellipse (mean of the centres, of
   SD1 and of SD2) drawn thick -- the group counterpart of one animal's
   Poincaré clouds, without pooling the beats of animals of different size;
-* before-after panels (one line per animal, the median thick) of the
+* before-after panels (one line per animal, the median dark) of the
   metrics the paired tests are run on.
 
 Only the group table is needed: it holds each segment's mean RR, SD1 and SD2.
@@ -106,13 +106,13 @@ def draw_group_figure(fig, df: "pd.DataFrame", a: str, b: str,
             ax.plot([0, 1], [p0, p1], "-o", color=muted, ms=3.5, lw=0.9, alpha=0.8)
         if ok.any():
             ax.plot([0, 1], [np.median(va[ok]), np.median(vb[ok])], "-", color=PLOT.get("text", "#222"),
-                    lw=2.5)
+                    lw=1.6)
         ax.set_xticks([0, 1], [show[a], show[b]], fontsize=8)
         ax.set_xlim(-0.3, 1.3)
         ax.set_title(label, fontsize=9)
     fig.suptitle((title + "  ·  " if title else "")
                  + "thin: each animal (centre = mean RR, half-axes SD2 / SD1) · thick: group mean; "
-                   "right: one line per animal, median thick", fontsize=8, color=muted)
+                   "right: one line per animal, median dark", fontsize=8, color=muted)
     return True
 
 
@@ -129,7 +129,7 @@ def draw_all_pairs_figure(fig, res, metric: str = MAIN_METRIC, title: str = "",
                           color: "Optional[str]" = None) -> bool:
     """One panel per pair of an all-pairs run (ecg.io.group_stats.
     AllPairsResult): one before → after line per animal for *metric* (Mean
-    HR by default), the median thick, the pair's Wilcoxon p (and its Holm p)
+    HR by default), the median in colour, the pair's Wilcoxon p (and its Holm p)
     in the title; the panels share the y axis. False when no pair holds the
     metric."""
     muted = PLOT.get("muted", "#888")
@@ -170,7 +170,7 @@ def draw_all_pairs_figure(fig, res, metric: str = MAIN_METRIC, title: str = "",
             ax.plot([0, 1], [p0, p1], "-o", color=muted, ms=3.5, lw=0.9, alpha=0.8)
         tags.append((ax, list(zip(np.asarray(ids, dtype=object)[ok], vb[ok]))))
         if ok.any():
-            ax.plot([0, 1], [np.median(va[ok]), np.median(vb[ok])], "-", color=color, lw=2.6)
+            ax.plot([0, 1], [np.median(va[ok]), np.median(vb[ok])], "-", color=color, lw=1.6)
         ax.set_xticks([0, 1], [pr.name_a, pr.name_b], fontsize=8)
         column_style(ax)
         ax.set_xlim(-0.4, 1.4 + (w - panel_width(2, 0, cat)) / cat)
@@ -187,6 +187,6 @@ def draw_all_pairs_figure(fig, res, metric: str = MAIN_METRIC, title: str = "",
         label_line_ends(ax, [(str(n), float(y)) for n, y in items], 1.0, fontsize=6.5,
                         color=muted, dx=0.1)
     left_title(fig, (title + "  ·  " if title else "")
-               + "one line per animal, median thick · two-sided Wilcoxon signed-rank across "
+               + "one line per animal, median in colour · two-sided Wilcoxon signed-rank across "
                  "animals", muted)
     return True

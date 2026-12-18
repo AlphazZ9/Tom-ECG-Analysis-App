@@ -97,7 +97,7 @@ def draw_interval_violins(fig: Any, col_data: "Sequence[tuple[str, np.ndarray, s
             log.warning("Violin of %s not drawn (%s): box plot only", col, exc)
         ax.boxplot(finite, positions=[0], widths=0.22, patch_artist=True,
                    boxprops=dict(facecolor=color, alpha=0.35, linewidth=0.8),
-                   medianprops=dict(color="white", lw=2.0),
+                   medianprops=dict(color="white", lw=1.2),
                    whiskerprops=dict(color=color, lw=1.0, alpha=0.7),
                    capprops=dict(color=color, lw=1.0),
                    flierprops=dict(marker=".", markerfacecolor=PLOT["muted"], markeredgecolor=PLOT["muted"],
