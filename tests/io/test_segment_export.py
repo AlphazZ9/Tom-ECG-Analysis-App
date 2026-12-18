@@ -232,3 +232,13 @@ def test_main_exports_leave_out_a_comparison_run_before_the_intervals():
     assert CompareSegmentsMixin._current_comparison(app) is None
     analysis.last_comparison_intervals = new_ivl               # compared again
     assert CompareSegmentsMixin._current_comparison(app) is res
+
+
+def test_main_delta_labels_are_the_table_labels():
+    pytest.importorskip("tkinter")
+    from ecg.experimental.respiration import BREATH_METRICS
+    from ecg.ui.compare_segments import CompareSegmentsMixin as M
+    rows = (list(M._SEGMENT_TABLE_METRICS) + list(M._SEGMENT_INTERVAL_METRICS)
+            + list(BREATH_METRICS))
+    label = {k: lbl for k, lbl, _u in rows}
+    assert tuple(label[k] for k in se.MAIN_DELTA_KEYS) == se.MAIN_DELTA_LABELS

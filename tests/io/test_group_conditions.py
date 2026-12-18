@@ -151,7 +151,7 @@ def test_one_pair_percent_and_all_pairs_refused(tmp_path):
     res = gcond.analyse_segments_by_condition(sh, an, "Pre Stim", "Stim", pct=True)
     r = res.stats.set_index("Metric").loc[HR]
     assert r["DMX Δ Stim mean"] == pytest.approx(-40 / 530 * 100, abs=1)
-    assert f"{gc.pct_name(HR, 'Pre Stim')} (Stim) · by condition" in dict(res.prism)
+    assert f"{gc.pct_table_title(HR)} (Stim) · by condition" in dict(res.prism)
     with pytest.raises(ValueError, match="One pair or All vs reference"):
         gcond.analyse_segments_by_condition(sh, an, "Pre Stim", pairs=gc.PAIRS_ALL)
 
@@ -192,5 +192,5 @@ def test_grouped_prism_table_by_condition(tmp_path):
     df = sh[gd.SHEET_SEGMENTS]
     na2 = df.loc[df["file"] == "2 - STIM OPTO NA.smr", f"{HR} Stim"].iloc[0]
     assert float(tb["subcolumns"]["NA"][1][1]) == pytest.approx(na2)
-    pct = tables[f"{gc.pct_name(HR, 'Pre Stim')} · by condition{gc.GROUPED}"]
+    pct = tables[f"{gc.pct_table_title(HR)} · by condition{gc.GROUPED}"]
     assert pct["rows"] == ["Stim", "Post Stim"]

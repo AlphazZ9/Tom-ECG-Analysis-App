@@ -529,3 +529,10 @@ def test_delta_tables_of_a_template_are_ours():
     assert pt._is_ours("Δ % SDNN", "<Table>", set())
     assert pt._is_ours("Δ % (main metrics)", "<Table>", set())
     assert not pt._is_ours("My SDNN", "<Table>", set())
+
+
+def test_only_the_main_delta_tables_are_recognised():
+    assert pt._is_ours("Δ % SDNN · Grouped", "<Table>", set())
+    assert pt._is_ours("Δ % Mean HR (60000/mean NN) · by condition · Grouped", "<Table>", set())
+    # A table of the user's own that happens to start with "Δ %": left alone.
+    assert not pt._is_ours("Δ % my own measure", "<Table>", set())
