@@ -625,8 +625,25 @@ def test_segment_interval_stats_use_the_rows_inside_the_window():
     ivl = pd.DataFrame({"R_peak_s": [1.0, 2.0, 3.0, 4.0],
                         "PR_ms": [40.0, 42.0, np.nan, 30.0], "QRS_ms": [10.0, 12.0, 14.0, 9.0]})
     st = segment_interval_stats(ivl, 1.5, 4.0)
-    assert st == {"pr_median": 42.0, "qrs_median": 13.0, "intervals_n": 1}
+    assert {k: st[k] for k in ("pr_median", "qrs_median", "intervals_n")} == {
+        "pr_median": 42.0, "qrs_median": 13.0, "intervals_n": 1}
+    assert np.isnan(st["r_amp"])                # no amplitude column: NaN
     assert np.isnan(segment_interval_stats(None, 0, 1)["pr_median"])
+
+
+def test_segment_interval_stats_give_the_median_wave_amplitudes():
+    from ecg.core.analysis import segment_interval_stats
+    ivl = pd.DataFrame({"R_peak_s": [1.0, 2.0, 3.0, 4.0],
+                        "PR_ms": [40.0, 42.0, 41.0, 30.0], "QRS_ms": [10.0, 12.0, 14.0, 9.0],
+                        "P_amp": [0.10, 0.12, np.nan, 0.5], "R_amp": [1.0, 1.2, 1.4, 9.0],
+                        "S_amp": [-0.2, -0.4, -0.3, 0.0], "J_amp": [0.05, 0.07, 0.06, 1.0],
+                        "T_amp": [0.3, 0.2, 0.25, 1.0]})
+    st = segment_interval_stats(ivl, 1.5, 4.0)
+    assert st["p_amp"] == pytest.approx(0.12)
+    assert st["r_amp"] == pytest.approx(1.3)
+    assert st["s_amp"] == pytest.approx(-0.35)
+    assert st["j_amp"] == pytest.approx(0.065)
+    assert st["t_amp"] == pytest.approx(0.225)
 
 
 def test_interval_sheet_frames_split_values_and_landmarks():

@@ -86,7 +86,8 @@ _RULES = (
                            r"no change", _I)),
     (EVENTS, re.compile(r"premature|couplet|\bruns?\b|pause|brady|tachy|av[_ ]delay|"
                         r"irregular|arrhythm", _I)),
-    (INTERVALS, re.compile(r"\b(PR|QRS|QTc?)\b|[PT][ -]wave|beats measured", _I)),
+    (INTERVALS, re.compile(r"\b(PR|QRS|QTc?)\b|[PT][ -]wave|\b[PRSJT] (wave )?amplitude|"
+                          r"beats measured", _I)),
     (NONLINEAR, re.compile(r"\bsd[12]\b|sd1/sd2|poincar|entrop|sampen|apen|dfa|α|alpha|"
                            r"fractal|non-?linear", _I)),
     (FREQUENCY, re.compile(r"\b(u?v?lf|hf|vhf|tp)\b|lf/hf|n\.u\.|power|spectr", _I)),
