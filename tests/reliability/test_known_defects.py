@@ -3,7 +3,7 @@ that is wanted. They are expected failures: strict, so a correction makes
 its test pass, which fails the suite until the marker is removed with it.
 
 The names C1…, I1… and M1… are those of the audit report. Order of the
-corrections agreed on: C1, C3, C2, C4, C5, C6. Corrected: C1 (tests/ui/test_sampling_rate.py), C3.
+corrections agreed on: C1, C3, C2, C4, C5, C6. Corrected: C1 (tests/ui/test_sampling_rate.py), C2, C3.
 """
 from __future__ import annotations
 
@@ -34,7 +34,6 @@ def _trace(**kw) -> np.ndarray:
 
 # ── critical ─────────────────────────────────────────────────────────────
 
-@defect("C2", "Filtering ON puts Auto's peaks on two waves")
 def test_c2_filtering_keeps_the_peaks_on_the_r():
     s = rb.run_scenario(BY_NAME["filter_2000"], "auto", seeds=(0,))
     assert s["f1"] >= 99.0

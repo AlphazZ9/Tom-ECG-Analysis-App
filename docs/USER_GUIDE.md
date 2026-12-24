@@ -127,7 +127,8 @@ version from such a file is restored with a warning: its rate was never
 confirmed, and **Detect Peaks** asks for it. **Choose…** beside Channel
 also loads another channel of the open file. The **Filters** chip of the Signal & Detection bar
 controls whether detection
-runs on the raw signal or a bandpass/notch/cleaned version — see
+runs on the raw signal or a bandpass/notch version (leave **Signal
+cleaning** on *none*: the others are made for human ECG) — see
 [Reading the Detection view](#reading-the-detection-view) for what that
 choice does to the display.
 

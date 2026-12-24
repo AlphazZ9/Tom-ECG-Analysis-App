@@ -85,7 +85,9 @@ def filter_description(params: "Optional[dict]", fs: "Optional[float]" = None) -
         parts = ["Butterworth band-pass (order 3, zero-phase)"]
     if p.get("notch", p.get("notch_filter", False)):
         parts.append("50 Hz notch (Q = 30)")
-    parts.append(f"NeuroKit2 ecg_clean ({p.get('clean_method', 'neurokit')})")
+    method = p.get("clean_method", "neurokit")
+    if method != "none":
+        parts.append(f"NeuroKit2 ecg_clean ({method})")
     return " + ".join(parts)
 
 

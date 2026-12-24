@@ -285,13 +285,14 @@ class SignalController:
                 except Exception as exc:
                     log.warning("notch skipped: %s — check fs vs notch frequency", exc)
 
-            _prog(35, "NeuroKit2 clean…")
-            try:
-                assert nk is not None  # NK_AVAILABLE guard checked by caller
-                sig = nk.ecg_clean(sig, sampling_rate=fs,
-                                   method=params["clean_method"])
-            except Exception as exc:
-                log.warning("nk.ecg_clean skipped: %s", exc)
+            if params["clean_method"] != "none":
+                _prog(35, "NeuroKit2 clean…")
+                try:
+                    assert nk is not None  # NK_AVAILABLE guard checked by caller
+                    sig = nk.ecg_clean(sig, sampling_rate=fs,
+                                       method=params["clean_method"])
+                except Exception as exc:
+                    log.warning("nk.ecg_clean skipped: %s", exc)
 
         _prog(45, "Normalising filtered signal…")
         sig = normalize(np.asarray(sig, dtype=float))
@@ -1349,7 +1350,7 @@ class SignalController:
         lp_v         = self.app._safe_float(self.app.ent_lp, MouseECG.BP_LO_HZ)
         hp_v         = self.app._safe_float(self.app.ent_hp, MouseECG.BP_HI_HZ)
         notch_on     = bool(self.app.sw_notch.get()) if self.app.sw_notch is not None else False
-        clean_method = self.app.cb_clean.get() if self.app.cb_clean is not None else "neurokit"
+        clean_method = self.app.cb_clean.get() if self.app.cb_clean is not None else "none"
 
         seg = seg_raw.copy()
         try:
@@ -1362,7 +1363,7 @@ class SignalController:
             except Exception as exc:
                 log.debug("filter preview: notch skipped — %s", exc)
         try:
-            if nk is not None:
+            if nk is not None and clean_method != "none":
                 seg = nk.ecg_clean(seg, sampling_rate=fs, method=clean_method)
         except Exception as exc:
             log.debug("filter preview: ecg_clean skipped — %s", exc)

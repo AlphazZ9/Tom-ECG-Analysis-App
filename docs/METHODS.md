@@ -43,7 +43,10 @@ strain and experimental conditions.
 - **Signal loading** — MATLAB `.mat` files, both legacy (v5/v6) and HDF5
   (v7.3, Spike2 exports), with automatic channel and sampling-rate detection.
 - **Filtering** — bandpass, notch, baseline-wander removal, with a live
-  before/after filter preview.
+  before/after filter preview. Off by default. *Signal cleaning* (NeuroKit2
+  `ecg_clean`) is *none* by default: its methods are made for human ECG. The
+  *neurokit* one adds a 20 ms moving average, longer than a mouse QRS, which
+  moves the peaks between two waves.
 - **R-peak detection** — five interchangeable methods (auto via NeuroKit2,
   Savitzky-Golay + derivative, continuous wavelet transform, envelope-max,
   and a classical-ML detector trainable from your own reviewed recordings),

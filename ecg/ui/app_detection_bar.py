@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 
 import customtkinter as ctk  # type: ignore[import-untyped]
 
-from ecg.core.models import MouseECG, max_rr_entry_text
+from ecg.core.models import FilterParams, MouseECG, max_rr_entry_text
 from ecg.ui.popover import Popover
 
 log = logging.getLogger("ecg")
@@ -271,12 +271,14 @@ class DetectionBarMixin:
         self.cb_clean = ctk.CTkComboBox(
             grp,
             width=_HINT_W,
-            values=["neurokit", "pantompkins1985", "elgendi2010", "hamilton2002", "biosppy"],
+            values=["none", "neurokit", "pantompkins1985", "elgendi2010", "hamilton2002", "biosppy"],
             command=lambda _v: self._refresh_filter_preview(),
             **combo_style(),
         )
-        self.cb_clean.set("neurokit")
+        self.cb_clean.set(FilterParams().clean_method)
         self.cb_clean.pack(fill="x", pady=(SPACE_XS, 0))
+        hint(grp, "The other choices are made for human ECG: they smear the mouse QRS and "
+                  "can move the peaks to another wave.")
 
         # ── Right: what is shown, and the SG detector's options ──
         head(right, "DISPLAY & PREVIEW")
