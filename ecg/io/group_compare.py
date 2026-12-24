@@ -35,6 +35,7 @@ import pandas as pd
 
 from ecg.core.metric_families import family_of, family_rank, is_descriptive
 from ecg.io.safe_write import replacing
+from ecg.io.segment_export import COURSE_SUFFIX
 
 from ecg.io.group_data import (
     SHEET_EVENTS, SHEET_SEGMENTS, SHEET_TIME, SHEET_WHOLE, TC_BIN_S, TC_METRICS, KEY,
@@ -1019,6 +1020,14 @@ def analyse_segments_vs_reference(sheets: "Mapping[str, pd.DataFrame]", animals:
                     f"{pct_table_title(m)}{sub}", [titles[k] for k in ks],
                     {t: [change(vals[k], j, True) for k in ks]
                      for j, t in enumerate(tags) if j != ir}))
+                if len(others) >= 2:
+                    # Along all the segments, the reference first at 0 %: the
+                    # Pre / Stim / Post graph, the animals linked.
+                    prism.append(_paired_table(
+                        f"{pct_table_title(m)}{COURSE_SUFFIX}{sub}", [titles[k] for k in ks],
+                        {t: [change(vals[k], j, True) for k in ks]
+                         for j, t in [(ir, tags[ir])] + [(j, t) for j, t in enumerate(tags)
+                                                         if j != ir]}))
         if multi and not desc:
             # Groups × segments, ready for Prism's two-way RM ANOVA.
             for gt in (_grouped_table(m, tags, {g: [(titles[k], vals[k]) for k in keys
