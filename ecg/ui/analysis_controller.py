@@ -588,7 +588,7 @@ class AnalysisController:
     def get_freq_bands(self) -> "tuple[tuple, tuple, tuple]":
         """Return (vlf, lf, hf) tuples from the selected band preset.
 
-        Reads ``cb_freq_band`` if it exists; falls back to Mouse Thireau defaults.
+        Reads ``cb_freq_band`` if it exists; falls back to the default mouse bands.
         """
         try:
             sel = self.app.cb_freq_band.get() if self.app.cb_freq_band is not None else ""

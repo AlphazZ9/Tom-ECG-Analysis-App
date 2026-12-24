@@ -101,9 +101,8 @@ class WaveTemplate:
     to constrain NeuroKit2's delineation search window to a physiologically
     plausible neighbourhood, greatly reducing false detections in noisy signals.
 
-    Default values are based on mouse physiology:
-        Thireau et al. (2008) Am J Physiol Heart Circ Physiol 294:H977
-        Gehrmann et al. (2000) J Interv Card Electrophysiol 4:469
+    Default values are this app's working windows for the mouse, not values
+    taken from an article.
     """
 
     # ── Default windows (mouse, ms relative to R) ─────────────────────
@@ -1075,9 +1074,7 @@ def qrs_bounds(
 def _mouse_demo_beat() -> "tuple[np.ndarray, np.ndarray]":
     """Return (beat_time, demo_signal) for a realistic mouse ECG morphology.
 
-    Morphology based on:
-        Gehrmann et al. (2000) J Interv Card Electrophysiol 4:469-479
-        Mitchell et al. (1998) Am J Physiol Heart Circ Physiol 274:H747
+    A drawing for the template editor, not a recording nor published values.
 
     Key differences from human ECG:
     • Very narrow QRS complex (~10 ms vs ~80 ms in human)

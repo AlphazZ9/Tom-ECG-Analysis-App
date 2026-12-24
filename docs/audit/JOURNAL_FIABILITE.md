@@ -381,3 +381,13 @@ médiane des minutes. « Pic » : rapport aux bandes voisines (proche de 1 : pas
 La respiration médiane est sous 1,5 Hz sur 11 fichiers sur 14. Sur 298M et 208, aucun pic respiratoire net : la valeur
 y mesure surtout le fond. LF, HF et LF/HF ne changent pas. LF et HF sont calculées sur tout l'enregistrement, HF resp. est une
 médiane des minutes : leurs valeurs ne s'additionnent pas.
+
+## I4 : références (2026-12-24)
+
+Thireau et al. 2008 est Exp Physiol 93(1):83-94 (doi:10.1113/expphysiol.2007.040733), et non Am J Physiol 294:H977.
+Aucun calcul ne change. Les références non vérifiables (seuil pNN6, fenêtres des ondes, battement de démonstration)
+sont retirées.
+
+**Borne basse de LF.** Tom a retenu 0,4 Hz après lecture de l'article. Trois articles lus ici, qui citent Thireau 2008 pour leurs
+bandes, donnent pourtant LF 0,15–1,5 Hz : PMC10390160, PMC5912255 et doi:10.3389/fphys.2012.00456. Le dernier dit
+aussi que d'autres auteurs utilisent 0,4–1,5 Hz. Le texte de Thireau 2008 n'a pas pu être lu ici. La borne est gardée ; la question est posée à Tom.

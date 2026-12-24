@@ -1506,7 +1506,7 @@ def hrv_time_domain(series: dict, fs: float) -> "pd.DataFrame":
     # pNN50 is near 0 % for all healthy mice because normal vagal RR swings are
     # only 5–10 ms, far below the 50 ms threshold.  pNN6 (≈ 5 % of mean RR)
     # captures the same physiological information at the right scale.
-    # Reference: Thireau et al. 2008, Am J Physiol Heart Circ Physiol 294:H977.
+    # See MouseECG.PNN_THRESHOLD for where the 6 ms comes from.
     # Gap-aware: only differences between two adjacent valid intervals.
     try:
         rr_a, rr_b = successive_valid_pairs(series["rr_ms"], series["valid"])
@@ -2042,8 +2042,8 @@ def analyse_hrv_freq(
     """Frequency-domain HRV (VLF, LF, HF, LF/HF) with mouse-specific bands.
 
     NeuroKit2's default bands (LF: 0.04–0.15 Hz, HF: 0.15–0.4 Hz) are tuned
-    for humans.  Mouse HRV uses completely different ranges (Thireau et al.
-    2008, Baudrie et al. 2007):
+    for humans.  Mouse HRV uses completely different ranges (see MouseECG.LF
+    for the articles, which do not all start LF at the same frequency):
         VLF : 0.000 – 0.400 Hz
         LF  : 0.400 – 1.500 Hz   (baroreflex / sympathovagal oscillations)
         HF  : 1.500 – 5.000 Hz   (respiratory sinus arrhythmia, breathing at 2–4 Hz)
