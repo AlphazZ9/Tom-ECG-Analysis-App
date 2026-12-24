@@ -398,6 +398,9 @@ class SessionController:
         legacy_notes = migrate_legacy_results(results)
         for _note in legacy_notes:
             log.info("Session restore: %s", _note)
+        # A filter or a detector that failed this time: the peaks are not those
+        # of the saved results.
+        prepare_warning = signal_bundle.get("detector_warning")
         # The polarity of the trace just prepared. A session saved while Auto
         # and Wavelet could undo Invert signal gets its trace the other way up.
         saved_inverted = bool(state.get("signal_inverted", False))
@@ -437,6 +440,8 @@ class SessionController:
             "manual_added":     set(int(x) for x in state.get("manual_added",    [])),
             "signal_inverted":  signal_inverted,
             "trace_turned_over": turned_over,
+            "prepare_warning":  prepare_warning,
+            "prepare_failed":   bool(signal_bundle.get("prepare_failed")),
             "no_filter_mode":   bool(state.get("no_filter_mode",  fp.no_filter)),
             "verified_for_training": bool(state.get("verified_for_training", False)),
             "results":          results,
@@ -761,7 +766,8 @@ class SessionController:
         fresh = getattr(self.app, "freshness", None)
         if fresh is not None:
             fresh.stamp_restored(bundle.get("freshness_basis"),
-                                 peaks_moved=bool(bundle.get("trace_turned_over")))
+                                 peaks_moved=bool(bundle.get("trace_turned_over")
+                                                  or bundle.get("prepare_failed")))
         ui = getattr(self.app, "ui", None)
         if ui is not None:
             ui.computed_at = bundle.get("computed_at")
@@ -786,6 +792,8 @@ class SessionController:
         legacy_note = f"  |  older session: {legacy}" if legacy else ""
         if (bundle.get("breathing") or {}).get("settings_unreadable"):
             legacy_note += "  |  Breathing settings not readable: defaults used"
+        if bundle.get("prepare_warning"):
+            legacy_note = f"  |  {bundle['prepare_warning']}{legacy_note}"
         if bundle.get("fs_source") == "session":
             # First: the status line is narrow, and every value depends on it.
             legacy_note = (f"  |  {fs} Hz is not in the file: check it "
