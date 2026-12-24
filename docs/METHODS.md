@@ -152,6 +152,11 @@ and *Intervals* are Morphology & Intervals, *Abnormal Events* is Events.
   powers in ms²**. **LFn / HFn** are the Task Force normalised units,
   LF or HF / (LF + HF); LF/HF = LF / HF. The same estimator is used by
   Rolling HRV and Compare Segments.
+  **Limit of HF:** there is one RR interval per beat, so an oscillation faster
+  than half the heart rate cannot be measured (300 bpm: 2.5 Hz). It is counted
+  at a lower frequency, in HF or even LF. When the HF band goes past that
+  limit, the app says so next to the values, on the PSD plot and in the
+  exports; the values themselves are not changed.
 - **Missing samples** (NaN / infinite values in the file, `ecg.core.gaps`):
   each run is bridged linearly between its finite neighbours so the filters
   and detectors can run, and covered by an automatic noisy region (the gap

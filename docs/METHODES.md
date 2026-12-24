@@ -153,6 +153,11 @@ est devenu Sliding, *Beat Template* et *Intervals* sont Morphology & Intervals,
   **LFn / HFn** sont les unités normalisées de la Task Force, LF ou HF /
   (LF + HF) ; LF/HF = LF / HF. Le même estimateur sert à la VRC glissante et
   à la comparaison de segments.
+  **Limite de HF :** il n'y a qu'un intervalle RR par battement, donc une
+  oscillation plus rapide que la moitié de la FC n'est pas mesurable (300 bpm :
+  2,5 Hz). Elle est comptée à une fréquence plus basse, dans HF ou même LF.
+  Quand la bande HF dépasse cette limite, l'app le dit à côté des valeurs, sur
+  le graphe PSD et dans les exports ; les valeurs ne sont pas modifiées.
 - **Échantillons manquants** (valeurs NaN / infinies dans le fichier,
   `ecg.core.gaps`) : chaque trou est comblé linéairement entre ses voisins
   valides pour que filtres et détecteurs puissent tourner, et couvert par une

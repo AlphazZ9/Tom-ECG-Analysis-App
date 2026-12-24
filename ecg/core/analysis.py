@@ -528,6 +528,37 @@ def spectrum_segments_text(attrs: "Optional[dict]") -> str:
     return text
 
 
+def hf_limit_text(results: "Optional[dict]", hf_band: "Optional[tuple]" = None,
+                  hr_bpm: "Optional[float]" = None) -> str:
+    """'HF measurable up to 2.50 Hz only (half the mean heart rate, 300 bpm) …'
+    when the HF band goes past half the mean heart rate; '' otherwise.
+
+    One RR interval per beat: an oscillation faster than half the heart rate
+    cannot be told from a slower one, and its power is counted at that lower
+    frequency. The values are not changed, only commented on. The heart rate
+    is *hr_bpm*, or the one *results* hold; the band is the one the spectrum
+    was integrated over, unless given."""
+    r = results or {}
+    fd = r.get("hrv_freq")
+    attrs = (getattr(fd, "attrs", None) or {}) if fd is not None else {}
+    if hr_bpm is None:
+        if fd is None or fd.empty:
+            return ""
+        hr_bpm = attrs.get("mean_hr_bpm") or (r.get("hr") or {}).get("mean")
+    if hf_band is None:
+        hf_band = (attrs.get("bands") or [MouseECG.VLF, MouseECG.LF, MouseECG.HF])[2]
+    lo, hi = float(hf_band[0]), float(hf_band[1])
+    limit = float(hr_bpm) / 120.0 if hr_bpm is not None else float("nan")
+    if not np.isfinite(limit) or limit <= 0 or limit >= hi:
+        return ""
+    half = f"half the mean heart rate, {float(hr_bpm or 0.0):.0f} bpm"
+    if limit <= lo:
+        return (f"HF ({lo:g}–{hi:g} Hz) not measurable: above {limit:.2f} Hz ({half}) "
+                "an oscillation is counted at a lower frequency")
+    return (f"HF measurable up to {limit:.2f} Hz only ({half}): a faster oscillation, "
+            f"such as breathing, is counted at a lower frequency, in HF or LF")
+
+
 def band_mask(freqs: np.ndarray, band: "tuple[float, float]") -> np.ndarray:
     """Bins of *freqs* inside the half-open band [lo, hi) -- the bins whose
     power is integrated into that band (and shaded on the PSD plot)."""
@@ -2074,6 +2105,7 @@ def analyse_hrv_freq(
             "psd_segments_left_out": int(spec.get("segments_left_out", 0)),
             "bands":         [list(map(float, vlf)), list(map(float, lf)),
                               list(map(float, hf))],
+            "mean_hr_bpm":   float(60_000.0 / np.mean(rr_series["rri"])),
             "method":        SPECTRAL_METHOD_TEXT,
         })
         if progress_cb:

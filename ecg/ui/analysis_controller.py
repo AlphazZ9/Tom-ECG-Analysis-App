@@ -37,7 +37,7 @@ from ecg.core.analysis import (
     normalize_ensemble_beats,
     mean_hr_bpm, poincare_sd1_sd2,
     recompute_qtc_column, rr_bounds_label, rr_bounds_text, rr_exclusion_text,
-    noise_breaks, rr_interval_series, slow_rhythm_beyond_max_rr, spectrum_segments_text,
+    noise_breaks, rr_interval_series, slow_rhythm_beyond_max_rr, spectrum_segments_text, hf_limit_text,
     segment_interval_stats, successive_valid_pairs,
     dfa_seconds_estimate, window_dfa,
 )
@@ -507,8 +507,10 @@ class AnalysisController:
         except Exception as _exc:
             log.debug("freq status: LF/HF% formatting failed: %s", _exc, exc_info=True)
         seg = spectrum_segments_text(getattr(fd, "attrs", None))
+        limit = hf_limit_text({"hrv_freq": fd})
         return (f"  {done_label}  LFn={n_lf}  HFn={n_hf}  LF/HF={n_lfhf}"
-                + (f"  ·  {seg}" if seg else ""), GREEN)
+                + (f"  ·  {seg}" if seg else "")
+                + (f"  ·  ⚠ {limit.split(':')[0]}" if limit else ""), GREEN)
 
     @staticmethod
     def _nonlin_status(nl: "pd.DataFrame | None",
