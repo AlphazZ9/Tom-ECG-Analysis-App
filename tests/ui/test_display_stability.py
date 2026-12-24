@@ -142,7 +142,13 @@ def test_a_waiting_draw_is_made_when_its_scrolling_page_is_shown_again(root):
     tab.pack(fill="both", expand=True)
     _pump(root, 1.0)
     slot._fit()
-    assert slot._pending is None and slot.fig.axes[0].get_title() == "drawn"
+    chain, w = [], slot.frame                 # which window is not on screen
+    while w is not None:
+        chain.append((w.winfo_class(), w.winfo_ismapped(), w.winfo_viewable(),
+                      w.winfo_width(), w.winfo_height()))
+        w = w.master
+    assert slot._pending is None, chain
+    assert slot.fig.axes[0].get_title() == "drawn"
 
 
 def test_the_tab_legend_gives_the_heads_the_room(root):
