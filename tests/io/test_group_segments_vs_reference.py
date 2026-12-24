@@ -14,6 +14,7 @@ from ecg.core.metric_families import is_descriptive
 from ecg.io import group_compare as gc
 from ecg.io import group_data as gd
 from ecg.io.prism_template import read_tables, write_metric_pzfx
+from ecg.io.segment_export import COURSE_SUFFIX
 
 HR = "Mean HR (60000/mean NN) (bpm)"
 SDNN = "SDNN (ms)"
@@ -112,9 +113,9 @@ def test_percent_change_of_the_reference(tmp_path):
     r = res.stats.set_index("Metric").loc[HR]
     df = sh[gd.SHEET_SEGMENTS].set_index("subject")
     ctrl = [s for s in df.index if int(s[1:]) % 2 == 1]
-    pct = [100 * (df.loc[s, f"{HR} Stim"] - df.loc[s, f"{HR} Pre Stim"])
-           / df.loc[s, f"{HR} Pre Stim"] for s in ctrl]
-    assert r["Control Δ Stim mean"] == pytest.approx(np.mean(pct))
+    pct_ctrl = [100 * (df.loc[s, f"{HR} Stim"] - df.loc[s, f"{HR} Pre Stim"])
+                / df.loc[s, f"{HR} Pre Stim"] for s in ctrl]
+    assert r["Control Δ Stim mean"] == pytest.approx(np.mean(pct_ctrl))
     # The Friedman stays on the values (the % keeps each animal's order).
     raw = gc.analyse_segments(sh, an, gc.BY_GROUP, "Pre Stim", "", pairs=gc.PAIRS_REF)
     assert r["Control Friedman p"] == pytest.approx(
@@ -128,6 +129,12 @@ def test_percent_change_of_the_reference(tmp_path):
     assert gc.pct_table_title(HR) == "Δ % Mean HR (60000/mean NN)"
     pct = gc.pct_table_title(HR)
     assert f"{pct} · Control" in titles and f"{pct} (Stim)" in titles
+    # Along all the segments, the reference first at 0 %: the Pre / Stim /
+    # Post graph of the template, an animal per row.
+    course = dict((t[0], t[1]) for t in res.prism)[f"{pct}{COURSE_SUFFIX} · Control"]
+    assert list(course.columns) == LABELS and len(course) == len(ctrl)
+    assert list(course["Pre Stim"]) == [0.0] * len(ctrl)
+    assert list(course["Stim"]) == pytest.approx(pct_ctrl)
     # The figure starts every animal at 0 %.
     fig_v = res.figure["values"][HR]
     assert all(v[0] == 0.0 for v in fig_v.values())

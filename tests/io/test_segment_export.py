@@ -91,6 +91,23 @@ def test_prism_delta_tables(tmp_path):
     assert {"Δ % (main metrics)", "Δ % Mean HR", "Δ % LF/HF"} <= set(read_tables(str(path)))
 
 
+def test_prism_delta_along_all_segments():
+    from ecg.io.prism_template import recording_tables
+    res = _result(3)
+    specs = dict(t[:2] for t in recording_tables(res))
+    course = specs["Δ % Mean HR" + se.COURSE_SUFFIX]
+    # Before at 0 %, then After and Late in % of Before: the Pre / Stim / Post graph.
+    assert list(course.columns) == ["Before", "After", "Late"] and list(course.index) == ["M1"]
+    assert course.iloc[0, 0] == 0.0
+    assert course.iloc[0, 2] == pytest.approx(specs["Δ % Mean HR"].iloc[0, 1])
+    titles = list(specs)
+    assert titles.index("Δ % LF/HF") < titles.index("Δ % Mean HR" + se.COURSE_SUFFIX)
+    # Not with each segment against the previous one, nor with one comparison.
+    res.comparators = reference_comparators(3, PAIRWISE)
+    assert not [t for t, *_ in recording_tables(res) if t.endswith(se.COURSE_SUFFIX)]
+    assert not [t for t, *_ in recording_tables(_result(2)) if t.endswith(se.COURSE_SUFFIX)]
+
+
 def test_tsv_is_the_same_table():
     res = _result()
     lines = se.comparison_tsv(res).split("\n")
@@ -152,8 +169,9 @@ def test_prism_file_reads_back(tmp_path):
     tables = pzfx.read_pzfx(str(path))
     names = list(tables) if isinstance(tables, dict) else None
     from ecg.io.prism_template import recording_tables
-    # + the Δ % of the main measures (Mean HR, SD1, LF/HF; not Beats)
-    assert n == len(recording_tables(res)) == len(se.prism_tables(res)) + len(METRICS) + 3
+    # + the Δ % of the main measures (Mean HR, SD1, LF/HF; not Beats), per
+    # pair and along all the segments (one reference: Before)
+    assert n == len(recording_tables(res)) == len(se.prism_tables(res)) + len(METRICS) + 3 + 3
     if names is not None:
         assert "Comparison" in names and "HR block means (bpm)" in names
         assert "RR Late" in names and "Poincaré Before" in names

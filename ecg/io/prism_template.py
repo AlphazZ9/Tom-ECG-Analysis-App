@@ -334,8 +334,8 @@ def delta_tables(res: Any, index: "Optional[pd.Index]" = None
                  ) -> "list[tuple[str, pd.DataFrame]]":
     """The Δ % of the main measures of one comparison, a table per metric:
     "Δ % SDNN", one row (the recording), one column per compared pair
-    ("Post vs Pre"). The titles carry no segment label, so that one template
-    serves every protocol."""
+    ("Post vs Pre"), then course_tables. The titles carry no segment label,
+    so that one template serves every protocol."""
     from ecg.io.segment_export import DELTA_PREFIX, delta_pct, main_metrics, pair_names
     if not res.pairs:
         return []
@@ -356,6 +356,43 @@ def delta_tables(res: Any, index: "Optional[pd.Index]" = None
             d = delta_pct(val(res.segs[j], key), val(res.segs[k], key))
             data[c] = [d if math.isfinite(d) else math.nan]
         out.append((f"{DELTA_PREFIX}{_clean(label)}", pd.DataFrame(data, index=index)))
+    return out + course_tables(res, index)
+
+
+def course_tables(res: Any, index: "Optional[pd.Index]" = None
+                  ) -> "list[tuple[str, pd.DataFrame]]":
+    """With one reference for every comparison (Pre against Stim and Post):
+    the Δ % of each main measure along all the segments, "Δ % SDNN · all
+    segments", one row (the recording), the reference first at 0 % then the
+    others in % of it -- the Pre / Stim / Post graph, the animals linked.
+    Nothing with fewer than 2 comparisons or several references."""
+    from ecg.io.segment_export import (
+        COURSE_SUFFIX, DELTA_PREFIX, delta_pct, main_metrics)
+    refs = {j for j, _k in res.pairs}
+    if len(res.pairs) < 2 or len(refs) != 1:
+        return []
+    ref = refs.pop()
+    order = [ref] + [k for _j, k in res.pairs if k != ref]
+    if index is None:
+        index = pd.Index([_result_subject(res)], name="subject")
+    tags = [_clean(res.tags[i]) for i in order]
+    names = [_clean(res.segs[i].get("label", "")) or t for i, t in zip(order, tags)]
+    cols = _unique(names, tags)
+
+    def val(seg: dict, key: str) -> float:
+        try:
+            return float(seg.get(key))
+        except (TypeError, ValueError):
+            return math.nan
+    out = []
+    for key, label, _unit in main_metrics(res):
+        r = val(res.segs[ref], key)
+        data = {}
+        for c, i in zip(cols, order):
+            d = delta_pct(r, val(res.segs[i], key))
+            data[c] = [d if math.isfinite(d) else math.nan]
+        out.append((f"{DELTA_PREFIX}{_clean(label)}{COURSE_SUFFIX}",
+                    pd.DataFrame(data, index=index)))
     return out
 
 
