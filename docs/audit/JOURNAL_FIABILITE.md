@@ -351,3 +351,33 @@ située au-dessus de FC/2.
 
 **Changement :** un avertissement donne la limite FC/2 à côté de LF/HF, sur le graphe PSD, dans le rapport et dans
 les exports. **Aucune valeur ne change.** Il n'est pas donné pour la VRC glissante ni pour LF/HF (SPWVD).
+
+### HF respiratoire (demande de Tom, 2026-12-24)
+
+Animaux sous isoflurane (2 à 1 %). La respiration est trouvée sur la voie ECG. Contrôle à l'œil par Tom, sans connaître
+les comptes de l'app, sur 4 passages calmes de 30 s : mêmes nombres (298M : 12, 1722M : 19, 208 : 42, 2347F : 43).
+Les moments agités n'ont pas été contrôlés.
+
+Enregistrements entiers, Auto, Filtering OFF. « HF resp. » : puissance des RR à ± 20 % de la fréquence respiratoire,
+médiane des minutes. « Pic » : rapport aux bandes voisines (proche de 1 : pas de pic respiratoire).
+
+| Fichier | Resp./min | Hz | LF (ms²) | HF (ms²) | HF resp. (ms²) | Pic | Minutes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Tom L - 298M - Agoniste VIP  | 19 | 0.32 | 10.26 | 20.60 | 1.38 | 1.2 | 76/76 |
+| 246-Stim Opto CeA | 90 | 1.49 | 3.89 | 4.12 | 2.08 | 5.0 | 63/63 |
+| 17 - NA | 53 | 0.88 | 22.56 | 2.75 | 1.42 | 1.8 | 55/55 |
+| 2343M | 66 | 1.10 | 5.35 | 3.14 | 1.22 | 2.4 | 94/94 |
+| 2347F | 78 | 1.30 | 0.52 | 0.54 | 0.29 | 3.1 | 95/95 |
+| Stim BNST - 1150 F | 92 | 1.54 | 0.21 | 0.72 | 0.36 | 6.2 | 61/61 |
+| Stim BNST - 1148 F | 98 | 1.64 | 0.94 | 1.49 | 0.49 | 2.6 | 60/60 |
+| BNST - 208 | 88 | 1.47 | 0.50 | 0.85 | 0.16 | 1.3 | 63/63 |
+| 1935F | 77 | 1.28 | 7.89 | 3.96 | 3.82 | 6.2 | 93/93 |
+| Stim CeA - 1722M | 45 | 0.75 | 9.60 | 9.77 | 1.52 | 3.8 | 61/61 |
+| Stim CeA - 1727F | 102 | 1.69 | 1.55 | 2.37 | 0.11 | 2.3 | 61/61 |
+| Data 2 | 86 | 1.43 | 2.15 | 4.13 | 0.47 | 4.9 | 59/60 |
+| 15 - STIM OPTO DMX | 53 | 0.88 | 3.23 | 1.07 | 0.56 | 18.9 | 26/26 |
+| 15 - STIM OPTO NA | 41 | 0.68 | 75.36 | 5.83 | 0.55 | 18.6 | 54/56 |
+
+La respiration médiane est sous 1,5 Hz sur 11 fichiers sur 14. Sur 298M et 208, aucun pic respiratoire net : la valeur
+y mesure surtout le fond. LF, HF et LF/HF ne changent pas. LF et HF sont calculées sur tout l'enregistrement, HF resp. est une
+médiane des minutes : leurs valeurs ne s'additionnent pas.

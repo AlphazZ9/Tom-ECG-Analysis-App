@@ -1806,6 +1806,9 @@ class PlotController:
             # HF past half the mean heart rate: marked, the values unchanged.
             hr_mean = float((r.get("hr") or {}).get("mean") or float("nan"))
             hf_limit = hr_mean / 120.0 if hf_limit_text(None, hf, hr_mean) else None
+            # The breathing rate found on the Breathing tab, wherever it falls.
+            ctrl = getattr(self.app, "analysis_ctrl", None)
+            br_min = ctrl.breathing_rate() if ctrl is not None else None
 
             # Band colours (BLUE_DARK/PURPLE/GREEN_DARK) are lightened for
             # dark mode by theme.py's _adapt_for_mode(); at a fixed alpha
@@ -1830,6 +1833,9 @@ class PlotController:
                 if hf_peak_hz is not None and hf_mask.any():
                     ax.plot(hf_peak_hz, float(psd[hf_mask].max()),
                             marker="v", ms=7, color=CHART["GREEN_DARK"], zorder=5)
+                if br_min is not None and br_min / 60.0 < MouseECG.PSD_XLIM:
+                    ax.axvline(br_min / 60.0, color=CHART["ORANGE_DARK"], lw=1.4, zorder=4,
+                               label=f"Breathing ({br_min / 60.0:.2f} Hz, {br_min:.0f}/min)")
                 if hf_limit is not None and hf_limit < MouseECG.PSD_XLIM:
                     ax.axvline(hf_limit, color=ORANGE, lw=1.2, ls="--", zorder=4,
                                label=f"Half the heart rate ({hf_limit:.2f} Hz): HF not measurable beyond")

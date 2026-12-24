@@ -561,6 +561,23 @@ def hf_limit_text(results: "Optional[dict]", hf_band: "Optional[tuple]" = None,
             f"such as breathing, is counted at a lower frequency, in HF or LF")
 
 
+def breathing_band_text(rate_per_min: "Optional[float]", bands: "Optional[Sequence]" = None) -> str:
+    """'Breathing at 0.72 Hz (43/min) is in the LF band, not HF …' when the
+    median breathing rate is outside the HF band of *bands* (vlf, lf, hf;
+    default the mouse bands); '' when it is inside, or not known."""
+    if rate_per_min is None or not np.isfinite(rate_per_min) or rate_per_min <= 0:
+        return ""
+    _vlf, lf, hf = bands or (MouseECG.VLF, MouseECG.LF, MouseECG.HF)
+    f0 = float(rate_per_min) / 60.0
+    if hf[0] <= f0 < hf[1]:
+        return ""
+    where = ("in the LF band" if lf[0] <= f0 < lf[1] else
+             "above the HF band" if f0 >= hf[1] else "below the LF band")
+    return (f"Breathing at {f0:.2f} Hz ({rate_per_min:.0f}/min) is {where}, not in HF "
+            f"({hf[0]:g}–{hf[1]:g} Hz): LF, HF and LF/HF do not separate the respiratory "
+            "part here; see HF power at the breathing rate (Breathing)")
+
+
 def band_mask(freqs: np.ndarray, band: "tuple[float, float]") -> np.ndarray:
     """Bins of *freqs* inside the half-open band [lo, hi) -- the bins whose
     power is integrated into that band (and shaded on the PSD plot)."""

@@ -158,6 +158,13 @@ est devenu Sliding, *Beat Template* et *Intervals* sont Morphology & Intervals,
   2,5 Hz). Elle est comptée à une fréquence plus basse, dans HF ou même LF.
   Quand la bande HF dépasse cette limite, l'app le dit à côté des valeurs, sur
   le graphe PSD et dans les exports ; les valeurs ne sont pas modifiées.
+  **Respiration hors de HF :** une fois les respirations trouvées (onglet
+  Breathing), l'app dit quand la fréquence respiratoire est hors de la bande
+  HF et donne la puissance des RR à ± 20 % de cette fréquence (au moins
+  ± 0,1 Hz), par fenêtre de 60 s, médiane des fenêtres
+  (`breath_hr.respiratory_hf`). Cette largeur est un choix de l'app : sur 14
+  enregistrements sous anesthésie, la fréquence respiratoire reste surtout à
+  ± 10 % environ dans une même minute.
 - **Échantillons manquants** (valeurs NaN / infinies dans le fichier,
   `ecg.core.gaps`) : chaque trou est comblé linéairement entre ses voisins
   valides pour que filtres et détecteurs puissent tourner, et couvert par une

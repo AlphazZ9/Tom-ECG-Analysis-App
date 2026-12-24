@@ -1555,11 +1555,13 @@ class CompareSegmentsMixin:
             det = getattr(self, "detection", None)
             rp_now = getattr(det, "rpeaks_ok", None)
             from ecg.experimental.respiration import peaks_basis
+            from ecg.io.breathing_export import rr_options
             ok = (br is not None
                   and getattr(self.analysis, "breathing_basis", None) == peaks_basis(rp_now))
             if ok:
                 from ecg.ui.tab_breathing import rate_trend
                 review_all = resp_exclusions(self.analysis)
+                rr_opts = rr_options(self)
                 t_all, each_all = resp_rate_series(br, review_all)
                 _t2, trend_all = rate_trend(br, review=review_all)
             for s_ in segs:
@@ -1581,7 +1583,7 @@ class CompareSegmentsMixin:
                     if fs_:
                         try:
                             s_.update(coupling_metrics(coupling(br, rp_now, float(fs_),
-                                                                review, lo_, hi_)))
+                                                                review, lo_, hi_, **rr_opts)))
                         except Exception as exc:     # the other rows stay
                             log.debug("compare: breathing coupling: %s", exc)
             return ok

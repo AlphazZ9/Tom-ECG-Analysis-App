@@ -311,6 +311,20 @@ def test_an_annotation_draws_the_figure_once(root):
     # the heart-breathing tile follows a moment later, then is kept
     _wait(root, lambda: getattr(app, "_br_cp_after", None) is None, 5.0)
     assert app._br_tiles["rsa_bpm"].value_label.cget("text") != "—"
+    assert app._br_tiles["br_hf_ms2"].value_label.cget("text") != "—"
+
+
+def test_the_status_of_lf_hf_says_where_the_breathing_is():
+    """43 breaths / min: in LF, said before how far HF can be measured."""
+    import pandas as pd
+    from ecg.ui.analysis_controller import AnalysisController
+    fd = pd.DataFrame({"HRV_LFn": [0.9], "HRV_HFn": [0.1], "HRV_LFHF": [9.0]})
+    fd.attrs.update(method="x", mean_hr_bpm=424.0, bands=[[0, .4], [.4, 1.5], [1.5, 5.]])
+    status = AnalysisController._freq_status
+    assert "Breathing at 0.72 Hz (43/min) is in the LF band" in status(fd, breaths_per_min=43.0)[0]
+    assert "HF measurable up to 3.53 Hz" in status(fd, breaths_per_min=120.0)[0]
+    assert "Breathing" not in status(fd)[0]
+
 
 def test_rate_over_time_zooms_and_hides_the_median(root):
     x, pk, _t_b = _trace(dur=200.0)

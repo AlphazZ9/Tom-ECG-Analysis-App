@@ -119,3 +119,74 @@ def test_the_median_trace_is_over_the_valid_events_only():
     want, _ = group_summary({"br": er.traces["br"][valid]})["br"]
     np.testing.assert_allclose(med, want, equal_nan=True)
     assert np.isfinite(er.traces["br"][3]).any()        # it had a partial trace
+
+
+# ── the RR power at the breathing rate ────────────────────────────
+
+def _breathing_heart(f_br=0.8, amp_ms=3.0, rr_ms=150.0, dur=300.0, noise_ms=0.3, seed=0):
+    """Breaths at *f_br* (Hz, or a function of the time) and RR intervals that
+    swing by *amp_ms* with them (power amp² / 2)."""
+    from ecg.experimental.respiration import Breaths
+    rate = f_br if callable(f_br) else (lambda _t: f_br)
+    rng = np.random.default_rng(seed)
+    tt = np.arange(0.0, dur, 0.001)
+    ph = np.cumsum(np.array([rate(x) for x in tt[::100]]).repeat(100)[:len(tt)]) * 0.001
+    t_b = np.interp(np.arange(1, int(ph[-1])), ph, tt)
+    beats, t = [], 0.0
+    while t < dur - 1:
+        beats.append(t)
+        t += (rr_ms + amp_ms * np.sin(2 * np.pi * np.interp(t, tt, ph))
+              + noise_ms * rng.standard_normal()) / 1000.0
+    env_t = np.arange(0, dur, 0.01)
+    r = Breaths(t_peak=t_b, t_on=t_b - 0.05, t_off=t_b + 0.05, prominence=np.ones(len(t_b)),
+                env_t=env_t, envelope=np.zeros(len(env_t)), smooth=np.zeros(len(env_t)),
+                dominant_hz=float(np.median(1 / np.diff(t_b))), amplitude=np.ones(len(t_b)))
+    return r, np.round(np.array(beats) * 10_000).astype(int)
+
+
+@pytest.mark.parametrize("f_br", [0.45, 0.8, 1.4, 2.0])
+def test_the_power_at_the_breathing_rate_wherever_it_is(f_br):
+    r, pk = _breathing_heart(f_br=f_br)
+    p, ratio, n = bh.respiratory_hf(r, pk, 10_000.0)
+    assert n == 4
+    assert p == pytest.approx(4.5, rel=0.15) and ratio > 5      # 3² / 2
+
+
+def test_the_band_follows_a_breathing_rate_that_drifts():
+    r, pk = _breathing_heart(f_br=lambda t: 0.8 + 0.7 * t / 600.0, dur=600.0)
+    p, ratio, _n = bh.respiratory_hf(r, pk, 10_000.0)
+    assert p == pytest.approx(4.5, rel=0.15) and ratio > 3
+
+
+def test_no_peak_at_the_breathing_rate_is_a_ratio_near_one():
+    r, pk = _breathing_heart(amp_ms=0.0, noise_ms=2.0)
+    p, ratio, _n = bh.respiratory_hf(r, pk, 10_000.0)
+    assert p < 1.0 and ratio == pytest.approx(1.0, abs=0.5)
+
+
+def test_the_power_is_not_given_where_it_cannot_be_measured():
+    r, pk = _breathing_heart()
+    nan3 = bh.respiratory_hf(r, pk, 10_000.0, t_lo=0.0, t_hi=20.0)     # too short
+    assert np.isnan(nan3[0]) and nan3[2] == 0
+    assert bh.respiratory_hf(r, pk, 10_000.0, t_lo=60.0, t_hi=95.0)[2] == 1
+    r2, pk2 = _breathing_heart(f_br=1.9, rr_ms=250.0)                  # past half of 240 bpm
+    assert bh.respiratory_hf(r2, pk2, 10_000.0)[2] == 0
+    assert np.isnan(bh.respiratory_hf(None, pk, 10_000.0)[0])
+
+
+def test_a_missed_beat_does_not_add_to_the_power():
+    r, pk = _breathing_heart()
+    miss = pk[200:1500:100]
+    kept = np.setdiff1d(pk, miss)
+    bad = bh.respiratory_hf(r, kept, 10_000.0)[0]
+    good = bh.respiratory_hf(r, kept, 10_000.0, breaks=miss)[0]
+    assert bad > 10 and good == pytest.approx(4.5, rel=0.2)
+
+
+def test_where_the_breathing_is_said_only_out_of_hf():
+    from ecg.core.analysis import breathing_band_text
+    assert "in the LF band" in breathing_band_text(43.0)
+    assert breathing_band_text(150.0) == "" == breathing_band_text(float("nan"))
+    assert "below the LF band" in breathing_band_text(21.0)
+    assert breathing_band_text(100.0) == ""
+    assert "in the LF band" in breathing_band_text(100.0, ((0, .4), (.4, 2.), (2., 5.)))

@@ -307,7 +307,7 @@ def _status_app(ivl, wave_template=None):
                           lbl_ivl_status=_Label())
     ctrl = AnalysisController(app)
     ctrl._analysis_window_label = lambda: ("", "")
-    ctrl._freq_status = lambda *a: ("", "")
+    ctrl._freq_status = lambda *a, **k: ("", "")
     ctrl._nonlin_status = lambda *a: ("", "")
     return app, ctrl
 

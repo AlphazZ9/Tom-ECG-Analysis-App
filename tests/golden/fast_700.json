@@ -110,6 +110,18 @@
    "state": "up to date",
    "value": 0
   },
+  "breathing.br_hf_ms2": {
+   "basis_n": 43,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 6.07072774738988
+  },
+  "breathing.br_hf_ratio": {
+   "basis_n": 43,
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 1147.8325807025028
+  },
   "breathing.br_iv_cv": {
    "basis_n": 43,
    "basis_total": "None",

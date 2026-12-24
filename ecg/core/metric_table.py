@@ -31,6 +31,7 @@ from ecg.core.analysis import (
     HR_RANGE_PCTL, _NL_ENTROPY_PREFIXES, analysed_duration_s, hrv_freq_is_legacy,
     hrv_freq_withheld_reason, intervals_use_legacy_definitions, mean_hr_bpm,
     recorded_rr_max, spectrum_segments_text, hf_limit_text,
+    breathing_band_text,
     ensemble_short_text, noisy_time_pct, nonlinear_subset_text, qt_beat_variability,
     rr_asymmetry_indices, rr_exclusion_report, rr_valid_mask,
     successive_valid_pairs, LEGACY_SPECTRAL_TEXT,
@@ -570,7 +571,7 @@ _BREATH_COUNTS = ("br_n", "br_excluded")
 # decimals on screen and in the text report (exports keep full precision)
 _BREATH_DECIMALS = {"br_rate": 1, "br_rate_mean": 1, "br_iv_mean": 0, "br_iv_sd": 0,
                     "br_iv_cv": 1, "br_iv_rmssd": 0, "br_burst_ms": 0, "br_amp": 4,
-                    "rsa_bpm": 2, "rsa_pct": 2, "hr_lag_s": 1, "hr_lag_r": 2}
+                    "br_hf_ms2": 3, "br_hf_ratio": 1, "rsa_bpm": 2, "rsa_pct": 2, "hr_lag_s": 1, "hr_lag_r": 2}
 
 
 def _breathing_rows(breathing: Any) -> "list[MetricRow]":
@@ -593,9 +594,18 @@ def _breathing_rows(breathing: Any) -> "list[MetricRow]":
     return out
 
 
+def _breathing_band(r: dict, breathing: Any) -> str:
+    """Where the breathing is among the bands of *r*'s spectrum ('': in HF,
+    or not known, or found on other peaks)."""
+    if breathing is None or breathing.state != "up to date":
+        return ""
+    attrs = getattr(r.get("hrv_freq"), "attrs", None) or {}
+    return breathing_band_text(breathing.summary.get("br_rate"), attrs.get("bands"))
+
+
 def _status_rows(r: dict, rep: dict, epoch_df: Any, rolling_df: Any, autonomic: Any,
                  event_params: "Optional[dict]", events: "Optional[list]",
-                 premature: "Optional[dict]") -> "list[MetricRow]":
+                 premature: "Optional[dict]", breathing: Any = None) -> "list[MetricRow]":
     """One row per module, whether computed or not: what it rests on and why
     its values may be missing. Time series stay frames; this holds their n."""
     basis: "dict[str, tuple]" = {}
@@ -610,7 +620,7 @@ def _status_rows(r: dict, rep: dict, epoch_df: Any, rolling_df: Any, autonomic: 
         else:
             seg = spectrum_segments_text(getattr(fd, "attrs", None))
             notes["frequency"] = "; ".join(t for t in (f"spectrum {seg}" if seg else "",
-                                                       hf_limit_text(r)) if t)
+                                                       hf_limit_text(r), _breathing_band(r, breathing)) if t)
     elif hrv_freq_withheld_reason(r):
         notes["frequency"] = "withheld — " + str(hrv_freq_withheld_reason(r))
     nl = r.get("hrv_nonlin")
@@ -676,7 +686,8 @@ def build_metric_table(
     r = results or {}
     rep = rr_exclusion_report(r)
     rows: "list[MetricRow]" = []
-    rows += _status_rows(r, rep, epoch_df, rolling_df, autonomic, event_params, events, premature)
+    rows += _status_rows(r, rep, epoch_df, rolling_df, autonomic, event_params, events, premature,
+                         breathing)
     if r:
         rows += _hr_rows(r, rep)
         dur = analysed_duration_s(r, window, signal_end_s)
