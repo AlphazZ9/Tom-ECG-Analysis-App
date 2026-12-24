@@ -123,6 +123,14 @@ def _hp_filter_for_deriv(
     return _filtfilt(b, a, signal)
 
 
+def _amplitude_trace(signal: np.ndarray, fs: float) -> np.ndarray:
+    """The trace the height of a peak is judged on: *signal*, or, when its
+    baseline drifts (_detect_baseline_wander), a copy high-passed at 3 Hz.
+    On a drifting trace the height of an R depends on where the baseline is,
+    and the beats of its low parts were dropped."""
+    return _hp_filter_for_deriv(signal, fs) if _detect_baseline_wander(signal, fs) else signal
+
+
 def _upstroke_slope_at(pk: int, signal: np.ndarray, fs: float,
                         window_ms: float = 3.0,
                         deriv: Optional[np.ndarray] = None) -> float:
@@ -1137,6 +1145,7 @@ def _local_morphology_filter(
     max_asymmetry: float = 0.0,    # 0 = critère désactivé
     window_beats: int = 10,
     deriv: "Optional[np.ndarray]" = None,
+    amp_signal: "Optional[np.ndarray]" = None,
 ) -> np.ndarray:
     """Validation morphologique par cohérence locale — partagée entre détecteurs.
 
@@ -1165,7 +1174,7 @@ def _local_morphology_filter(
         return peaks
 
     slopes_up = np.array([_upstroke_slope_at(int(pk), signal, fs, deriv=deriv) for pk in peaks])
-    amps      = signal[peaks.astype(int)]
+    amps      = (signal if amp_signal is None else amp_signal)[peaks.astype(int)]
 
     keep = np.ones(n, dtype=bool)
     local_sl  = _local_median_1d(slopes_up, window_beats)
@@ -2167,6 +2176,12 @@ def detect_peaks_sg_derivative(
             pre_snap=pre_samp,
             post_snap=post_samp,
             deriv=deriv_for_snap,  # toujours fourni (orig ou réinterpolé)
+            # Le plus haut maximum, comme le détecteur wavelet. La dérivée
+            # lissée sur 10 ms donne la même pente à tous les maxima d'un
+            # QRS souris : elle choisissait l'onde d'à côté, moitié moins
+            # haute, que le seuil écartait ensuite (1150 F : 1 battement
+            # sur 2 perdu).
+            competitive_frac=1.0,
         )
 
     # ── 6. Nettoyage ──────────────────────────────────────────────────────
@@ -2208,6 +2223,7 @@ def detect_peaks_sg_derivative(
             min_amp_frac=min_peak_amp_frac,
             window_beats=10,
             deriv=deriv_arr if downsample_scale == 1.0 else None,
+            amp_signal=_amplitude_trace(signal_orig, orig_fs),
         )
         prominences = _topographic_prominences(signal_orig, r_peaks, orig_fs)
     else:
@@ -2343,7 +2359,7 @@ def detect_peaks_envelope_max(
                 0.0)
 
     # ── 2. Seuil d'amplitude : P90 × prominence_frac
-    amp_at_cands = signal[raw_peaks]
+    amp_at_cands = _amplitude_trace(signal, fs)[raw_peaks]
     amp_p90      = float(np.percentile(amp_at_cands, 90))
     amp_thresh   = prominence_frac * amp_p90
 

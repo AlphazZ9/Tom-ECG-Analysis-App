@@ -3,7 +3,7 @@ that is wanted. They are expected failures: strict, so a correction makes
 its test pass, which fails the suite until the marker is removed with it.
 
 The names C1…, I1… and M1… are those of the audit report. Order of the
-corrections agreed on: C1, C3, C2, C4, C5, C6. Corrected: C1 (tests/ui/test_sampling_rate.py), C2, C3.
+corrections agreed on: C1, C3, C2, C4, C5, C6. Corrected: C1 (tests/ui/test_sampling_rate.py), C2, C3, C5.
 """
 from __future__ import annotations
 
@@ -55,9 +55,15 @@ def test_c4_a_large_j_wave_is_not_the_r(scenario):
 
 
 @pytest.mark.parametrize("method", ["sg_derivative", "envelope_max"])
-@defect("C5", "SG and Envelope lose beats on a drifting baseline")
 def test_c5_a_drifting_baseline_loses_no_beat(method):
     assert rb.run_scenario(BY_NAME["drift_10"], method, seeds=(0,))["se"] >= 99.0
+
+
+@pytest.mark.parametrize("scenario", ["j_06", "j_08"])
+def test_c5_sg_takes_the_r_not_the_wave_beside_it(scenario):
+    s = rb.run_scenario(BY_NAME[scenario], "sg_derivative", seeds=(0,))
+    assert s["f1"] >= 99.0
+    assert s["rmssd_ms"] == pytest.approx(s["rmssd_true_ms"], rel=0.10)
 
 
 @defect("C6", "above HR / 2 the modulation is folded into LF, without a word")
