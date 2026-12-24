@@ -148,6 +148,15 @@ launching the GUI.
   `pip install -r requirements.txt -c packaging/constraints.txt` (the shipped
   versions, recorded in each JSON); with other versions (the CI's "newest
   deps" job) a difference is listed in full as an expected failure (xfail).
+- **Reliability reference** (`python -m tools.reliability_benchmark`): the five
+  detectors and the HRV on synthetic traces whose beats are known (sampling
+  rates, noise, drift, large J wave, missing beats), at ±5 and ±10 ms.
+  `tests/reliability` compares them with `reference.json`; `--compare` prints
+  before / after, `--update` rewrites the reference, `--annotated FOLDER`
+  scores real recordings beside a `<name>.beats.csv` (column `time_s`). Known
+  defects are strict expected failures in `test_known_defects.py`: remove the
+  marker with the correction, and add the table to
+  `docs/audit/JOURNAL_FIABILITE.md`.
 - **Detection benchmark** (`python -m tools.detection_benchmark --out bench`):
   every detector, with the default settings, against the R-peaks corrected
   by hand that the ML Detector's training examples keep (`~/.ecg_sessions/
