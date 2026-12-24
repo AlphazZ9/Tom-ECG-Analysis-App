@@ -61,6 +61,9 @@ def test_c1_the_rate_of_the_previous_file_is_not_used(tmp_path):
                 used[name] = app.signal.fs if app.signal.raw is not None else None
                 then()
             app.after(50, wait)
+        # Before the first load: on Windows, mainloop() starts by an update()
+        # of its own, where a due load would start its thread too early.
+        app.update()
         app.after(100, lambda: load("a", lambda: load("b", app.quit)))
         app.mainloop()
     finally:
