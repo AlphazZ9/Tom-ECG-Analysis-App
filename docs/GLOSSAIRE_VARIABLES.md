@@ -115,7 +115,8 @@ recalculées sur les seules paires successives valides.
 
 La courbe de la PSD affichée est exactement ce spectre.
 
-**Bandes souris** : VLF 0–0,4 Hz · LF 0,4–1,5 Hz · HF 1,5–5 Hz. Les articles ne
+**Bandes souris** (par défaut) : VLF 0–0,15 Hz · LF 0,15–1,5 Hz · HF 1,5–5 Hz. Le sélecteur **LF band** fait
+commencer LF à 0,4 Hz, comme jusqu'à la 6.5. Les articles ne
 commencent pas tous LF à la même fréquence : 0,15 Hz dans ceux qui citent Thireau
 et al. 2008 (Exp Physiol 93(1):83-94), 0,4 Hz dans d'autres. Indiquez vos bornes
 quand vous publiez LF, HF ou LF/HF.
@@ -129,8 +130,8 @@ L'interpolation inventerait alors une partie du signal.
 
 | Variable | `Key` | Définition | Unité |
 |---|---|---|---|
-| **VLF power** | `hrv_freq.HRV_VLF` | Puissance absolue 0–0,4 Hz. Oscillations lentes (thermorégulation, hormonal, tendances). Peu fiable sur des fenêtres courtes. | ms² |
-| **LF power** | `hrv_freq.HRV_LF` | Puissance absolue 0,4–1,5 Hz. Mélange **sympathique + parasympathique** (baroréflexe) ; *pas* un indice sympathique pur. | ms² |
+| **VLF power** | `hrv_freq.HRV_VLF` | Puissance absolue sous la borne basse de LF (0–0,15 Hz). Oscillations lentes (thermorégulation, hormonal, tendances). Peu fiable sur des fenêtres courtes. | ms² |
+| **LF power** | `hrv_freq.HRV_LF` | Puissance absolue 0,15–1,5 Hz (ou 0,4–1,5 Hz). Mélange **sympathique + parasympathique** (baroréflexe) ; *pas* un indice sympathique pur. | ms² |
 | **HF power** | `hrv_freq.HRV_HF` | Puissance absolue 1,5–5 Hz, bande de la respiration de la souris (≈ 2–4 Hz). Indice **parasympathique** (arythmie sinusale respiratoire). | ms² |
 | **LF (n.u.)** | `hrv_freq.HRV_LFn` | LF / (LF + HF), fraction affichée en %. Unités normalisées de la Task Force (1996). | n.u. |
 | **HF (n.u.)** | `hrv_freq.HRV_HFn` | HF / (LF + HF). LF n.u. + HF n.u. = 100. | n.u. |

@@ -1678,8 +1678,8 @@ class PlotController:
         "n_points", "df_hz", "stored": bool, "stale_numbers": bool}."""
         fd = r.get("hrv_freq")
         attrs = getattr(fd, "attrs", {}) if fd is not None else {}
-        bands = attrs.get("bands") or [list(MouseECG.VLF), list(MouseECG.LF),
-                                        list(MouseECG.HF)]
+        # Nothing stored: the bands the next frequency HRV will use.
+        bands = attrs.get("bands") or self.app._get_freq_bands()
         bands = [tuple(float(x) for x in b) for b in bands]
         out: dict = {"withheld": None, "freqs": None, "psd": None, "metrics": {},
                      "bands": bands, "n_points": 0, "df_hz": float("nan"),

@@ -21,7 +21,7 @@ import pandas as pd
 
 from ecg.core.gaps import repair_gaps
 from ecg.core.analysis import ENSEMBLE_BEATS_DEFAULT, normalize_ensemble_beats
-from ecg.core.models import FilterParams, QTC_FORMULA_LABELS, normalize_qtc_formula, max_rr_entry_text
+from ecg.core.models import FilterParams, MouseECG, QTC_FORMULA_LABELS, normalize_qtc_formula, max_rr_entry_text
 from ecg.core.analysis import (
     mean_hr_bpm, migrate_legacy_results, rebuild_beat_corr_times,
     recompute_qtc_column, signal_crop_info,
@@ -476,6 +476,8 @@ class SessionController:
             "qtc_formula":      normalize_qtc_formula(state.get("qtc_formula", "mitchell")),
             # None in a session saved before the rolling median.
             "ensemble_beats":   state.get("ensemble_beats"),
+            # None in a session saved before the choice.
+            "freq_band_preset": state.get("freq_band_preset"),
             # None when the session names no mode: the current one stays. An
             # older session may hold the two values this replaced.
             "time_course_mode": time_course_mode(state.get("time_course_mode"),
@@ -503,6 +505,17 @@ class SessionController:
             # The recording's own wave template (with its provenance).
             "wave_template":    wave_template_from_session(state),
         }
+
+    def _restore_freq_band(self, saved: object) -> None:
+        """The LF band selector after a restore: the session's preset. One
+        saved before the choice names none and used LF from 0.4 Hz: the preset
+        in effect stays, and values from other bands read out of date."""
+        if saved not in MouseECG.FREQ_BAND_CHOICES:
+            return
+        self.app.analysis.freq_band_preset = str(saved)
+        cb = getattr(self.app, "cb_freq_band", None)
+        if cb is not None:
+            cb.set(str(saved))
 
     def _restore_ensemble_beats(self, saved: object) -> None:
         """The N control after a restore: the session's N. A session older
@@ -635,6 +648,7 @@ class SessionController:
         if self.app.cb_qtc_formula is not None:
             self.app.cb_qtc_formula.set(QTC_FORMULA_LABELS[formula])
         self._restore_ensemble_beats(bundle.get("ensemble_beats"))
+        self._restore_freq_band(bundle.get("freq_band_preset"))
         # Recompute the saved QTc from the saved QT/RR with the restored
         # formula: sessions saved before the QTc formulas were corrected hold
         # values from the old cube-root "Mitchell" (really Fridericia) or
@@ -971,6 +985,7 @@ class SessionController:
             "current_tab":     self.safe_get_tab(),
             "qtc_formula":    normalize_qtc_formula(self.app._qtc_formula()),
             "ensemble_beats": self.app.analysis_ctrl.ensemble_beats(),
+            "freq_band_preset": getattr(self.app.analysis, "freq_band_preset", None),
             "analysis_t_start": self.app.analysis.t_start,
             "analysis_t_end":   self.app.analysis.t_end,
         }

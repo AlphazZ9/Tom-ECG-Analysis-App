@@ -388,6 +388,11 @@ markers are shown.
 
 Next to the table, a Welch power spectral density plot with mouse-specific VLF/LF/HF band
 shading (not the human 0.04–0.15/0.15–0.4 Hz convention).
+**LF band** chooses where LF starts: 0.15 Hz (default) or 0.4 Hz (the only
+choice up to 6.5), as articles on mice use both. HF stays 1.5–5 Hz. Changing it recomputes nothing by itself: what was computed with
+the other band reads out of date until it is run again, and the exports state the bands.
+Do not compare values computed with different bands. From 0.15 Hz, use windows of about
+35 s or more. A session keeps its choice.
 
 The plotted spectrum **is** the one the numbers come from: the valid RR
 intervals are resampled at 20 Hz (cubic spline on their true times), Welch's
@@ -961,7 +966,7 @@ Tick **LF/HF (SPWVD)** before **Compute** to add a fifth panel with
 time-resolved LF and HF power from the smoothed pseudo Wigner–Ville
 distribution (a port of `compute_PWVD.m`, Orini et al. 2012 kernel): RR
 spline-resampled at 20 Hz, LF / HF summed over the HRV band preset (mouse
-default LF 0.4–1.5 Hz, HF 1.5–5 Hz; the paper's rat bands were 0.1–1 /
+default LF 0.15–1.5 Hz, HF 1.5–5 Hz; the paper's rat bands were 0.1–1 /
 1–3.5 Hz). The kernel constants ν₀ = 0.03, τ₀ = 0.06, λ = 0.3 are the ones
 hard-coded in `compute_PWVD.m` — the toolbox's only set (its file defaults
 are Frr = 4 Hz and the human bands); the paper applied them at 20 Hz to
@@ -973,8 +978,8 @@ margins; about 40 s per hour of recording; 30 s post / pre ratios within
 within a recording, not with the Frequency view's Welch powers. RR gaps
 longer than 2 s split the series: each stretch between them is computed as
 its own series (the reference code bridges everything), the gaps are
-blank, and so are stretches shorter than 10 s (two periods of the 0.4 Hz
-LF floor, the ~12 s lag kernel). Shorter gaps are bridged; if they cover
+blank, and so are stretches shorter than ~13 s (two periods of the 0.15 Hz
+LF floor; 10 s from 0.4 Hz). Shorter gaps are bridged; if they cover
 more than 5 % of the time, LF / HF is not computed (the status says why)
 and CSI / CPI are still shown.
 

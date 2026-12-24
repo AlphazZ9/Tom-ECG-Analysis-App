@@ -700,6 +700,9 @@ class CompareSegmentsMixin:
         ivl = (getattr(self.analysis, "results", None) or {}).get("intervals")
         if ivl is not getattr(self.analysis, "last_comparison_intervals", None):
             return None
+        # Another LF band chosen since.
+        if res.lf_band and tuple(res.lf_band) != tuple(self._get_freq_bands()[1]):
+            return None
         return res
 
     def _refresh_compare_tab(self: ECGApp) -> None:
@@ -1931,6 +1934,9 @@ class CompareSegmentsMixin:
                         text=f"⚠  Segment {i + 1}: outside recording ({dur:.1f} s)",
                         text_color=RED)
                     return
+            nonlocal vlf, lf, hf
+            vlf, lf, hf = self._get_freq_bands()    # chosen on Rhythm & HRV, maybe since
+            lbl_bands.configure(text=_bands_text())
             # A click on Compare measures the intervals first when they are
             # not yet (PR, QRS and the wave amplitudes of each segment),
             # then compares; once per recording, so a failed or refused
@@ -2296,11 +2302,13 @@ class CompareSegmentsMixin:
         ctk.CTkLabel(res_hdr, text="EXPORT", font=FONT_SECTION_HDR,
                      text_color=MUTED).pack(side="right", padx=(SPACE_L, 0))
 
-        ctk.CTkLabel(res,
-                     text=f"Equal durations give a fair comparison  ·  LF {lf[0]:.2f}–{lf[1]:.2f} Hz  "
-                          f"HF {hf[0]:.2f}–{hf[1]:.2f} Hz  ·  wheel: zoom Y  ·  {RESET_CLICK}: reset Y",
-                     font=FONT_HINT, text_color=MUTED, anchor="w").pack(
-            fill="x", pady=(SPACE_XS, 0))
+        def _bands_text() -> str:
+            return (f"Equal durations give a fair comparison  ·  LF {lf[0]:.2f}–{lf[1]:.2f} Hz  "
+                    f"HF {hf[0]:.2f}–{hf[1]:.2f} Hz  ·  wheel: zoom Y  ·  {RESET_CLICK}: reset Y")
+
+        lbl_bands = ctk.CTkLabel(res, text=_bands_text(), font=FONT_HINT, text_color=MUTED,
+                                 anchor="w")
+        lbl_bands.pack(fill="x", pady=(SPACE_XS, 0))
 
         # ── Setup kept by Save Session and a UI rebuild ───────────────────
         def _num(text: str) -> "Any":
