@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
-from typing import TYPE_CHECKING, Any, Iterable, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping, Optional
 from tkinter import messagebox
 
 import customtkinter as ctk
@@ -2649,15 +2649,22 @@ class AnalysisController:
         note, color, _, _ = self._measured_note(ivl, wt.provenance() if wt is not None else "")
         return note, color
 
-    def run_intervals(self) -> None:
-        """Compute interval delineation (PR/QRS/QT/QTc) for every beat."""
+    def run_intervals(self, then: "Optional[Callable[[], None]]" = None) -> bool:
+        """Compute interval delineation (PR/QRS/QT/QTc) for every beat.
+        *then* runs on the main thread once the intervals are stored (Compare
+        segments measures them before its run); False when nothing started
+        (not ready, or another job running)."""
         if self.app.analysis.results is None or self.app.signal.filtered is None or self.app.detection.rpeaks_ok is None:
-            messagebox.showwarning("Not ready", "Click Analyze all first.")
-            return
+            if then is None:
+                messagebox.showwarning("Not ready", "Click Analyze all first.")
+            return False
+        if then is not None and getattr(self.app, "_async_busy", False):
+            return False
         rp = self.app._windowed_peaks()
         if rp is None or len(rp) < 5:
-            messagebox.showwarning("Not ready", "Not enough peaks in the analysis window.")
-            return
+            if then is None:
+                messagebox.showwarning("Not ready", "Not enough peaks in the analysis window.")
+            return False
         fs  = self.app.signal.fs
         # Landmarks on a signal that keeps the waves' shape: the detection
         # filters (when on) reshape them (filtering.delineation_signal).
@@ -2736,8 +2743,11 @@ class AnalysisController:
                  ("Metrics",       lambda: self.app._plot_table_views(results))],
                 on_complete=lambda: self.app._set_status(
                     f"Interval delineation done — {n_ok}/{n_total} beats", note_color))
+            if then is not None:
+                then()
 
         self.app._start_async_result(self.app.btn_run_ivl, "Delineating…", _worker, _done)  # type: ignore[arg-type]
+        return True
 
     def _refresh_interval_consumers(self) -> None:
         """New intervals: the results that carry their PR / QRS were computed

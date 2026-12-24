@@ -3784,15 +3784,20 @@ def align_interval_column_to_peaks(
 #  SEGMENT COMPARISON
 # ════════════════════════════════════════════════════════════
 
-# The intervals a segment reports (key, column of the analyse_intervals frame).
+# The intervals a segment reports (key, column of the analyse_intervals frame):
+# the median PR and QRS, then the median wave amplitudes from the PR baseline
+# (wave_amplitudes, in the recording's units). T_amp rests on the T wave the
+# QT uses: computed, shown only while QT is reported (models.QT_REPORTED).
 SEGMENT_INTERVAL_KEYS: "tuple[tuple[str, str], ...]" = (
-    ("pr_median", "PR_ms"), ("qrs_median", "QRS_ms"))
+    ("pr_median", "PR_ms"), ("qrs_median", "QRS_ms"),
+    ("p_amp", "P_amp"), ("r_amp", "R_amp"), ("s_amp", "S_amp"),
+    ("j_amp", "J_amp"), ("t_amp", "T_amp"))
 
 
 def segment_interval_stats(intervals: "Optional[pd.DataFrame]", t_lo: float,
                            t_hi: float) -> dict:
-    """Median PR and QRS (ms) of the interval rows whose R peak is in
-    [t_lo, t_hi), and ``intervals_n`` the rows with a PR there; NaN / 0
+    """Median PR and QRS (ms) and wave amplitudes (recording units) of the
+    interval rows whose R peak is in [t_lo, t_hi), and ``intervals_n`` the rows with a PR there; NaN / 0
     without measured intervals. A rolling-median row near an edge also rests
     on beats just outside the window (its N neighbours)."""
     out: dict = {k: float("nan") for k, _c in SEGMENT_INTERVAL_KEYS}

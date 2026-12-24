@@ -146,7 +146,7 @@ def session_segment_row(state: dict, results: dict, subject: str, filepath: str,
     (SegmentTemplate) placed at the session's stim."""
     from types import SimpleNamespace
     from ecg.io import group_sessions as gs
-    from ecg.ui.compare_segments import CompareSegmentsMixin
+    from ecg.ui.compare_segments import CompareSegmentsMixin, segment_interval_metrics
     got = gs.session_windows(state, None if segments in (None, gs.AS_SAVED) else segments)
     if isinstance(got, str):
         return None, got, []
@@ -159,7 +159,7 @@ def session_segment_row(state: dict, results: dict, subject: str, filepath: str,
     name = getattr(segments, "name", "") if segments not in (None, gs.AS_SAVED) else ""
     res = SimpleNamespace(subject=subject, filepath=filepath, segs=segs,
                           metrics=list(CompareSegmentsMixin._SEGMENT_TABLE_METRICS)
-                          + list(CompareSegmentsMixin._SEGMENT_INTERVAL_METRICS),
+                          + segment_interval_metrics(),
                           template=name, flags=flags)
     line = recording_lines(None, [], None, None, comparison=res, sex=sex)[gd.SHEET_SEGMENTS]
     return line, f"{len(segs)} segment{'s' if len(segs) != 1 else ''}: {how}", notes

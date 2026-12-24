@@ -76,6 +76,20 @@ _NO_CONFIG = "(no configuration saved)"
 _MARKER_PROMPT = "Stim from a marker"
 
 
+def segment_interval_metrics(segs: "Optional[list[dict]]" = None
+                             ) -> "list[tuple[str, str, str]]":
+    """The interval rows of a comparison table: PR, QRS and the wave
+    amplitudes (T only while QT is reported, models.QT_REPORTED), those the
+    segments carry a value for (all of them without *segs*)."""
+    from ecg.core import models as _models
+    rows = [m for m in CompareSegmentsMixin._SEGMENT_INTERVAL_METRICS
+            if m[0] != "t_amp" or _models.QT_REPORTED]
+    if segs is None:
+        return rows
+    return [m for m in rows
+            if any(np.isfinite(s_.get(m[0], np.nan)) for s_ in segs)]
+
+
 def _templates_path() -> "Any":
     """Where the configurations are kept (segment_plan.TEMPLATES_PATH, read
     at call time so a test can point it elsewhere)."""
@@ -634,10 +648,18 @@ class CompareSegmentsMixin:
         ("sd_ratio",      "SD1/SD2",                    ""),
     ]
     # Shown once the recording's intervals are measured (Morphology &
-    # Intervals): median of the rows whose R peak is in the segment.
+    # Intervals, or by the Compare run itself): median of the rows whose R
+    # peak is in the segment. Amplitudes from the PR baseline, in the
+    # recording's units; the T one only while QT is reported
+    # (segment_interval_metrics).
     _SEGMENT_INTERVAL_METRICS: "list[tuple[str, str, str]]" = [
         ("pr_median",     "PR (median)",                "ms"),
         ("qrs_median",    "QRS (median)",               "ms"),
+        ("p_amp",         "P amplitude (median)",       "signal units"),
+        ("r_amp",         "R amplitude (median)",       "signal units"),
+        ("s_amp",         "S amplitude (median)",       "signal units"),
+        ("j_amp",         "J wave amplitude (median)",  "signal units"),
+        ("t_amp",         "T amplitude (median)",       "signal units"),
     ]
 
     def _open_compare_segments(self: ECGApp) -> None:
@@ -1516,9 +1538,7 @@ class CompareSegmentsMixin:
             from ecg.experimental.breath_hr import COUPLING_METRICS
             from ecg.experimental.respiration import BREATH_METRICS
             out = list(_METRICS)
-            if any(np.isfinite(s_.get("pr_median", np.nan))
-                   or np.isfinite(s_.get("qrs_median", np.nan)) for s_ in segs):
-                out += list(self._SEGMENT_INTERVAL_METRICS)
+            out += segment_interval_metrics(segs)
             if any("br_n" in s_ for s_ in segs):
                 out += list(BREATH_METRICS) + list(COUPLING_METRICS)
             return out
@@ -1856,6 +1876,31 @@ class CompareSegmentsMixin:
             _redraw_plot()
             _refresh_group_card(self)
 
+        def _measure_intervals_first() -> bool:
+            """Start the interval delineation (Morphology & Intervals) when
+            the recording's intervals are not measured, with the comparison
+            to follow; True when started."""
+            results = getattr(self.analysis, "results", None)
+            if results is None:
+                return False
+            ivl = results.get("intervals")
+            if ivl is not None and "QRS_ms" in getattr(ivl, "columns", ()):
+                return False
+            sig_now = self._compare_signature()
+            if _state.get("ivl_auto_for") == sig_now:
+                return False
+            _state["ivl_auto_for"] = sig_now
+
+            def _then() -> None:
+                if run_btn.winfo_exists():
+                    _run_compare()
+
+            if not self.analysis_ctrl.run_intervals(then=_then):
+                return False
+            lbl_status.configure(text="  Measuring the intervals (PR, QRS, amplitudes)…",
+                                 text_color=ORANGE)
+            return True
+
         def _run_compare(run: "Optional[dict]" = None) -> None:
             """Compare the rows typed, or the windows and block length of
             *run* (a restored setup's, the rows shown being those typed)."""
@@ -1885,6 +1930,12 @@ class CompareSegmentsMixin:
                         text=f"⚠  Segment {i + 1}: outside recording ({dur:.1f} s)",
                         text_color=RED)
                     return
+            # A click on Compare measures the intervals first when they are
+            # not yet (PR, QRS and the wave amplitudes of each segment),
+            # then compares; once per recording, so a failed or refused
+            # delineation does not block the comparison.
+            if run is None and _measure_intervals_first():
+                return
             # The windows being computed: a Save Session or a UI rebuild
             # before the result lands keeps (and re-runs) this comparison.
             _state["inflight"] = {"rows": [[str(l), float(lo), float(hi)]

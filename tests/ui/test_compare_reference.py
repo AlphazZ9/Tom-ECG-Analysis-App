@@ -312,3 +312,48 @@ def test_breathing_rows_once_breaths_are_found(tab):
     fig = Figure()
     ax = draw_rr_tachograms(fig, app.analysis.last_comparison.segs, ["b", "r"], quantity="br")[0]
     assert "open the Breathing tab" in ax.texts[0].get_text()
+
+
+def test_compare_measures_the_intervals_first_then_shows_the_amplitudes(tab, monkeypatch):
+    """Intervals not yet measured: Compare runs the delineation first (once),
+    then the comparison, whose table and Δ % carry PR, QRS and the median
+    wave amplitudes of each segment (T hidden while QT is not reported)."""
+    import pandas as pd
+    from ecg.core import models
+    monkeypatch.setattr(models, "QT_REPORTED", False)
+    app, frame = tab
+    t = np.arange(1.0, 599.0, 0.5)
+    late = t >= 300
+    ivl = pd.DataFrame({"R_peak_s": t, "PR_ms": np.where(late, 38.0, 35.0),
+                        "QRS_ms": np.full(len(t), 14.0),
+                        "P_amp": np.full(len(t), 0.1), "R_amp": np.where(late, 1.5, 1.0),
+                        "S_amp": np.full(len(t), -0.3), "J_amp": np.full(len(t), 0.05),
+                        "T_amp": np.full(len(t), 0.2)})
+    calls = []
+
+    def run_intervals(then=None):
+        calls.append(1)
+        app.analysis.results["intervals"] = ivl
+        then()
+        return True
+
+    app.analysis.results = {"intervals": None}
+    app.analysis_ctrl.run_intervals = run_intervals
+    app._compare_signature = lambda: ("sig",)
+    _run(app, frame, [("Pre", 0, 300), ("Post", 300, 600)])
+    assert calls == [1]
+    res = app.analysis.last_comparison
+    keys = [m[0] for m in res.metrics]
+    assert {"pr_median", "qrs_median", "p_amp", "r_amp", "s_amp", "j_amp"} <= set(keys)
+    assert "t_amp" not in keys
+    assert res.segs[0]["r_amp"] == pytest.approx(1.0)
+    assert res.segs[1]["r_amp"] == pytest.approx(1.5)
+    txt = _table_text(frame)
+    assert "R amplitude (median)" in txt and "T amplitude" not in txt
+    from ecg.io.segment_export import delta_frame
+    d = delta_frame(res)
+    row = d[d.iloc[:, 0].astype(str).str.startswith("R amplitude")]
+    assert float(row.iloc[0, 1]) == pytest.approx(50.0)
+    # measured now: a second Compare does not measure again
+    _run(app, frame, [("Pre", 0, 300), ("Post", 300, 600)])
+    assert calls == [1]

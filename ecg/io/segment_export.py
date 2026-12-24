@@ -120,18 +120,21 @@ def comparison_frame(res: ComparisonResult) -> "pd.DataFrame":
 
 # The main measures, whose Δ % get their own sheet and Prism tables
 # (delta_frame): heart rate and RR, the HRV time and frequency domains, the
-# Poincaré plot, the intervals and the breathing rate when measured. Counts,
-# durations, normalised units and the block rows stay in the full table.
+# Poincaré plot, the intervals and wave amplitudes, and the breathing rate
+# when measured. Counts, durations, normalised units and the block rows stay
+# in the full table.
 MAIN_DELTA_KEYS: "tuple[str, ...]" = (
     "hr_mean", "rr_mean", "sdnn", "rmssd", "pnn6", "lf", "hf", "lf_hf",
-    "sd1", "sd2", "pr_median", "qrs_median", "br_rate",
+    "sd1", "sd2", "pr_median", "qrs_median",
+    "p_amp", "r_amp", "s_amp", "j_amp", "t_amp", "br_rate",
 )
 # Their labels in the comparison table (the titles of their Δ % tables,
 # "Δ % SDNN", in Compare segments and the Group tab alike).
 MAIN_DELTA_LABELS: "tuple[str, ...]" = (
     "Mean HR (60000/mean NN)", "Mean RR", "SDNN", "RMSSD", "pNN6", "LF power", "HF power",
     "LF/HF", "Poincaré SD1", "Poincaré SD2", "PR (median)", "QRS (median)",
-    "Breathing rate (median)",
+    "P amplitude (median)", "R amplitude (median)", "S amplitude (median)",
+    "J wave amplitude (median)", "T amplitude (median)", "Breathing rate (median)",
 )
 DELTA_TITLE = "Δ % (main metrics)"
 DELTA_PREFIX = "Δ % "
