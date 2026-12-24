@@ -32,6 +32,12 @@ def test_time_domain_hrv_is_that_of_the_beats():
     assert got["hr_bpm"] == pytest.approx(60_000.0 / rr.mean(), rel=1e-4)
 
 
+@pytest.mark.parametrize("n", [0, 1, 3])
+def test_a_recording_without_beats_has_no_hrv(n):
+    got = rb.hrv(np.arange(n) * 240, 2000.0)
+    assert got["n_peaks"] == n and all(got[k] is None for k in rb.HRV_VALUES)
+
+
 def test_lf_power_is_that_of_the_oscillation():
     t = beat_times(600.0, sd_ms=0.0, lf_ms=3.0)
     got = rb.hrv(np.round(t * 10_000).astype(np.int64), 10_000.0)
@@ -51,9 +57,11 @@ def test_a_result_that_moves_is_reported():
     got = json.loads(json.dumps(ref))
     assert rb.differences(ref, got) == []
     got["detection"]["j_10"]["auto"]["f1"] += 30.0
+    got["detection"]["fs_2000"]["sg_derivative"]["missed"] += 1
     got["hrv"]["missed_1%"]["rmssd_ms"] = 7.0
     moved = rb.differences(ref, got)
-    assert [d[:3] for d in moved] == [("detection", "j_10 / auto", "f1"),
+    assert [d[:3] for d in moved] == [("detection", "fs_2000 / sg_derivative", "missed"),
+                                      ("detection", "j_10 / auto", "f1"),
                                       ("hrv", "missed_1%", "rmssd_ms")]
     assert "| missed_1% | rmssd_ms |" in rb.comparison_markdown(ref, got)
 

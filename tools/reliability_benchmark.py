@@ -153,10 +153,15 @@ def run_scenario(sc: Scenario, method: str, model: Any = None,
 #  HRV on known beats
 # ════════════════════════════════════════════════════════════
 
+HRV_VALUES = ("hr_bpm", "sdnn_ms", "rmssd_ms", "lf_ms2", "hf_ms2", "lf_hf")
+
+
 def hrv(peaks: np.ndarray, fs: float, breaks: "Optional[np.ndarray]" = None) -> dict:
     """What Analyze gives for these peaks with the default RR bounds."""
     from ecg.core.analysis import analyse_core, analyse_hrv_freq
     from ecg.core.models import MouseECG
+    if len(peaks) < 4:          # fewer than 3 intervals: Analyze refuses them
+        return {"n_peaks": int(len(peaks)), **dict.fromkeys(HRV_VALUES)}
     kw = dict(rr_min_ms=MouseECG.RR_MIN_MS, rr_max_ms=MouseECG.HRV_RR_MAX_DEFAULT_MS,
               breaks=breaks)
     core = analyse_core(np.zeros(int(peaks[-1] + fs)), peaks, fs, **kw)
@@ -323,8 +328,9 @@ def run_all(methods: "Optional[list[str]]" = None) -> dict:
 
 
 # What counts as a change: below it, last digits of another CPU or library.
-DETECTION_LIMITS = {"se": 0.5, "ppv": 0.5, "f1": 0.5, "f1_10ms": 0.5, "err_mean_ms": 0.1,
-                    "err_p95_ms": 0.25}
+# One beat more or less always does (a single missed beat moves the HRV).
+DETECTION_LIMITS = {"missed": 0, "extra": 0, "se": 0.5, "ppv": 0.5, "f1": 0.5, "f1_10ms": 0.5,
+                    "err_mean_ms": 0.1, "err_p95_ms": 0.25}
 HRV_REL_LIMIT = 0.01
 RMSSD_REL_LIMIT = 0.05      # a beat more or less on 1500
 
