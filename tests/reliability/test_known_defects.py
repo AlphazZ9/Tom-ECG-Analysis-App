@@ -3,7 +3,7 @@ that is wanted. They are expected failures: strict, so a correction makes
 its test pass, which fails the suite until the marker is removed with it.
 
 The names C1…, I1… and M1… are those of the audit report. Order of the
-corrections agreed on: C1, C3, C2, C4, C5, C6. Corrected: C1 (tests/ui/test_sampling_rate.py), C2, C3, C6.
+corrections agreed on: C1, C3, C2, C4, C5, C6. Corrected: C1 (tests/ui/test_sampling_rate.py), C2, C3, C6, I1.
 C5 stays a defect on purpose: the user chose to keep the detection of SG and Envelope (2026-12-24).
 """
 from __future__ import annotations
@@ -78,14 +78,12 @@ def test_c6_hf_past_half_the_heart_rate_is_said():
 # ── important ────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("method", ["auto", "wavelet"])
-@defect("I1", "Invert signal is undone by the automatic polarity")
 def test_i1_invert_signal_is_obeyed(method):
     x = _trace()
     b = _bundle(x, invert_signal=True, detection_method=method)
     assert np.corrcoef(b["signal_flt"], x)[0, 1] < 0
 
 
-@defect("I1", "SG never says that it inverted the trace")
 def test_i1_sg_says_that_it_inverted_the_trace():
     x = _trace(inverted=True)
     b = _bundle(x, no_filter=False, detection_method="sg_derivative")

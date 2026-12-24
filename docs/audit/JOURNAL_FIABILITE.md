@@ -391,3 +391,11 @@ sont retirées.
 **Borne basse de LF.** Tom a retenu 0,4 Hz après lecture de l'article. Trois articles lus ici, qui citent Thireau 2008 pour leurs
 bandes, donnent pourtant LF 0,15–1,5 Hz : PMC10390160, PMC5912255 et doi:10.3389/fphys.2012.00456. Le dernier dit
 aussi que d'autres auteurs utilisent 0,4–1,5 Hz. Le texte de Thireau 2008 n'a pas pu être lu ici. La borne est gardée ; la question est posée à Tom.
+
+## I1 : « Invert signal » annulé par la polarité automatique (2026-12-24)
+
+Avec Auto et Wavelet, la polarité automatique passait après l'inversion demandée et pouvait la défaire. Sur les 14
+enregistrements (5 premières minutes, Filtering OFF), elle remettait le tracé à l'endroit sur 6 fichiers : 246, 2343M,
+2347F, 208, 1935F et Data 2. Après correction, l'inversion est gardée sur les 14, avec Filtering OFF et ON. SG, Envelope
+et ML respectaient déjà le choix. Sans « Invert signal », rien ne change. SG indique maintenant quand la polarité
+automatique a retourné le tracé. Une session enregistrée avec l'ancien comportement le signale à la réouverture.
