@@ -71,9 +71,11 @@ METHODS: "dict[str, str]" = {
 #  DETECTION — Detect Peaks without the window
 # ════════════════════════════════════════════════════════════
 
-def detect(sig_raw: np.ndarray, fs: float, params: dict) -> np.ndarray:
+def detect_on_trace(sig_raw: np.ndarray, fs: float,
+                    params: dict) -> "tuple[np.ndarray, np.ndarray]":
     """The accepted peaks Detect Peaks gives for *sig_raw* (already cropped)
-    with *params* (FilterParams.to_dict(), detection_method set)."""
+    with *params* (FilterParams.to_dict(), detection_method set), and the
+    trace they are on (the app's filtered signal)."""
     from ecg.ui.signal_controller import SignalController
 
     sig, gaps = repair_gaps(np.asarray(sig_raw, dtype=float))
@@ -81,7 +83,12 @@ def detect(sig_raw: np.ndarray, fs: float, params: dict) -> np.ndarray:
     accepted, _rej, _amp = apply_threshold(
         bundle["signal_flt"], bundle["all_cands"], bundle["all_proms"],
         float(params.get("thresh", 0.5)), fs=fs)
-    return np.sort(np.asarray(accepted, dtype=np.int64))
+    return np.sort(np.asarray(accepted, dtype=np.int64)), bundle["signal_flt"]
+
+
+def detect(sig_raw: np.ndarray, fs: float, params: dict) -> np.ndarray:
+    """The peaks of detect_on_trace alone."""
+    return detect_on_trace(sig_raw, fs, params)[0]
 
 
 @contextlib.contextmanager

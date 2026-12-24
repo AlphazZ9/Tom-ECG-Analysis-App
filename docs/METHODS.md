@@ -168,7 +168,19 @@ and *Intervals* are Morphology & Intervals, *Abnormal Events* is Events.
   whole analysis window. Recordings without such a run give exactly the
   same spectrum as before. The *spanning removed beats* count (Excel and
   Prism column names kept for compatibility) includes the intervals of
-  noisy regions.
+  noisy regions and those of missed beats.
+- **Beats the detection missed**: an RR interval that holds one is excluded
+  from heart rate and every HRV metric, and is not bridged. It is recognised
+  with the two criteria *Review artifacts* already used to propose adding a
+  beat: the interval is at least 1.6× the median of its neighbours and close
+  to a whole multiple of it (1 to 4 beats missing), **and** the trace shows an
+  R wave of at least 40 % of the median R height within ± 15 ms of the
+  expected place. A long interval without that wave (pause, block,
+  bradycardia) stays in. So does one whose proposal was refused in *Review
+  artifacts* and applied. Adding the beat there gives its two intervals back.
+  **Values changed:** before, the double interval was counted, which raised
+  SDNN, RMSSD, LF and HF and lowered the heart rate. The event
+  classification is unchanged.
 - **Non-linear** — Poincaré scatter with an SD1/SD2 ellipse overlay, sample
   entropy, DFA α1/α2, and a **multiscale entropy (MSEn)** curve across
   coarse-graining scales — catches loss of complexity a single-scale SampEn
@@ -640,7 +652,7 @@ the code.
 
 The app's version is gap-aware: RR intervals outside the Min / Max RR
 bounds (Signal & Detection bar), or spanning a beat removed by artifact
-correction, are excluded; Poincaré pairs never straddle them; a window with fewer than
+correction or missed by the detection, are excluded; Poincaré pairs never straddle them; a window with fewer than
 **Min pairs** valid adjacent pairs (10 by default) is withheld (blank,
 shaded grey) and no series is bridged across a gap. That floor is the
 app's addition — the reference code computes every window; **Min pairs = 2**

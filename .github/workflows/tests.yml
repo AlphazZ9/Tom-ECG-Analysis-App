@@ -89,7 +89,7 @@ jobs:
 
       - name: Display for Tk (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb fonts-inter
 
       - name: Run the tests (Linux)
         if: runner.os == 'Linux'

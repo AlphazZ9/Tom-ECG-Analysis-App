@@ -126,8 +126,8 @@ def exclusion_field(t: "Optional[MetricTable]", noisy: bool = False) -> StripFie
     parts = [f"{int(t.value(key, 0))} {name}" for key, name in (
         ("rr.n_too_short", "too short"), ("rr.n_too_long", "too long"),
         ("rr.n_spanning_removed",
-         "in a noisy region or across a removed beat" if noisy
-         else "spanning a removed beat")) if t.value(key, 0)]
+         "in a noisy region or across a removed or missed beat" if noisy
+         else "spanning a removed or missed beat")) if t.value(key, 0)]
     parts.append(f"{float(t.value('rr.excluded_pct', 0.0)):.2f} %")
     return StripField("excluded", f"{n} RR excluded ({' · '.join(parts)})", TONE_WARN)
 

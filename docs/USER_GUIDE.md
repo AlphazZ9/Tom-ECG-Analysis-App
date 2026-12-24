@@ -199,6 +199,13 @@ date: run **Analyze** again. Noisy regions are saved with the session. The
 frequency HRV (LF / HF) is computed on the stretches between noisy regions
 and averaged, never interpolated across them ([Methods](METHODS.md#hrv-analysis)).
 
+**Missed beats.** An interval where the detection missed a beat (about twice
+the usual one, with an R wave in the middle) is left out of heart rate and HRV
+by itself, and the RR-excluded line counts it (*across missed beats*). Real
+pauses and bradycardias, with no R wave inside, stay in. **Review artifacts**
+lists these places: *add* puts the beat back, *keep* states that the interval
+is a real one and brings it back into the results.
+
 **Missing samples.** A file may hold missing samples (NaN or infinite values:
 a logger pause, a lost packet, an export with gaps). They are found at load
 and each gap becomes a noisy region of its own, note *Missing samples*, 50 ms
@@ -895,8 +902,8 @@ resampled at 20 Hz, and
 (The paper's printed equations put the mirrored D on CPI; its code mirrors
 it for CSI, as the physiology requires — the app follows the code.)
 
-Excluded RR intervals (outside the bounds, or spanning a removed beat) are
-never bridged: Poincaré pairs never straddle them, and a window with fewer
+Excluded RR intervals (outside the bounds, or spanning a removed or missed
+beat) are never bridged: Poincaré pairs never straddle them, and a window with fewer
 than **Min pairs** valid adjacent pairs (10 by default) is withheld — blank,
 and shaded grey on the plot. That floor is the app's addition: the
 reference code computes every window, and **Min pairs = 2** reproduces it.

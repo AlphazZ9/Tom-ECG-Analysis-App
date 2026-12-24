@@ -3109,7 +3109,11 @@ def missed_beat_candidates(
     half = window_beats // 2
     margin = max(1, int(search_margin_ms / 1000.0 * fs))
     amp_threshold = float(np.median(sig[rpeaks])) * min_peak_height_pct
-    for i in range(n - 1):
+    # Only an interval long next to its shortest neighbour can be long next
+    # to their median: the others (nearly all) are not looked at one by one.
+    padded = np.pad(rr_ms, half, constant_values=np.inf)
+    shortest = np.lib.stride_tricks.sliding_window_view(padded, 2 * half + 1).min(axis=1)
+    for i in np.flatnonzero(rr_ms >= rr_long_factor * shortest).tolist():
         nbr = [rr_ms[j] for j in range(max(0, i - half), min(n - 1, i + half + 1)) if j != i]
         if len(nbr) < 3:
             continue
@@ -3138,6 +3142,33 @@ def missed_beat_candidates(
             })
             prev = cand
     return out
+
+
+def missed_beat_breaks(
+    rpeaks:      np.ndarray,
+    signal:      np.ndarray,
+    fs:          float,
+    kept:        "Optional[Iterable[int]]" = None,
+    tol_samples: int = 1,
+) -> np.ndarray:
+    """Breaks (analysis.rr_interval_series) for the RR intervals that hold a
+    beat the detection missed: one sample per interval, where Review
+    artifacts would propose to add a beat (missed_beat_candidates preset to
+    "add": about a multiple of the local RR AND an R wave at the expected
+    place). A long interval without that wave -- pause, block, bradycardia --
+    is no break and stays in HR and HRV.
+
+    *kept*: places where the user looked at the proposal and refused it (the
+    interval is a real one), matched within *tol_samples*."""
+    refused = np.asarray(list(kept or ()), dtype=np.int64)
+    out: "dict[int, int]" = {}
+    for c in missed_beat_candidates(rpeaks, signal, fs):
+        s = int(c["sample"])
+        if c["decision"] != "add" or (
+                len(refused) and int(np.abs(refused - s).min()) <= tol_samples):
+            continue
+        out.setdefault(int(c["index"]), s)
+    return np.asarray(sorted(out.values()), dtype=np.int64)
 
 
 def recover_missed_beats(

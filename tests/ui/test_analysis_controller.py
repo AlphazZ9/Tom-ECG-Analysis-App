@@ -79,7 +79,7 @@ def test_selector_change_before_any_interval_is_still_remembered():
     ({"n_excluded": 0}, ""),
     ({"n_excluded": 1, "n_too_long": 1, "rr_min_ms": 66.7, "rr_max_ms": 333.3},
      "  |  1 RR excluded (outside 67–333 ms)"),
-    ({"n_excluded": 2, "n_spanning_removed": 2}, "  |  2 RR excluded (spanning removed beats)"),
+    ({"n_excluded": 2, "n_spanning_removed": 2}, "  |  2 RR excluded (spanning removed or missed beats)"),
 ])
 def test_exclusion_status_note(hr, expected):
     app, _ = _stub_app(results={"hr": hr})

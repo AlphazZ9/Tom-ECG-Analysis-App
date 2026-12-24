@@ -75,7 +75,8 @@ def _seg_state(tmp_path):
     an["group"] = ["A", "B", "A", "B"]
     gd.save_animals(str(tmp_path / "g.xlsx"), an)
     return {"path": str(tmp_path / "g.xlsx"), "analysis": gc.AN_SEGMENTS, "by": gc.BY_GROUP,
-            "a": "Pre 1", "b": "Post 1", "all": True}
+            "a": "Pre 1", "b": "Post 1", "all": True,
+            "fig_all": False}       # the figure of the pair, not of every segment
 
 
 def test_family_combo_flat_when_the_list_is_short(root):

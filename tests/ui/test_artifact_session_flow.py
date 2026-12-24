@@ -164,7 +164,7 @@ def test_restore_reapplies_the_removals_that_redetection_undid():
     # ... until the persisted removals are re-applied.
     assert ctrl.reapply_artifact_removals() == 1
     np.testing.assert_array_equal(restored.detection.rpeaks_ok, corrected)
-    assert ctrl.hrv_breaks().tolist() == [int(peaks[101])]
+    assert ctrl.hrv_breaks(missed=False).tolist() == [int(peaks[101])]
 
 
 def test_restore_never_drops_a_peak_added_by_hand():

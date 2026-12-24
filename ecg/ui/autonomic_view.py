@@ -458,7 +458,7 @@ def summary_text(res: AutonomicResult, spwvd: "Optional[Mapping]" = None,
     if n_excl:
         row("", f"{int(p.get('n_too_short', 0) or 0)} too short · "
                 f"{int(p.get('n_too_long', 0) or 0)} too long · "
-                f"{int(p.get('n_spanning_removed', 0) or 0)} spanning removed beats "
+                f"{int(p.get('n_spanning_removed', 0) or 0)} spanning removed or missed beats "
                 f"(bounds {rr_bounds_label(p)})")
     row("Mean HR", _fmt(_nanmean(res.hr_bpm), 1, "bpm"))
     if len(res.t):

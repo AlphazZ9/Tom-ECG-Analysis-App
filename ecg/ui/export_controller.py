@@ -895,9 +895,9 @@ class ExportController:
                        f"{rep['n_excluded']} excluded from HRV "
                        f"({float(rep['excluded_pct'] or 0.0):.1f} %")
             if rep["n_excluded"]:
-                spanning = ("in noisy regions or across removed beats"
+                spanning = ("in noisy regions or across removed or missed beats"
                             if getattr(self.app.analysis, "noise_regions", None)
-                            else "spanning removed beats")
+                            else "spanning removed or missed beats")
                 rr_note += (f": {rep['n_too_short']} too short, "
                             f"{rep['n_too_long']} too long, "
                             f"{rep['n_spanning_removed']} {spanning}")

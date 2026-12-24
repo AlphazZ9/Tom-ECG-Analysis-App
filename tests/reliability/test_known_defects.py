@@ -3,7 +3,7 @@ that is wanted. They are expected failures: strict, so a correction makes
 its test pass, which fails the suite until the marker is removed with it.
 
 The names C1…, I1… and M1… are those of the audit report. Order of the
-corrections agreed on: C1, C3, C2, C4, C5, C6. Corrected: C1 (tests/ui/test_sampling_rate.py).
+corrections agreed on: C1, C3, C2, C4, C5, C6. Corrected: C1 (tests/ui/test_sampling_rate.py), C3.
 """
 from __future__ import annotations
 
@@ -41,11 +41,11 @@ def test_c2_filtering_keeps_the_peaks_on_the_r():
     assert s["rmssd_ms"] == pytest.approx(s["rmssd_true_ms"], rel=0.10)
 
 
-@defect("C3", "the interval of a missed beat counts in the HRV")
 def test_c3_a_missed_beat_does_not_move_the_hrv():
-    p = np.round(beat_times(120.0, sd_ms=3.0) * 2000.0).astype(np.int64)
-    whole = rb.hrv(p, 2000.0)
-    missed = rb.hrv(np.delete(p, [200, 500]), 2000.0)
+    beats = beat_times(120.0, sd_ms=3.0)
+    p, x = np.round(beats * 2000.0).astype(np.int64), ecg(beats, 2000.0, 120.0)
+    whole = rb.hrv(p, 2000.0, trace=x)
+    missed = rb.hrv(np.delete(p, [200, 500]), 2000.0, trace=x)
     assert missed["rmssd_ms"] == pytest.approx(whole["rmssd_ms"], rel=0.05)
 
 
