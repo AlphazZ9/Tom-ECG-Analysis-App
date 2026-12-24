@@ -82,7 +82,11 @@ def test_the_tcl_library_is_found_from_a_venv(monkeypatch, tmp_path):
     (base / "lib" / f"tk{tk.TkVersion}" / "tk.tcl").write_text("")
     monkeypatch.setattr(sys, "base_prefix", str(base))
     monkeypatch.setattr(sys, "prefix", str(tmp_path / "venv"))
-    monkeypatch.delenv("TCL_LIBRARY", raising=False)
+    # Set first: deleting a variable that is not there records nothing to put
+    # back, and the made-up library stayed for the rest of the run, where no
+    # Tk window could open any more.
+    monkeypatch.setenv("TCL_LIBRARY", "")
+    monkeypatch.delenv("TCL_LIBRARY")
     monkeypatch.setenv("TK_LIBRARY", "/somewhere/else")
     _point_tcl_at_its_library()
     assert os.environ["TCL_LIBRARY"] == str(base / "lib" / f"tcl{tk.TclVersion}")
