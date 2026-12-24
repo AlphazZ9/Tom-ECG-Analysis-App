@@ -160,7 +160,7 @@ launching the GUI.
 - **Detection benchmark** (`python -m tools.detection_benchmark --out bench`):
   every detector, with the default settings, against the R-peaks corrected
   by hand that the ML Detector's training examples keep (`~/.ecg_sessions/
-  ml_training`): sensitivity, PPV, F1 and timing error (±10 ms tolerance,
+  ml_training`): sensitivity, PPV, F1 and timing error (±5 ms tolerance, F1 at ±10 ms beside,
   `ecg/core/peak_scoring.py`), overall, by heart-rate band and per recording
   (`bench/benchmark.csv`). The channel, crop and noisy regions come from each
   recording's saved session; the ML Detector is cross-validated (5 groups of

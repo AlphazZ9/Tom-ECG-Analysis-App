@@ -30,7 +30,11 @@ from typing import Iterable, Optional, Sequence
 
 import numpy as np
 
-DEFAULT_TOLERANCE_MS = 10.0
+# Shorter than the R-to-J distance of a mouse beat (about 7 ms): a J wave taken
+# for the R is an error. At the wide tolerance it is not: a detector right at
+# 10 ms but not at 5 ms marks another wave.
+DEFAULT_TOLERANCE_MS = 5.0
+WIDE_TOLERANCE_MS = 10.0
 # Peaks this close to the start or end are not scored: filters and the
 # candidate search treat the edges differently, and a half-beat at the edge
 # is a matter of convention, not of detection quality.
