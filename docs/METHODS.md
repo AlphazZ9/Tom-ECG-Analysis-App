@@ -152,6 +152,17 @@ and *Intervals* are Morphology & Intervals, *Abnormal Events* is Events.
   powers in ms²**. **LFn / HFn** are the Task Force normalised units,
   LF or HF / (LF + HF); LF/HF = LF / HF. The same estimator is used by
   Rolling HRV and Compare Segments.
+  **Limit of HF:** there is one RR interval per beat, so an oscillation faster
+  than half the heart rate cannot be measured (300 bpm: 2.5 Hz). It is counted
+  at a lower frequency, in HF or even LF. When the HF band goes past that
+  limit, the app says so next to the values, on the PSD plot and in the
+  exports; the values themselves are not changed.
+  **Breathing outside HF:** once the breaths are found (Breathing tab), the
+  app says when the breathing rate is outside the HF band, and gives the RR
+  power within ± 20 % of the breathing rate (at least ± 0.1 Hz), per 60 s
+  window, median of the windows (`breath_hr.respiratory_hf`). The width is a
+  choice of this app: on 14 anaesthetised recordings the breathing rate
+  within a minute mostly stays within about ± 10 %.
 - **Missing samples** (NaN / infinite values in the file, `ecg.core.gaps`):
   each run is bridged linearly between its finite neighbours so the filters
   and detectors can run, and covered by an automatic noisy region (the gap

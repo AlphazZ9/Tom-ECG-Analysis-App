@@ -37,7 +37,8 @@ from ecg.core.analysis import (
     normalize_ensemble_beats,
     mean_hr_bpm, poincare_sd1_sd2,
     recompute_qtc_column, rr_bounds_label, rr_bounds_text, rr_exclusion_text,
-    noise_breaks, rr_interval_series, slow_rhythm_beyond_max_rr, spectrum_segments_text,
+    noise_breaks, rr_interval_series, slow_rhythm_beyond_max_rr, spectrum_segments_text, hf_limit_text,
+    breathing_band_text,
     segment_interval_stats, successive_valid_pairs,
     dfa_seconds_estimate, window_dfa,
 )
@@ -478,9 +479,22 @@ class AnalysisController:
                     color)
         return f"✓  Analyzed  ·  {n_total} peaks  ·  full signal{excl_lbl}", color
 
+    def breathing_rate(self) -> "float | None":
+        """Median breaths / min of the Breathing tab (noise left out), None
+        without breaths found on the current peaks. Main thread only."""
+        from ecg.experimental import respiration as resp
+        an = self.app.analysis
+        res = getattr(an, "breathing", None)
+        if res is None or getattr(an, "breathing_basis", None) != resp.peaks_basis(
+                self.app.detection.rpeaks_ok):
+            return None
+        v = resp.breath_metrics(res, review=resp.exclusions(an))["br_rate"]
+        return float(v) if np.isfinite(v) else None
+
     @staticmethod
     def _freq_status(fd: "pd.DataFrame | None", done_label: str = "Done",
-                     just_computed: bool = False) -> "tuple[str, str]":
+                     just_computed: bool = False,
+                     breaths_per_min: "float | None" = None) -> "tuple[str, str]":
         """(text, colour) of lbl_freq_status for a frequency-HRV result:
         computed, withheld (and why), or not computed yet (or, right after
         a run, *just_computed*: failed)."""
@@ -507,8 +521,12 @@ class AnalysisController:
         except Exception as _exc:
             log.debug("freq status: LF/HF% formatting failed: %s", _exc, exc_info=True)
         seg = spectrum_segments_text(getattr(fd, "attrs", None))
+        # Where the breathing is matters most; else how far HF can be measured.
+        limit = (breathing_band_text(breaths_per_min, (getattr(fd, "attrs", None) or {}).get("bands"))
+                 or hf_limit_text({"hrv_freq": fd}))
         return (f"  {done_label}  LFn={n_lf}  HFn={n_hf}  LF/HF={n_lfhf}"
-                + (f"  ·  {seg}" if seg else ""), GREEN)
+                + (f"  ·  {seg}" if seg else "")
+                + (f"  ·  ⚠ {limit.split(':')[0]}" if limit else ""), GREEN)
 
     @staticmethod
     def _nonlin_status(nl: "pd.DataFrame | None",
@@ -558,7 +576,8 @@ class AnalysisController:
             return
         for attr, (text, color) in (
             ("lbl_analysis_window", self._analysis_window_label()),
-            ("lbl_freq_status",     self._freq_status(r.get("hrv_freq"), freq_done_label)),
+            ("lbl_freq_status",     self._freq_status(r.get("hrv_freq"), freq_done_label,
+                                                      breaths_per_min=self.breathing_rate())),
             ("lbl_nonlin_status",   self._nonlin_status(r.get("hrv_nonlin"))),
             ("lbl_ivl_status",      self._intervals_status(r.get("intervals"))),
         ):

@@ -27,6 +27,7 @@ import numpy as np
 from ecg.experimental import breath_eval
 from ecg.experimental import breath_hr as bh
 from ecg.experimental import respiration as resp
+from ecg.io.breathing_export import rr_options, rr_options_key
 from ecg.ui import theme as th
 from ecg.ui.freshness import COMPUTING, NOT_COMPUTED, OUT_OF_DATE, UP_TO_DATE
 from ecg.ui.hover_layer import layer_for
@@ -69,8 +70,12 @@ _TILES = (
     ("br_iv_rmssd", "Interval RMSSD", "ms", "{:.0f}"),
     ("br_burst_ms", "Burst duration", "ms", "{:.0f}"),
     ("rsa_bpm", "HR swing / breath", "bpm", "{:.1f}"),
+    ("br_hf_ms2", "HF at breathing rate", "ms²", "{:.2f}"),
     ("review", "Doubts", "", "{:.0f}"),
 )
+
+_COUPLING_TILES = ("rsa_bpm", "br_hf_ms2")      # filled by _show_breathing_coupling
+
 LONG_RULE = f"interval ≥ {resp.LONG_FACTOR:g}× the median of the ~9 around it"
 LARGE_RULE = f"burst ≥ {resp.LARGE_FACTOR:g}× the median amplitude"
 KIND_NAME = {"interval": "long interval", "burst": "large burst"}
@@ -1034,8 +1039,9 @@ class BreathingTabMixin:
         rp = self.detection.rpeaks_ok
         if res is None or rp is None:
             return None, True
+        opts = rr_options(self)
         key = (tuple((d.get("kind"), d.get("t"), d.get("ok")) for d in review),
-               resp.peaks_basis(rp))
+               resp.peaks_basis(rp), *rr_options_key(opts))
         hit = getattr(self, "_br_cp_cache", None)
         if hit is not None and hit[0] is res and hit[1] == key:
             return hit[2], True
@@ -1048,7 +1054,7 @@ class BreathingTabMixin:
             self._br_cp_after = self.after(250, self._breathing_coupling_now)
             return None, False
         try:
-            cp = bh.coupling(res, rp, float(self.signal.fs), review)
+            cp = bh.coupling(res, rp, float(self.signal.fs), review, **opts)
         except Exception as exc:          # never stops the tab
             log.debug("breathing coupling: %s", exc)
             cp = None
@@ -1065,9 +1071,17 @@ class BreathingTabMixin:
 
     def _show_breathing_coupling(self: ECGApp, cp: "Optional[Any]") -> None:
         for key, _l, unit, fmt in _TILES:
-            if key != "rsa_bpm":
+            if key not in _COUPLING_TILES:
                 continue
             tile = self._br_tiles[key]
+            if key == "br_hf_ms2":
+                v = cp.hf_ms2 if cp is not None else float("nan")
+                tile.value_label.configure(text=fmt.format(v) if np.isfinite(v) else "—",
+                                           text_color=TEXT)
+                peak = cp.hf_ratio if cp is not None else float("nan")
+                tile.note_label.configure(
+                    text=unit + (f"\npeak ×{peak:.1f} the bands beside" if np.isfinite(peak) else ""))
+                continue
             v = cp.rsa_bpm if cp is not None else float("nan")
             tile.value_label.configure(text=fmt.format(v) if np.isfinite(v) else "—",
                                        text_color=TEXT)
@@ -1103,9 +1117,10 @@ class BreathingTabMixin:
         met["review"] = float(n_todo) if res is not None else float("nan")
         cp, cp_known = self._breathing_coupling(res, review, later=quick)
         for key, _l, unit, fmt in _TILES:
-            if key == "rsa_bpm":
+            if key in _COUPLING_TILES:
                 if cp_known:
-                    self._show_breathing_coupling(cp)
+                    if key == "rsa_bpm":        # fills every coupling tile
+                        self._show_breathing_coupling(cp)
                 else:                       # being computed: the last value, dimmed
                     self._br_tiles[key].value_label.configure(text_color=MUTED)
                 continue
@@ -1832,6 +1847,13 @@ class BreathingTabMixin:
             self.analysis.breathing = resp.apply_edits(box["res"], self._breathing_edits())
             self.analysis.breathing_basis = basis
             self._refresh_breathing_tab()
+            # LF / HF say where the breathing is: its status line and the PSD.
+            ctrl = getattr(self, "analysis_ctrl", None)
+            if ctrl is not None:
+                ctrl.refresh_result_labels()
+            if ctrl is not None and (getattr(self.analysis, "results", None) or {}
+                                     ).get("hrv_freq") is not None:
+                self.plot_ctrl.plot_psd(self.analysis.results)
             refresh = getattr(self, "_refresh_compare_breathing", None)
             if refresh is not None:
                 refresh()

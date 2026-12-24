@@ -265,7 +265,8 @@ class ExportController:
         key = (id(res), repr(getattr(an, "breathing_edits", None)),
                repr(getattr(an, "breathing_review", None)),
                repr(getattr(an, "breathing_settings", None)),
-               id(app.detection.rpeaks_ok), state_fn() if state_fn is not None else "")
+               id(app.detection.rpeaks_ok), state_fn() if state_fn is not None else "",
+               bxp.rr_options_key(bxp.rr_options(app)), repr(bxp.results_bands(app)))
         memo = getattr(self, "_breathing_memo", None)
         if memo is not None and memo[0] == key:
             return memo[1]

@@ -28,6 +28,7 @@ from ecg.core.models import QT_REPORTED, reported_interval_columns, reported_int
 from ecg.core.detection import premature_summary_rows
 from ecg.core.analysis import (
     HR_RANGE_TEXT, LEGACY_SPECTRAL_TEXT, SPECTRAL_METHOD_TEXT, spectrum_segments_text,
+    hf_limit_text,
     analysed_duration_s, analysis_provenance_rows, analysis_window_span,
     fs_source_text, hrv_freq_is_legacy, hrv_freq_withheld_reason,
     interval_bins, interval_disclosure_rows, interval_sheet_frames,
@@ -593,6 +594,8 @@ class ExcelExporter:
                 cover_rows.append(("Frequency HRV",
                                    LEGACY_SPECTRAL_TEXT if hrv_freq_is_legacy(cast(dict, results))
                                    else SPECTRAL_METHOD_TEXT + (f"; {_seg}" if _seg else "")))
+                if _limit := hf_limit_text(cast(dict, results)):
+                    cover_rows.append(("HF band", _limit))
         # Beats behind the non-linear metrics (entropy block may be capped).
         _nl = results.get("hrv_nonlin")
         if _nl is not None and not _nl.empty:
@@ -1524,6 +1527,9 @@ class PrismExporter:
             if _seg:
                 note_names.append("Frequency HRV")
                 note_values.append("spectrum " + _seg)
+            if _limit := hf_limit_text(cast(dict, results)):
+                note_names.append("HF band")
+                note_values.append(_limit)
         # Premature beats (RR-based): counts, per-hour rates, definition.
         for label, value in premature_summary_rows(premature_summary):
             note_names.append(label.strip())

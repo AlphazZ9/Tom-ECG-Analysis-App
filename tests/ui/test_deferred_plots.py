@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import time
 import tkinter as tk
+import traceback
 
 import pytest
 
@@ -81,8 +82,12 @@ def test_a_tab_shown_again_renders_its_new_figure_once(shown_root, monkeypatch):
 
     def counted(canvas):
         if canvas is slot.canvas:
-            renders.append(1)
+            w = canvas.get_tk_widget()        # said by the assertion below
+            renders.append((round(time.monotonic() - start, 3), w.winfo_width(), w.winfo_height(),
+                            slot._drawn_px, tuple(slot.fig.get_size_inches()),
+                            [f.name for f in traceback.extract_stack()[-7:-1]]))
         return real(canvas)
+    start = time.monotonic()
     monkeypatch.setattr(FigureCanvasTkAgg, "draw", counted)
     slot.update(lambda fig: calls.append(fig.add_subplot(111)))
     shown_root.update()
@@ -95,7 +100,7 @@ def test_a_tab_shown_again_renders_its_new_figure_once(shown_root, monkeypatch):
     # Drawn at once (an export reading .fig sees it), and again only because
     # the window was resized meanwhile; the slow part, the render, once.
     assert 1 <= len(calls) <= 2
-    assert len(renders) == 1
+    assert len(renders) == 1, "\n".join(map(str, renders))
     w = slot.canvas.get_tk_widget()
     fw, fh = slot.fig.get_size_inches() * slot.fig.dpi
     assert abs(fw - w.winfo_width()) < 3 and abs(fh - w.winfo_height()) < 3

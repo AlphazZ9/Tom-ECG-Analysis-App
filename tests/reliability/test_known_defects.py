@@ -3,7 +3,8 @@ that is wanted. They are expected failures: strict, so a correction makes
 its test pass, which fails the suite until the marker is removed with it.
 
 The names C1…, I1… and M1… are those of the audit report. Order of the
-corrections agreed on: C1, C3, C2, C4, C5, C6. Corrected: C1 (tests/ui/test_sampling_rate.py), C2, C3.
+corrections agreed on: C1, C3, C2, C4, C5, C6. Corrected: C1 (tests/ui/test_sampling_rate.py), C2, C3, C6.
+C5 stays a defect on purpose: the user chose to keep the detection of SG and Envelope (2026-12-24).
 """
 from __future__ import annotations
 
@@ -60,10 +61,18 @@ def test_c5_a_drifting_baseline_loses_no_beat(method):
     assert rb.run_scenario(BY_NAME["drift_10"], method, seeds=(0,))["se"] >= 99.0
 
 
-@defect("C6", "above HR / 2 the modulation is folded into LF, without a word")
-def test_c6_lf_hf_is_withheld_when_the_rate_cannot_carry_hf():
+def test_c6_hf_past_half_the_heart_rate_is_said():
+    """240 bpm, breathing at 3 Hz: the beats show it at 1 Hz, in LF."""
+    from ecg.core.analysis import analyse_hrv_freq, hf_limit_text
     p = np.round(beat_times(300.0, rr_ms=250.0, sd_ms=0.0, hf_ms=3.0) * 10_000).astype(np.int64)
-    assert rb.hrv(p, 10_000.0)["lf_hf"] is None
+    fd = analyse_hrv_freq(p, 10_000.0, rr_max_ms=np.inf)
+    assert fd["HRV_LF"].iloc[0] > 10 * fd["HRV_HF"].iloc[0]
+    assert "up to 2.00 Hz only" in hf_limit_text({"hrv_freq": fd})
+    assert "not measurable" in hf_limit_text(None, (1.5, 5.0), 170.0)
+    old = fd.copy()
+    old.attrs = {}                                           # an older session's table
+    assert hf_limit_text({"hrv_freq": old, "hr": {"mean": 240.0}}) == ""
+    assert hf_limit_text(None, (1.5, 5.0), 620.0) == ""      # the whole band fits
 
 
 # ── important ────────────────────────────────────────────────────────────

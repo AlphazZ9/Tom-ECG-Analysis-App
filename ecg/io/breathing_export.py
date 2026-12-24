@@ -19,6 +19,7 @@ from typing import Any, Optional, Sequence
 import numpy as np
 import pandas as pd
 
+from ecg.core.analysis import breathing_band_text
 from ecg.experimental import breath_hr as bh
 from ecg.experimental import respiration as resp
 
@@ -108,13 +109,16 @@ def _settings_rows(settings: "Optional[dict]", edits: "Sequence[dict]",
 def build(res: "Optional[resp.Breaths]", review: "Sequence[dict]", settings: "Optional[dict]",
           edits: "Sequence[dict]", rpeaks: "Optional[np.ndarray]", fs: float,
           t0: float = 0.0, state: str = "up to date",
-          n_peaks: "Optional[int]" = None) -> "Optional[BreathingExport]":
+          n_peaks: "Optional[int]" = None, breaks: "Optional[np.ndarray]" = None,
+          rr_bounds: "Optional[tuple[float, float]]" = None,
+          bands: "Optional[Sequence]" = None) -> "Optional[BreathingExport]":
     """The export of breaths *res* (None without breaths). *review*: the
     exclusions (respiration.exclusions); *edits*: the user's annotations;
     *rpeaks* / *fs*: the R peaks, for the heart rate with the breathing (not
     given when *state* is not up to date: the breaths were found between
     other peaks). *n_peaks*: how many R peaks the breaths were found between
-    (default: those of *rpeaks*)."""
+    (default: those of *rpeaks*). *breaks* / *rr_bounds*: the RR intervals
+    HRV leaves out; *bands*: its (vlf, lf, hf), to say where the breathing is."""
     if res is None or not res.n:
         return None
     summary = resp.breath_metrics(res, review=review)
@@ -128,11 +132,15 @@ def build(res: "Optional[resp.Breaths]", review: "Sequence[dict]", settings: "Op
                      "current peaks. Heart rate with the breathing not given.")
     else:
         try:
-            summary.update(bh.coupling_metrics(bh.coupling(res, rpeaks, float(fs), review)))
+            summary.update(bh.coupling_metrics(bh.coupling(
+                res, rpeaks, float(fs), review, breaks=breaks, rr_bounds=rr_bounds)))
         except Exception as exc:        # the breaths still go out, without the coupling
             log.warning("breathing export: heart rate with the breathing not computed: %s", exc)
             summary.update(nan_coupling)
             notes.append(f"Heart rate with the breathing not computed: {exc}")
+        band_note = breathing_band_text(summary.get("br_rate"), bands)
+        if band_note:
+            notes.append(band_note)
     rows = breath_rows(res, review, t0)
     if n_peaks is None:
         n_peaks = len(rpeaks) if rpeaks is not None else 0
@@ -161,4 +169,28 @@ def from_app(app: Any) -> "Optional[BreathingExport]":
                and len(basis) == 2 and basis[0] else None)
     return build(res, resp.exclusions(an), getattr(an, "breathing_settings", None),
                  list(getattr(an, "breathing_edits", None) or []),
-                 app.detection.rpeaks_ok, float(app.signal.fs), t0, state, n_peaks)
+                 app.detection.rpeaks_ok, float(app.signal.fs), t0, state, n_peaks,
+                 **rr_options(app), bands=results_bands(app))
+
+
+def rr_options(app: Any) -> "dict[str, Any]":
+    """coupling's *breaks* and *rr_bounds*: the RR intervals HRV leaves out
+    in the recording open. Main thread only."""
+    ctrl = getattr(app, "analysis_ctrl", None)
+    if ctrl is None:
+        return {"breaks": None, "rr_bounds": None}
+    return {"breaks": ctrl.hrv_breaks(), "rr_bounds": ctrl.hrv_rr_bounds(quiet=True)}
+
+
+def rr_options_key(opts: "dict[str, Any]") -> tuple:
+    """rr_options as a comparable key."""
+    b = opts["breaks"]
+    return (None if b is None else np.asarray(b).tobytes(), opts["rr_bounds"])
+
+
+def results_bands(app: Any) -> "Optional[Sequence]":
+    """The (vlf, lf, hf) of the frequency HRV computed, or of the preset."""
+    fd = (getattr(app.analysis, "results", None) or {}).get("hrv_freq")
+    bands = (getattr(fd, "attrs", None) or {}).get("bands") if fd is not None else None
+    ctrl = getattr(app, "analysis_ctrl", None)
+    return bands or (ctrl.get_freq_bands() if ctrl is not None else None)

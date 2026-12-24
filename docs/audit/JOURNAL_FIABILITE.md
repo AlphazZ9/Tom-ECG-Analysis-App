@@ -306,3 +306,78 @@ battements manqués, Filtering ON avant → après.
   presque rien changé (Auto, 10 min, 14 fichiers) : non modifiée.
 
 Tests : `tests/core/test_filtering_cleaning.py`, `test_c2_filtering_keeps_the_peaks_on_the_r`.
+
+## C4 : onde J prise pour R (2026-12-24)
+
+Défaut des tracés simulés (onde J de 0,8 à 1,2 fois R). **Non retrouvé** sur 14 enregistrements entiers (Auto,
+Filtering OFF) : la deuxième onde du battement médian ne dépasse pas 0,64 fois le pic retenu, et aucun saut
+répété d'une onde à l'autre n'a été vu. Ce contrôle est peu sûr sur les passages bruités (31 % des battements de
+Data 2 et 24 % de ceux de 298M ressemblent trop peu au battement médian). Tom a confirmé sur les tracés de 298M,
+246 et 1935F que R est le grand pic retenu par l'app. La détection n'est pas changée ; le défaut reste un échec
+attendu des tests.
+
+## C5 : battements perdus par SG et Envelope (2026-12-24)
+
+**Correction non retenue** : Tom a choisi de garder ces deux détecteurs tels quels (PR 98 fermée sans fusion). Les
+deux défauts restent des échecs attendus des tests.
+
+SG + Derivative est la méthode choisie au démarrage de l'app. Sur Stim BNST - 1150 F entier, Filtering OFF, il
+donne 15772 pics et 298 bpm, contre 518 bpm avec Auto. Sur ce fichier, choisir Auto avant Detect Peaks.
+
+## C6 : bande HF au-delà de la moitié de la FC (2026-12-24)
+
+Il n'y a qu'un intervalle RR par battement : une oscillation plus rapide que FC/2 est comptée à une fréquence plus
+basse. Tracé simulé à 240 bpm avec une respiration à 3 Hz : elle ressort à 1 Hz, dans LF.
+
+Enregistrements entiers, SG + Derivative, Filtering OFF. « Au-delà » : part de la puissance HF (1,5–5 Hz)
+située au-dessus de FC/2.
+
+| Fichier | FC/2 (Hz) | LF (ms²) | HF (ms²) | Au-delà |
+| --- | --- | --- | --- | --- |
+| 298M | 3,38 | 0,17 | 0,431 | 6 % |
+| 246-Stim Opto CeA | 3,09 | 6,13 | 1,880 | 4 % |
+| 17 - NA | 2,39 | 21,77 | 2,361 | 5 % |
+| 2343M | 2,33 | 4,32 | 1,676 | 10 % |
+| 2347F | 3,62 | 0,53 | 0,537 | 4 % |
+| Stim BNST - 1150 F | 4,35 | 0,22 | 0,719 | 4 % |
+| Stim BNST - 1148 F | 3,94 | 0,59 | 0,499 | 4 % |
+| BNST - 208 | 3,52 | 0,44 | 0,485 | 4 % |
+| 1935F | 2,38 | 5,68 | 1,712 | 16 % |
+| Stim CeA - 1722M | 1,95 | 8,12 | 8,617 | 49 % |
+| Stim CeA - 1727F | 3,68 | 0,14 | 0,267 | 5 % |
+| Data 2 | 4,07 | 0,99 | 0,888 | 4 % |
+| 15 - STIM OPTO DMX | 3,57 | 3,25 | 0,879 | 0 % |
+| 15 - STIM OPTO NA | 3,61 | 76,33 | 3,469 | 1 % |
+
+**Changement :** un avertissement donne la limite FC/2 à côté de LF/HF, sur le graphe PSD, dans le rapport et dans
+les exports. **Aucune valeur ne change.** Il n'est pas donné pour la VRC glissante ni pour LF/HF (SPWVD).
+
+### HF respiratoire (demande de Tom, 2026-12-24)
+
+Animaux sous isoflurane (2 à 1 %). La respiration est trouvée sur la voie ECG. Contrôle à l'œil par Tom, sans connaître
+les comptes de l'app, sur 4 passages calmes de 30 s : mêmes nombres (298M : 12, 1722M : 19, 208 : 42, 2347F : 43).
+Les moments agités n'ont pas été contrôlés.
+
+Enregistrements entiers, Auto, Filtering OFF. « HF resp. » : puissance des RR à ± 20 % de la fréquence respiratoire,
+médiane des minutes. « Pic » : rapport aux bandes voisines (proche de 1 : pas de pic respiratoire).
+
+| Fichier | Resp./min | Hz | LF (ms²) | HF (ms²) | HF resp. (ms²) | Pic | Minutes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Tom L - 298M - Agoniste VIP  | 19 | 0.32 | 10.26 | 20.60 | 1.38 | 1.2 | 76/76 |
+| 246-Stim Opto CeA | 90 | 1.49 | 3.89 | 4.12 | 2.08 | 5.0 | 63/63 |
+| 17 - NA | 53 | 0.88 | 22.56 | 2.75 | 1.42 | 1.8 | 55/55 |
+| 2343M | 66 | 1.10 | 5.35 | 3.14 | 1.22 | 2.4 | 94/94 |
+| 2347F | 78 | 1.30 | 0.52 | 0.54 | 0.29 | 3.1 | 95/95 |
+| Stim BNST - 1150 F | 92 | 1.54 | 0.21 | 0.72 | 0.36 | 6.2 | 61/61 |
+| Stim BNST - 1148 F | 98 | 1.64 | 0.94 | 1.49 | 0.49 | 2.6 | 60/60 |
+| BNST - 208 | 88 | 1.47 | 0.50 | 0.85 | 0.16 | 1.3 | 63/63 |
+| 1935F | 77 | 1.28 | 7.89 | 3.96 | 3.82 | 6.2 | 93/93 |
+| Stim CeA - 1722M | 45 | 0.75 | 9.60 | 9.77 | 1.52 | 3.8 | 61/61 |
+| Stim CeA - 1727F | 102 | 1.69 | 1.55 | 2.37 | 0.11 | 2.3 | 61/61 |
+| Data 2 | 86 | 1.43 | 2.15 | 4.13 | 0.47 | 4.9 | 59/60 |
+| 15 - STIM OPTO DMX | 53 | 0.88 | 3.23 | 1.07 | 0.56 | 18.9 | 26/26 |
+| 15 - STIM OPTO NA | 41 | 0.68 | 75.36 | 5.83 | 0.55 | 18.6 | 54/56 |
+
+La respiration médiane est sous 1,5 Hz sur 11 fichiers sur 14. Sur 298M et 208, aucun pic respiratoire net : la valeur
+y mesure surtout le fond. LF, HF et LF/HF ne changent pas. LF et HF sont calculées sur tout l'enregistrement, HF resp. est une
+médiane des minutes : leurs valeurs ne s'additionnent pas.

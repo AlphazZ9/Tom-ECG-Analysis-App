@@ -1902,12 +1902,25 @@ F1 0.94 / 0.89 / 0.88 for clear / medium / faint bursts (before: 0.94 /
 The sampling rate must be at least ~400 Hz (the bursts are above 150 Hz).
 Still being developed: check the shaded bursts on your recordings.
 
+**HF power at the breathing rate.** Under anaesthesia mice often breathe
+slower than 1.5 Hz (90/min): the respiratory part of HRV is then in the LF
+band, and LF, HF and LF/HF do not separate it. The app says so next to LF/HF
+once the breaths are found, marks the breathing rate on the PSD plot, and
+gives the power of the RR intervals within ± 20 % of the breathing rate (at
+least ± 0.1 Hz). The band follows the breathing: each minute has its own rate
+and spectrum, and the value is the median of the minutes. The ratio beside it
+compares that band with the ones next to it: near 1, there is no breathing
+peak and the power is only the background's. It needs 30 s, breaths found over
+80 % of the minute, and a breathing rate under half the heart rate. LF, HF and
+LF/HF are not changed.
+
 **In Compare segments.** Once breaths are found (on the current peaks), the
 Compare segments table gains a **Breathing** section for each segment —
 breathing rate (median and mean), breath interval mean / SD / CV / RMSSD,
 burst duration and amplitude, breaths and breath events excluded (without
 the events you excluded), the HR swing per breath (RSA, in bpm and %), the
-HR lag to the breathing rate and their correlation —
+HR lag to the breathing rate and their correlation, the HF power at the
+breathing rate —
 with their Δ % like the other rows, and the exports include them. An interval
 counts in a segment when both its breaths lie inside it.
 

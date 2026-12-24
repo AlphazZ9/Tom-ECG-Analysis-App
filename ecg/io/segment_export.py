@@ -214,7 +214,7 @@ def summary_rows(res: ComparisonResult, exported_at: str = "") -> "list[tuple[st
     summary, and the descriptive caveat."""
     from ecg.core.analysis import segment_comparison_text
     tags = res.tags
-    from ecg.core.analysis import delta_hr
+    from ecg.core.analysis import delta_hr, hf_limit_text
     rows = [("Subject", res.subject or "—"),
             ("File", os.path.basename(res.filepath or "") or "—")]
     # The main measure first: the change of mean HR (60000 / mean NN).
@@ -247,6 +247,11 @@ def summary_rows(res: ComparisonResult, exported_at: str = "") -> "list[tuple[st
         rows.append(("LF band (Hz)", f"{res.lf_band[0]:.2f}–{res.lf_band[1]:.2f}"))
     if res.hf_band:
         rows.append(("HF band (Hz)", f"{res.hf_band[0]:.2f}–{res.hf_band[1]:.2f}"))
+        # HF is only measurable up to half the heart rate of each segment.
+        past = [f"{tag}: {_num(s.get('hr_mean')) / 120.0:.2f}" for tag, s in zip(tags, res.segs)
+                if hf_limit_text(None, res.hf_band, _num(s.get("hr_mean")))]
+        if past:
+            rows.append(("HF measurable up to (Hz, half the heart rate)", "  ·  ".join(past)))
     if res.block_s:
         rows.append(("Block length (s)", f"{res.block_s:g}"))
     for (j, k), c in zip(res.pairs, res.cmps):

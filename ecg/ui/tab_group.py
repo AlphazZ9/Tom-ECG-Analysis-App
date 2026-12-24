@@ -117,6 +117,7 @@ def breathing_rows(app: "Any") -> "list[Any]":
     from types import SimpleNamespace
     from ecg.experimental import breath_hr as bh
     from ecg.experimental import respiration as resp
+    from ecg.io.breathing_export import rr_options
     an = getattr(app, "analysis", None)
     res = getattr(an, "breathing", None)
     rp = getattr(getattr(app, "detection", None), "rpeaks_ok", None)
@@ -125,7 +126,8 @@ def breathing_rows(app: "Any") -> "list[Any]":
     review = resp.exclusions(an)
     vals = resp.breath_metrics(res, review=review)
     try:
-        vals.update(bh.coupling_metrics(bh.coupling(res, rp, float(app.signal.fs), review)))
+        vals.update(bh.coupling_metrics(bh.coupling(res, rp, float(app.signal.fs), review,
+                                                     **rr_options(app))))
     except Exception as exc:                 # a coupling failure keeps the rest
         log.debug("group table: breathing coupling: %s", exc)
     return [SimpleNamespace(key=k, label=n, unit=u, value=vals.get(k))
