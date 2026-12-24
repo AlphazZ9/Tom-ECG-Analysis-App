@@ -43,6 +43,7 @@ COMPUTING = "computing"
 _BASIS_TEXT = {
     "peaks":   "peaks changed",
     "removed": "removed beats or noisy regions changed",
+    "missed":  "beats the detection missed: their intervals are now left out of HR and HRV",
     "window":  "analysis window changed",
     "rr":      "RR bounds changed",
 }
@@ -191,10 +192,12 @@ class FreshnessService:
         a, det = self.app.analysis, self.app.detection
         ctrl = self.app.analysis_ctrl
         pk = peaks if peaks is not None else det.rpeaks_ok
-        breaks = ctrl.hrv_breaks(pk) if pk is not None else None
+        breaks = ctrl.hrv_breaks(pk, missed=False) if pk is not None else None
+        missed = ctrl.missed_breaks() if pk is not None else ()
         return {
             "peaks":   self._peaks_signature(pk),
             "removed": _array_signature(breaks) if breaks is not None else None,
+            "missed":  _array_signature(missed) if len(missed) else None,
             "window":  _window_key(window if window is not None else (a.t_start, a.t_end)),
             "rr":      _rr_key(rr_bounds if rr_bounds is not None
                                else ctrl.hrv_rr_bounds(quiet=True)),
@@ -226,7 +229,8 @@ class FreshnessService:
             if rec is not None:
                 saved[module] = {"window": list(rec["window"]), "rr": list(rec["rr"]),
                                  "peaks_changed": rec.get("peaks") != now["peaks"],
-                                 "removed_changed": rec.get("removed") != now["removed"]}
+                                 "removed_changed": rec.get("removed") != now["removed"],
+                                 "missed_changed": rec.get("missed") != now["missed"]}
         return saved
 
     def _restored_basis(self, saved: Any, fallback: "Optional[dict]") -> "Optional[dict]":
@@ -236,6 +240,10 @@ class FreshnessService:
             basis = self.capture(window=saved["window"], rr_bounds=saved["rr"])
         except (KeyError, IndexError, TypeError, ValueError):
             return fallback
+        # Saved before missed beats were left out (nothing recorded): the
+        # results hold them, if there are any.
+        if saved.get("missed_changed", basis["missed"] is not None):
+            basis["missed"] = _CHANGED_BEFORE_SAVE
         if saved.get("peaks_changed"):
             basis["peaks"] = _CHANGED_BEFORE_SAVE
         if saved.get("removed_changed"):
@@ -256,6 +264,8 @@ class FreshnessService:
         saved = saved if isinstance(saved, dict) else {}
         fallback = (self.capture(window=a.analysed_window, rr_bounds=recorded_rr_bounds(r))
                     if r else self.capture())
+        if fallback["missed"] is not None:
+            fallback["missed"] = _CHANGED_BEFORE_SAVE       # as in _restored_basis
         computed = {
             "core":      bool(r),
             "frequency": _frame_computed(r.get("hrv_freq")),
@@ -274,6 +284,8 @@ class FreshnessService:
         if rec is None:
             return []
         now = self.capture()
+        if rec.get("peaks") != now["peaks"]:
+            ignore = (*ignore, "missed")        # they follow the peaks: said once
         return [_BASIS_TEXT[k] for k in _BASIS_TEXT
                 if k not in ignore and rec.get(k) != now[k]]
 
@@ -326,7 +338,7 @@ class FreshnessService:
             now_n = getattr(self.app.analysis, "ensemble_beats", used_n)
             if now_n != used_n:
                 extra.append(f"rolling median changed (measured with N = {used_n}, now {now_n})")
-        return self._from_basis("intervals", computed, extra)
+        return self._from_basis("intervals", computed, extra, ignore=("missed",))
 
     def _status_epochs(self) -> ModuleFreshness:
         df = self.app.analysis.epoch_df

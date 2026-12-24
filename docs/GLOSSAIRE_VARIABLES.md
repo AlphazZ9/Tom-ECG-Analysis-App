@@ -71,7 +71,7 @@ données plus bas pour mémoire.
 | `rr.n_intervals` | Nombre total d'intervalles RR de la fenêtre. |
 | `rr.n_excluded` | RR exclus des calculs de HRV. |
 | `rr.n_too_short` / `rr.n_too_long` | … dont exclus parce que plus courts que RR min / plus longs que RR max. |
-| `rr.n_spanning_removed` | … dont exclus parce qu'ils chevauchent un battement retiré par la correction d'artefacts. |
+| `rr.n_spanning_removed` | … dont exclus parce qu'ils chevauchent un battement retiré par la correction d'artefacts, une zone bruitée ou un battement manqué par la détection. |
 | `rr.excluded_pct` | Part des RR exclus (%). |
 | `rr.excluded_time_s` | Durée cumulée des RR exclus (s). |
 | `rr.rr_min_ms`, `rr.rr_max_ms` | Bornes RR utilisées. |

@@ -65,3 +65,83 @@ autres, `--compare` ne signale aucun changement sur les signaux
 synthétiques, et les enregistrements entiers DMX et NA (.smr) redonnent exactement les valeurs de l'état
 initial avec les huit réglages.
 Aucun seuil ni paramètre scientifique n'est modifié. Test : `tests/ui/test_sampling_rate.py`.
+
+## C3 : battements manqués comptés dans la VRC (2026-12-24)
+
+**Avant :** un battement manqué par la détection laissait un intervalle double, compté comme une vraie
+pause dans la FC et la VRC, même avec la correction d'artefacts.
+
+**Après :** cet intervalle est écarté de la FC et de toute la VRC, sans être comblé. Il est reconnu par les
+critères que Review artifacts utilisait déjà pour proposer un battement, sans nouveau seuil : au moins
+1,6 fois la médiane locale et proche d'un multiple entier (1 à 4 battements), **et** une onde R d'au moins
+40 % de la hauteur médiane à ± 15 ms de la place attendue. Sans cette onde, l'intervalle est gardé : c'est
+une vraie pause ou une bradycardie. Une proposition refusée dans Review artifacts est gardée aussi.
+
+Signaux synthétiques (`--compare`). Série exacte, sans battement manqué : FC 500,2 bpm,
+SDNN 4,57, RMSSD 6,93 ms, LF 4,26, HF 12,27 ms².
+
+| Partie | Cas | Mesure | Avant | Après |
+| --- | --- | --- | --- | --- |
+| hrv | missed_0.05% | sdnn_ms | 5,158 | 4,566 |
+| hrv | missed_0.05% | rmssd_ms | 7,695 | 6,937 |
+| hrv | missed_0.05% | lf_ms2 | 8,738 | 4,287 |
+| hrv | missed_0.05% | hf_ms2 | 15,503 | 12,273 |
+| hrv | missed_0.05% | lf_hf | 0,564 | 0,349 |
+| hrv | missed_0.1% | sdnn_ms | 6,030 | 4,565 |
+| hrv | missed_0.1% | rmssd_ms | 8,922 | 6,933 |
+| hrv | missed_0.1% | lf_ms2 | 16,344 | 4,289 |
+| hrv | missed_0.1% | hf_ms2 | 21,369 | 12,232 |
+| hrv | missed_0.1% | lf_hf | 0,765 | 0,351 |
+| hrv | missed_0.5% | sdnn_ms | 9,736 | 4,568 |
+| hrv | missed_0.5% | rmssd_ms | 13,963 | 6,943 |
+| hrv | missed_0.5% | lf_ms2 | 57,916 | 4,551 |
+| hrv | missed_0.5% | hf_ms2 | 51,577 | 12,223 |
+| hrv | missed_0.5% | lf_hf | 1,123 | 0,372 |
+| hrv | missed_0.5%_corrected | sdnn_ms | 9,736 | 4,568 |
+| hrv | missed_0.5%_corrected | rmssd_ms | 13,963 | 6,943 |
+| hrv | missed_0.5%_corrected | lf_ms2 | 57,916 | 4,551 |
+| hrv | missed_0.5%_corrected | hf_ms2 | 51,577 | 12,223 |
+| hrv | missed_0.5%_corrected | lf_hf | 1,123 | 0,372 |
+| hrv | missed_1% | hr_bpm | 495,157 | 500,253 |
+| hrv | missed_1% | sdnn_ms | 13,298 | 4,560 |
+| hrv | missed_1% | rmssd_ms | 18,782 | 6,925 |
+| hrv | missed_1% | lf_ms2 | 122,197 | 4,915 |
+| hrv | missed_1% | hf_ms2 | 97,198 | 12,044 |
+| hrv | missed_1% | lf_hf | 1,257 | 0,408 |
+
+Enregistrements réels entiers, voie BIP (avant → après). Les réglages absents du tableau (DMX avec Auto,
+Filtering ON ou OFF, et avec Wavelet, Filtering OFF) n'ont aucun intervalle écarté et ne changent pas.
+
+| Fichier | Méthode | Intervalles écartés | FC (bpm) | SDNN (ms) | RMSSD (ms) | LF (ms²) | HF (ms²) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| DMX | SG, Filtering OFF | 79 | 420,6 → 423,5 | 17,02 → 12,17 | 17,12 → 2,50 | 117,05 → 3,20 | 58,23 → 0,93 |
+| DMX | Envelope, Filtering OFF | 2 | 423,5 → 423,5 | 12,26 → 12,12 | 3,68 → 2,55 | 5,99 → 3,22 | 2,48 → 1,04 |
+| DMX | SG, Filtering ON | 361 | 408,9 → 424,3 | 32,44 → 12,40 | 41,62 → 4,04 | 825,45 → — | 311,54 → — |
+| DMX | Wavelet, Filtering ON | 1 | 423,5 → 423,5 | 12,21 → 12,14 | 3,36 → 2,82 | 4,44 → 3,16 | 1,57 → 0,88 |
+| DMX | Envelope, Filtering ON | 139 | 418,2 → 423,6 | 20,62 → 12,26 | 23,51 → 3,89 | 223,60 → 3,78 | 102,35 → 3,00 |
+| NA | Auto, Filtering OFF | 9 | 425,1 → 425,1 | 30,42 → 30,42 | 9,67 → 9,58 | 75,34 → 75,36 | 6,22 → 5,83 |
+| NA | SG, Filtering OFF | 316 | 416,6 → 423,6 | 69,63 → 62,35 | 78,92 → 72,89 | 1197,93 → 350,58 | 117,13 → 4,00 |
+| NA | Wavelet, Filtering OFF | 8 | 423,8 → 423,9 | 30,19 → 30,14 | 10,36 → 9,91 | 80,71 → 77,61 | 9,75 → 7,99 |
+| NA | Envelope, Filtering OFF | 38 | 423,0 → 423,7 | 30,94 → 30,16 | 14,24 → 9,97 | 164,73 → 92,35 | 39,99 → 11,15 |
+| NA | Auto, Filtering ON | 15 | 425,5 → 425,8 | 42,64 → 42,29 | 42,16 → 41,45 | 3964,62 → 4242,62 | 98,71 → 91,31 |
+| NA | SG, Filtering ON | 1087 | 379,5 → 405,5 | 162,84 → 127,52 | 171,36 → 128,23 | 19982,13 → — | 579,53 → — |
+| NA | Wavelet, Filtering ON | 28 | 420,9 → 422,2 | 44,68 → 41,91 | 38,59 → 34,46 | 5917,17 → 6193,53 | 140,28 → 99,53 |
+| NA | Envelope, Filtering ON | 1667 | 390,1 → 421,7 | 63,01 → 46,28 | 75,52 → 49,15 | 12570,78 → — | 890,78 → — |
+
+« — » : plus de 5 % du temps est écarté, donc LF et HF ne sont plus donnés (règle existante de l'app). La
+détection perd trop de battements avec ces réglages : c'est C2 et C5, pas encore corrigés.
+
+NA, Auto, Filtering OFF : les 9 intervalles écartés, regardés un par un, sont tous dans l'artefact de
+stimulation. Les pauses réelles à 2400, 2401 et 2418 s restent dans les résultats.
+
+**Ce qui change dans les RR, la VRC et les événements :**
+
+- la FC et la VRC des enregistrements où la détection manque des battements ; la FC aussi, pas seulement
+  la VRC, car le même intervalle faussait la FC moyenne et minimale ;
+- supprimer à la main un vrai battement écarte désormais l'intervalle qu'il laisse ;
+- la liste des RR est inchangée (l'intervalle y reste, marqué comme écarté), et la classification des
+  événements aussi ;
+- une ancienne session concernée est signalée comme périmée à l'ouverture : relancer Analyze.
+
+Tests : `tests/core/test_missed_beat_breaks.py`, `tests/ui/test_freshness.py`,
+`tests/reliability/test_known_defects.py` (marque C3 retirée).

@@ -26,7 +26,7 @@ from ecg.core.models import (
 from ecg.core.models import reported_interval_columns
 from ecg.core.detection import (
     active_removed_samples, arrhythmia_baseline_info, classify_arrhythmias,
-    correct_rr_artifacts, drop_removed_peaks, merge_artifact_reports,
+    correct_rr_artifacts, drop_removed_peaks, merge_artifact_reports, missed_beat_breaks,
     premature_beat_summary, premature_summary_rows,
     removed_beats_for_classification,
 )
@@ -202,7 +202,8 @@ class AnalysisController:
     # segment comparison) takes the same two inputs besides the peaks: the
     # user's RR acceptance bounds and the BREAKS -- real beats removed by
     # artifact correction, whose spanning interval must be excluded rather
-    # than treated as a normal-to-normal one (see core.analysis
+    # than treated as a normal-to-normal one, and the beats the detection
+    # missed, whose interval would read as a pause (see core.analysis
     # rr_interval_series). Removed spurious detections (duplicates, split
     # peaks) and peaks deleted by hand in edit mode are not breaks.
 
@@ -254,16 +255,20 @@ class AnalysisController:
         fs = fs if fs is not None else (self.app.signal.fs or MouseECG.FS_DEFAULT)
         return max(1, int(round(self.BREAK_REDETECT_TOL_MS / 1000.0 * float(fs))))
 
-    def hrv_breaks(self, rpeaks: "np.ndarray | None" = None) -> "np.ndarray | None":
+    def hrv_breaks(self, rpeaks: "np.ndarray | None" = None,
+                   missed: bool = True) -> "np.ndarray | None":
         """Samples of the REAL beats removed by artifact correction (the
         artifact report's ``break_samples`` -- premature beats; removed
         spurious detections such as duplicates are not breaks) that are
         still absent from *rpeaks* (default: the current accepted peaks),
-        or None when there are none. Main thread only."""
+        those of the noisy regions and (unless *missed* is False) those of the
+        beats the detection missed (missed_breaks), or None when there are
+        none. Main thread only."""
         arep = self.app.analysis.artifact_report or {}
         removed = arep.get("break_samples") if isinstance(arep, dict) else None
         noisy = list(getattr(self.app.analysis, "noise_regions", None) or [])
-        if not removed and not noisy:
+        across_missed = self.missed_breaks() if missed else np.array([], dtype=np.int64)
+        if not removed and not noisy and not len(across_missed):
             return None
         peaks = rpeaks if rpeaks is not None else self.app.detection.rpeaks_ok
         if peaks is None:
@@ -275,7 +280,35 @@ class AnalysisController:
             fs = self.app.signal.fs or MouseECG.FS_DEFAULT
             active = np.union1d(np.asarray(active, dtype=np.int64),
                                 noise_breaks(peaks, fs, noisy))
+        if len(across_missed):
+            active = np.union1d(np.asarray(active, dtype=np.int64), across_missed)
         return active if len(active) else None
+
+    def refused_missed_beats(self) -> "list[int]":
+        """The proposals of missed beats the user refused in Review artifacts:
+        their interval is a real one and stays in HR / HRV."""
+        return [int(c["sample"]) for c in
+                getattr(self.app.analysis, "artifact_candidates", None) or []
+                if c.get("type") == "missed" and c.get("decision") == "keep"]
+
+    def missed_breaks(self) -> np.ndarray:
+        """missed_beat_breaks of the accepted peaks -- the whole set, so that
+        an analysis window does not change what its first beats are compared
+        with. Kept until the peaks, the trace or the refusals change: every
+        redraw asks for it. Main thread only."""
+        peaks, sig = self.app.detection.rpeaks_ok, getattr(self.app.signal, "filtered", None)
+        if peaks is None or sig is None or len(peaks) < 4 or int(np.max(peaks)) >= len(sig):
+            return np.array([], dtype=np.int64)
+        refused = self.refused_missed_beats()
+        cached = getattr(self, "_missed_cache", None)
+        # The arrays are reassigned, never changed in place (save_snapshot).
+        if cached is None or cached[0] is not peaks or cached[1] is not sig \
+                or cached[2] != refused:
+            fs = float(self.app.signal.fs or MouseECG.FS_DEFAULT)
+            cached = (peaks, sig, refused,
+                      missed_beat_breaks(peaks, sig, fs, refused, self.break_tol_samples()))
+            self._missed_cache = cached
+        return cached[3]
 
     def current_artifact_report(self) -> "dict | None":
         """The artifact report restricted to the removals still in effect on
@@ -1644,7 +1677,7 @@ class AnalysisController:
             bounds = rr_bounds_label({"rr_min_ms": rr_lo, "rr_max_ms": rr_hi})
             table_text += (
                 f"\n\n  * {n_excl_win} window(s) contain RR intervals outside "
-                f"{bounds} or spanning removed beats"
+                f"{bounds} or spanning removed or missed beats"
                 f"{' or noisy regions' if self.app.analysis.noise_regions else ''} (n_excluded) — "
                 f"excluded from every metric, not bridged.")
             if need_freq:
@@ -2017,6 +2050,7 @@ class AnalysisController:
         # removed beats are still absent -- both main-thread reads.
         params["hrv_rr_bounds"] = self.hrv_rr_bounds()
         params["break_tol_samples"] = self.break_tol_samples()
+        params["refused_missed"] = self.refused_missed_beats()
         params["noise_regions"] = [dict(r) for r in
                                    getattr(self.app.analysis, "noise_regions", None) or []]
         prev_report = self.app.analysis.artifact_report
@@ -2155,6 +2189,14 @@ class AnalysisController:
         if len(noisy):
             breaks = noisy if breaks is None else np.union1d(breaks, noisy)
 
+        # Beats the detection missed: found on the whole corrected set, as
+        # missed_breaks() finds them for the other HRV paths.
+        sig_f = self.app.signal.filtered
+        missed = (missed_beat_breaks(rp, sig_f, self.app.signal.fs or MouseECG.FS_DEFAULT,
+                                     params.get("refused_missed"),
+                                     params.get("break_tol_samples", 1))
+                  if sig_f is not None and len(rp) >= 4 and int(rp.max()) < len(sig_f) else None)
+
         # ── Save full (artifact-corrected) peak set BEFORE windowing ─────────
         # This is what _on_analysis_done will write back to _rpeaks_ok so that
         # changing the analysis window on the next run always starts from the
@@ -2187,7 +2229,8 @@ class AnalysisController:
             raise RuntimeError("Signal not loaded — click Detect Peaks first.")
         results = analyse_core(self.app.signal.filtered, rp, self.app.signal.fs,
                                progress_cb=lambda p, m: _prog(10 + int(p * 0.9), m),
-                               rr_min_ms=rr_lo, rr_max_ms=rr_hi, breaks=breaks)
+                               rr_min_ms=rr_lo, rr_max_ms=rr_hi, breaks=breaks,
+                               missed=missed)
 
         return {
             "results":         results,
@@ -3054,7 +3097,7 @@ class AnalysisController:
             bounds = rr_bounds_label({"rr_min_ms": rr_lo, "rr_max_ms": rr_hi})
             table_text += (
                 f"\n\n  * {n_excl_ep} epoch(s) contain RR intervals outside "
-                f"{bounds} or spanning removed beats"
+                f"{bounds} or spanning removed or missed beats"
                 f"{' or noisy regions' if self.app.analysis.noise_regions else ''} (N_excluded) — "
                 f"excluded from every metric, not bridged.")
         if n_skipped:

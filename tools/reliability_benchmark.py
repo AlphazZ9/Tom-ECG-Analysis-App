@@ -55,7 +55,9 @@ if str(ROOT) not in sys.path:
 from ecg.core.models import FilterParams  # noqa: E402
 from ecg.core.peak_scoring import score_peaks  # noqa: E402
 from tests.reliability.signals import BY_NAME, SCENARIOS, Scenario, beat_times, ecg  # noqa: E402
-from tools.detection_benchmark import METHODS, detect, ml_model_in_use  # noqa: E402
+from tools.detection_benchmark import (  # noqa: E402
+    METHODS, detect, detect_on_trace, ml_model_in_use,
+)
 
 REFERENCE = ROOT / "tests" / "reliability" / "reference.json"
 REPORT = ROOT / "docs" / "audit" / "FIABILITE_REFERENCE.md"
@@ -156,12 +158,19 @@ def run_scenario(sc: Scenario, method: str, model: Any = None,
 HRV_VALUES = ("hr_bpm", "sdnn_ms", "rmssd_ms", "lf_ms2", "hf_ms2", "lf_hf")
 
 
-def hrv(peaks: np.ndarray, fs: float, breaks: "Optional[np.ndarray]" = None) -> dict:
-    """What Analyze gives for these peaks with the default RR bounds."""
+def hrv(peaks: np.ndarray, fs: float, breaks: "Optional[np.ndarray]" = None,
+        trace: "Optional[np.ndarray]" = None) -> dict:
+    """What Analyze gives for these peaks with the default RR bounds. *trace*:
+    the signal they were found on, where Analyze looks for missed beats."""
     from ecg.core.analysis import analyse_core, analyse_hrv_freq
     from ecg.core.models import MouseECG
     if len(peaks) < 4:          # fewer than 3 intervals: Analyze refuses them
         return {"n_peaks": int(len(peaks)), **dict.fromkeys(HRV_VALUES)}
+    if trace is not None:
+        from ecg.core.detection import missed_beat_breaks
+        missed = missed_beat_breaks(peaks, trace, fs)
+        if len(missed):
+            breaks = missed if breaks is None else np.union1d(breaks, missed)
     kw = dict(rr_min_ms=MouseECG.RR_MIN_MS, rr_max_ms=MouseECG.HRV_RR_MAX_DEFAULT_MS,
               breaks=breaks)
     core = analyse_core(np.zeros(int(peaks[-1] + fs)), peaks, fs, **kw)
@@ -198,34 +207,36 @@ HRV_LABELS = {
 
 
 def hrv_cases() -> "dict[str, dict]":
-    """HRV of beat series with known defects (no trace: only the peaks)."""
+    """HRV of beat series with known defects, on the trace of the real beats."""
     from ecg.core.detection import correct_rr_artifacts
     from ecg.core.models import MouseECG
     fs = 2000.0
     to_peaks = lambda t, f=fs: np.round(t * f).astype(np.int64)             # noqa: E731
 
-    def corrected(p: np.ndarray) -> dict:
+    def corrected(p: np.ndarray, x: np.ndarray) -> dict:
         kept, rep = correct_rr_artifacts(p, fs, rr_max_ms=MouseECG.HRV_RR_MAX_DEFAULT_MS)
         br = np.asarray(rep["break_samples"], dtype=np.int64)
-        return hrv(kept, fs, br if len(br) else None)
+        return hrv(kept, fs, br if len(br) else None, x)
 
     out: "dict[str, dict]" = {}
-    p = to_peaks(beat_times(600.0, sd_ms=4.0, hf_ms=3.0, seed=0))
-    out["exact"] = hrv(p, fs)
+    beats = beat_times(600.0, sd_ms=4.0, hf_ms=3.0, seed=0)
+    p, x = to_peaks(beats), ecg(beats, fs, 600.0)
+    out["exact"] = hrv(p, fs, trace=x)
     rng = np.random.default_rng(3)
     inner = np.arange(5, len(p) - 5)
     for pct in (0.05, 0.1, 0.5, 1):
         k = rng.choice(inner, max(1, int(round(pct / 100 * len(p)))), replace=False)
-        out[f"missed_{pct:g}%"] = hrv(np.delete(p, k), fs)
+        out[f"missed_{pct:g}%"] = hrv(np.delete(p, k), fs, trace=x)
         if pct == 0.5:
-            out["missed_0.5%_corrected"] = corrected(np.delete(p, k))
+            out["missed_0.5%_corrected"] = corrected(np.delete(p, k), x)
     k = rng.choice(inner, int(round(0.005 * len(p))), replace=False)
     extra = np.sort(np.concatenate([p, p[k] + int(0.045 * fs)]))
-    out["extra_0.5%"] = hrv(extra, fs)
-    out["extra_0.5%_corrected"] = corrected(extra)
-    v = to_peaks(beat_times(600.0, sd_ms=12.0, hf_ms=10.0, seed=0))
-    out["variable"] = hrv(v, fs)
-    out["variable_corrected"] = corrected(v)
+    out["extra_0.5%"] = hrv(extra, fs, trace=x)
+    out["extra_0.5%_corrected"] = corrected(extra, x)
+    beats = beat_times(600.0, sd_ms=12.0, hf_ms=10.0, seed=0)
+    v, x = to_peaks(beats), ecg(beats, fs, 600.0)
+    out["variable"] = hrv(v, fs, trace=x)
+    out["variable_corrected"] = corrected(v, x)
     t = beat_times(600.0, sd_ms=0.5, seed=0)
     for f in (500.0, 1000.0, 2000.0, 10000.0):
         out[f"low_rmssd_{f:.0f}Hz"] = hrv(to_peaks(t, f), f)
@@ -304,8 +315,9 @@ def describe_recording(path: Path, channel: str, methods: "list[str]") -> "dict[
     out: "dict[str, dict]" = {}
     for filt in (False, True):
         for m in methods:
-            p = np.round(detected_times(x, fs, m, {"no_filter": not filt}) * fs).astype(np.int64)
-            out[f"{SHORT_NAMES[m]}, Filtering {'ON' if filt else 'OFF'}"] = hrv(p, fs)
+            p, trace = detect_on_trace(x, fs, dict(
+                FilterParams().to_dict(), fs=int(fs), detection_method=m, no_filter=not filt))
+            out[f"{SHORT_NAMES[m]}, Filtering {'ON' if filt else 'OFF'}"] = hrv(p, fs, trace=trace)
     return out
 
 

@@ -172,7 +172,20 @@ est devenu Sliding, *Beat Template* et *Intervals* sont Morphology & Intervals,
   fenêtre d'analyse. Sans suite de ce type, le spectre est exactement le
   même qu'avant. Le décompte *spanning removed beats* (noms de colonnes
   Excel et Prism conservés pour la compatibilité) inclut les intervalles des
-  zones bruitées.
+  zones bruitées et ceux des battements manqués.
+- **Battements manqués par la détection** : un intervalle RR qui en contient
+  un est exclu de la fréquence cardiaque et de toute la VRC, sans être
+  comblé. Il est reconnu avec les deux critères que *Review artifacts*
+  utilisait déjà pour proposer d'ajouter un battement : l'intervalle vaut au
+  moins 1,6 fois la médiane de ses voisins et est proche d'un multiple entier
+  de celle-ci (1 à 4 battements manquants), **et** le tracé montre une onde R
+  d'au moins 40 % de la hauteur R médiane à ± 15 ms de la place attendue. Un
+  long intervalle sans cette onde (pause, bloc, bradycardie) est gardé. Un
+  intervalle dont la proposition a été refusée puis appliquée dans *Review
+  artifacts* l'est aussi. Y ajouter le battement rend ses deux intervalles.
+  **Valeurs modifiées :** auparavant, l'intervalle double était compté, ce qui
+  augmentait SDNN, RMSSD, LF et HF et abaissait la fréquence cardiaque. La
+  classification des événements ne change pas.
 - **Non linéaire** — nuage de points de Poincaré avec ellipse SD1/SD2,
   entropie d'échantillon, DFA α1/α2, et une courbe d'**entropie
   multi-échelle (MSEn)** à travers les échelles de coarse-graining — détecte

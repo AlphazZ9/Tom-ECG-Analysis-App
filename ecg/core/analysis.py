@@ -785,6 +785,19 @@ def rr_bounds_label(src: "Optional[dict]" = None) -> str:
     return rr_bounds_text(lo, recorded_rr_max(src))
 
 
+def _spanning_text(n_span: int, src: "Mapping") -> str:
+    """'2 across missed beats, 1 spanning removed beats' of the *n_span*
+    intervals left out through breaks. Without the count of missed beats
+    (n_missed_beats is only in ``hr``), both are named."""
+    if "n_missed_beats" not in src:
+        return f"{n_span} spanning removed or missed beats"
+    n_missed = min(int(src["n_missed_beats"] or 0), n_span)
+    parts = [f"{n_missed} across missed beats"] if n_missed else []
+    if n_span > n_missed or not n_missed:
+        parts.append(f"{n_span - n_missed} spanning removed beats")
+    return ", ".join(parts)
+
+
 def rr_exclusion_text(src: "Optional[dict]") -> str:
     """Short disclosure of the excluded RR intervals recorded in *src* (same
     sources as ``rr_bounds_label``), '' when none were excluded -- e.g.
@@ -796,14 +809,16 @@ def rr_exclusion_text(src: "Optional[dict]") -> str:
         return ""
     n_span   = int(src.get("n_spanning_removed", 0) or 0)
     n_bounds = n - n_span
+    span_txt = _spanning_text(n_span, src)
     if np.isfinite(recorded_rr_max(src)):
         out = f"outside {rr_bounds_label(src)}"
     else:   # no upper bound: only too-short intervals are out of bounds
         out = f"below {float(src.get('rr_min_ms', MouseECG.RR_MIN_MS)):.0f} ms"
     if n_span and n_bounds:
-        why = f"{n_bounds} {out}, {n_span} spanning removed beats"
+        why = f"{n_bounds} {out}, {span_txt}"
     elif n_span:
-        why = "spanning removed beats"
+        # One reason: its count is the total.
+        why = span_txt if "," in span_txt else span_txt.split(" ", 1)[1]
     else:
         why = out
     return f"{n} RR excluded ({why})"
@@ -966,6 +981,8 @@ def rr_exclusion_report(results: "Optional[dict]") -> dict:
             "excluded_pct":       float(hr.get("excluded_pct", 0.0) or 0.0),
             "excluded_time_s":    float(hr.get("excluded_time_s", 0.0) or 0.0),
         })
+        if "n_missed_beats" in hr:
+            out["n_missed_beats"] = int(hr["n_missed_beats"] or 0)
         return out
     if len(ts) == 0:
         return out
@@ -1002,7 +1019,7 @@ def rr_disclosure_rows(report: dict) -> "list[tuple[str, str]]":
         if n_ex:
             value += (f" — {report['n_too_short']} too short, "
                       f"{report['n_too_long']} too long, "
-                      f"{report['n_spanning_removed']} spanning removed beats")
+                      + _spanning_text(int(report["n_spanning_removed"]), report))
         rows.append(("RR excluded", value))
         if n_ex:
             rows.append(("RR excluded time",
@@ -1821,6 +1838,7 @@ def analyse_core(
     rr_min_ms:   float = MouseECG.RR_MIN_MS,
     rr_max_ms:   float = MouseECG.RR_MAX_MS,
     breaks:      "Optional[np.ndarray]" = None,
+    missed:      "Optional[np.ndarray]" = None,
 ) -> AnalysisResults:
     """Fast core analysis: RR intervals, HR stats, time-domain HRV, beat template.
 
@@ -1831,9 +1849,11 @@ def analyse_core(
     beat removed by artifact correction (*breaks*, the artifact report's
     ``break_samples``),
     are excluded from HR stats and HRV without being bridged (see
-    rr_interval_series); ``rr_ms`` keeps every interval (the tachogram
-    still shows a pause), ``rr_valid`` marks the ones used and ``rr_t_s``
-    holds each interval's end time (``rr_timeseries()`` puts the three
+    rr_interval_series). *missed*: the breaks of intervals holding a beat the
+    detection missed (detection.missed_beat_breaks), excluded the same way
+    and counted apart in ``hr["n_missed_beats"]``. ``rr_ms`` keeps every
+    interval (the tachogram still shows a pause), ``rr_valid`` marks the ones
+    used and ``rr_t_s`` holds each interval's end time (``rr_timeseries()`` puts the three
     together). ``hr`` and ``hrv_time.attrs`` carry the exclusion counts and
     the bounds used.
     Raises ValueError for fewer than 3 peaks or fewer than 3 valid
@@ -1855,19 +1875,27 @@ def analyse_core(
     # Gap-aware RR series: out-of-range intervals and intervals spanning a
     # removed beat are excluded, not bridged, and only a recording left with
     # too few valid intervals is refused.
+    all_breaks = breaks
+    if missed is not None and len(missed):
+        all_breaks = missed if breaks is None else np.union1d(breaks, missed)
     rr_series = rr_interval_series(rpeaks, fs, rr_min_ms, rr_max_ms,
-                                   breaks=breaks)   # also validates fs
+                                   breaks=all_breaks)   # also validates fs
     rr_ms     = rr_series["rr_ms"]
     rr_ok_mask = rr_series["valid"]
     rr_clean  = rr_series["rri"]
     exclusion = rr_exclusion_summary(rr_series)
+    # An interval both across a removed beat (or noisy) and holding a missed
+    # one counts with the former.
+    exclusion["n_missed_beats"] = int((_intervals_spanning_breaks(rpeaks, missed)
+                                       & ~_intervals_spanning_breaks(rpeaks, breaks)).sum())
     if len(rr_clean) < 3:
         n_span = exclusion["n_spanning_removed"]
         span_note = (f", {n_span} spanning beats removed by artifact correction"
                      if n_span else "")
         if n_span > max(exclusion["n_too_short"], exclusion["n_too_long"]):
             # Mostly breaks: the RR bounds are not what removed them.
-            hint = ("Most of them span beats removed by artifact correction: "
+            hint = ("Most of them span beats removed by artifact correction "
+                    "or missed by the detection: "
                     "review the removals (Review Artifacts) or turn auto-"
                     "correction off, then re-run.")
         else:

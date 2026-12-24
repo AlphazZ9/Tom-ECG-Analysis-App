@@ -276,6 +276,57 @@ def test_removed_beats_change(app):
     assert "removed beats or noisy regions changed" in app.freshness.status("rolling").reasons
 
 
+MISSED = "beats the detection missed: their intervals are now left out of HR and HRV"
+
+
+def _miss_a_beat(a) -> int:
+    """The detection missed one: its R wave is on the trace, not in the peaks."""
+    gone = int(a.detection.rpeaks_ok[50])
+    _edit_peaks(a)
+    return gone
+
+
+def test_a_missed_beat_is_left_out_everywhere_until_the_user_says_it_is_none(app):
+    _analyze(app)
+    before = app.analysis.results["hrv_time"]["HRV_RMSSD"].iloc[0]
+    gone = _miss_a_beat(app)
+    _compute_all(app)
+    hr = app.analysis.results["hr"]
+    assert (hr["n_missed_beats"], hr["n_spanning_removed"], hr["n_excluded"]) == (1, 1, 1)
+    assert app.analysis.results["hrv_time"]["HRV_RMSSD"].iloc[0] == pytest.approx(before, rel=0.05)
+    # The worker and the main thread (every other HRV) leave out the same one.
+    breaks = app.analysis_ctrl.hrv_breaks()
+    assert len(breaks) == 1 and abs(int(breaks[0]) - gone) <= 0.015 * app.signal.fs
+    assert app.freshness.status("core").state == UP_TO_DATE
+
+    # Refused in Review artifacts: a real interval, back in once re-analysed.
+    app.analysis.artifact_candidates = [
+        {"type": "missed", "sample": int(breaks[0]), "decision": "keep"}]
+    assert app.analysis_ctrl.hrv_breaks() is None
+    for m in ("core", "frequency", "nonlinear", "epochs", "rolling", "autonomic"):
+        assert app.freshness.status(m).reasons == (MISSED,), m
+    assert app.freshness.status("intervals").state == UP_TO_DATE
+    app._snapshot_params = lambda snap=app._snapshot_params: {
+        **snap(), "refused_missed": app.analysis_ctrl.refused_missed_beats()}
+    _analyze(app)
+    assert app.analysis.results["hr"]["n_excluded"] == 0
+    assert app.freshness.status("core").state == UP_TO_DATE
+
+
+def test_a_session_saved_before_missed_beats_were_left_out_is_out_of_date(app):
+    _miss_a_beat(app)
+    _analyze(app)
+    _save_and_restore(app)
+    assert app.freshness.status("core").state == UP_TO_DATE
+    saved = json.loads(json.dumps(app.freshness.saved_basis()))
+    for rec in saved.values():
+        rec.pop("missed_changed", None)             # what an older version wrote
+    for old in (saved, None):
+        app.analysis.basis.clear()
+        app.freshness.stamp_restored(old)
+        assert app.freshness.status("core").reasons == (MISSED,)
+
+
 def test_peak_edit_during_a_job_is_caught(app):
     """The basis is the one at job start: a result landing after an edit is
     out of date, not stamped with the new peaks."""

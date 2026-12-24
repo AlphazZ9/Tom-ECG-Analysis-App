@@ -463,8 +463,12 @@ def test_qtc_rr_fit_says_its_points_are_rolling():
 def test_changing_n_puts_the_intervals_out_of_date():
     class _Ctrl:
         @staticmethod
-        def hrv_breaks(_pk=None):
+        def hrv_breaks(_pk=None, missed=True):
             return None
+
+        @staticmethod
+        def missed_breaks():
+            return np.array([], dtype=np.int64)
 
         @staticmethod
         def hrv_rr_bounds(quiet=True):

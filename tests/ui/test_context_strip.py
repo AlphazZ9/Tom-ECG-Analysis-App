@@ -70,7 +70,7 @@ def test_exclusion_breakdown_lists_only_what_happened():
                                     excluded_pct=0.17, n_valid=1745), asymmetry=None)
     field = exclusion_field(t)
     assert field.tone == TONE_WARN
-    assert field.text == "3 RR excluded (2 too long · 1 spanning a removed beat · 0.17 %)"
+    assert field.text == "3 RR excluded (2 too long · 1 spanning a removed or missed beat · 0.17 %)"
 
 
 def test_artifact_field_reads_the_table():
