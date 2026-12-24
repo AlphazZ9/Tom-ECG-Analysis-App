@@ -1156,6 +1156,7 @@ _SYNC_MODULES = (
     "ecg.ui.tab_morphology", "ecg.ui.tab_report", "ecg.ui.tab_group",
     "ecg.ui.tabbar", "ecg.ui.context_strip", "ecg.ui.annotation_suggest_dialog",
     "ecg.ui.channel_dialog",
+    "ecg.ui.fs_dialog",
     "ecg.ui.experiment_dialog",
     "ecg.ui.tab_breathing",
 )

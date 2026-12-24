@@ -173,6 +173,7 @@ def report_text(
     asymmetry:       "Optional[dict]" = None,
     when:            "Optional[datetime]" = None,
     signal_crop:     "Optional[dict]" = None,
+    fs_source:       "Optional[str]" = None,
     lines:           "Optional[list[ReportLine]]" = None,
     included:        "Optional[Mapping[str, bool]]" = None,
     table:           "Optional[MetricTable]" = None,
@@ -257,7 +258,8 @@ def report_text(
             r, window=window, signal_end_s=signal_end_s,
             artifact_report=artifact_report,
             filter_text=filter_text or "not recorded",
-            qtc_formula=qtc_formula, signal_crop=signal_crop):
+            qtc_formula=qtc_formula, signal_crop=signal_crop,
+            fs_source=fs_source):
         out += wrapped(label, value)
     if hrv_bands_text(r) != MISSING:
         out += wrapped("HRV bands", hrv_bands_text(r))

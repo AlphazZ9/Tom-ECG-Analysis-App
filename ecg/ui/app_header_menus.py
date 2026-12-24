@@ -21,7 +21,6 @@ from typing import TYPE_CHECKING
 
 import customtkinter as ctk  # type: ignore[import-untyped]
 
-from ecg.core.models import MouseECG
 from ecg.io.subject_name import normalise_sex
 from ecg.ui.popover import Popover, menu_button, menu_section, menu_separator
 from ecg.ui.theme import (
@@ -165,7 +164,7 @@ class HeaderMenusMixin:
             **button_style("secondary"),
         ).pack(side="left", padx=(SPACE_XS, 0))
         # Sampling rate, with where it came from (file or entered) under it.
-        self._sheet_entry(g, 0, 1, "Sampling rate (Hz)", "fs", str(MouseECG.FS_DEFAULT))
+        self._sheet_entry(g, 0, 1, "Sampling rate (Hz)", "fs", "")
         self.lbl_fs_source = ctk.CTkLabel(
             self.ent_fs.master, text="", font=FONT_KPI_LABEL, text_color=MUTED,
             anchor="w", justify="left", wraplength=_SHEET_ENTRY_W)

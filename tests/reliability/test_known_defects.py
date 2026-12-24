@@ -3,14 +3,11 @@ that is wanted. They are expected failures: strict, so a correction makes
 its test pass, which fails the suite until the marker is removed with it.
 
 The names C1…, I1… and M1… are those of the audit report. Order of the
-corrections agreed on: C1, C3, C2, C4, C5, C6.
+corrections agreed on: C1, C3, C2, C4, C5, C6. Corrected: C1 (tests/ui/test_sampling_rate.py).
 """
 from __future__ import annotations
 
-import os
 import sqlite3
-import sys
-import time
 
 import numpy as np
 import pytest
@@ -36,42 +33,6 @@ def _trace(**kw) -> np.ndarray:
 
 
 # ── critical ─────────────────────────────────────────────────────────────
-
-@pytest.mark.skipif(sys.platform.startswith("linux") and not os.environ.get("DISPLAY"),
-                    reason="no display (the app needs Tk)")
-@defect("C1", "a file without fs is read at the rate of the file opened before")
-def test_c1_the_rate_of_the_previous_file_is_not_used(tmp_path):
-    from ecg.ui.app import ECGApp
-    paths = {}
-    for name, fs, extra in (("a", 1000.0, {"fs": 1000.0}), ("b", 2000.0, {})):
-        paths[name] = str(tmp_path / f"{name}.mat")
-        scipy.io.savemat(paths[name], {"ECG": ecg(beat_times(10.0), fs, 10.0), **extra})
-    app = ECGApp()
-    try:
-        used = {}
-
-        def load(name, then):
-            app.signal_ctrl.load_path(paths[name], channel="ECG")
-            end = time.monotonic() + 60
-
-            def wait():
-                if (app.signal.raw is None or app._async_busy) and time.monotonic() < end:
-                    app.after(50, wait)
-                    return
-                used[name] = app.signal.fs if app.signal.raw is not None else None
-                then()
-            app.after(50, wait)
-        # Before the first load: on Windows, mainloop() starts by an update()
-        # of its own, where a due load would start its thread too early.
-        app.update()
-        app.after(100, lambda: load("a", lambda: load("b", app.quit)))
-        app.mainloop()
-    finally:
-        app.destroy()
-    if used.get("a") != 1000:
-        pytest.fail(f"the first file did not load: {used}")
-    assert used["b"] != 1000
-
 
 @defect("C2", "Filtering ON puts Auto's peaks on two waves")
 def test_c2_filtering_keeps_the_peaks_on_the_r():

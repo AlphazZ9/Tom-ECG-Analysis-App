@@ -118,8 +118,13 @@ restored session keeps its own channel. The window that lists the channels
 also asks for the recording's experiment; when the channel opens by itself,
 the experiment is asked alone. The
 **Recording sheet** (click the file chip in the header) shows the channel
-and sampling rate (editable if auto-detection guesses wrong; it opens by
-itself when the rate is not found in the file); **Choose…** beside Channel
+and sampling rate, with where it came from. The rate is read from the file.
+When the file does not give it (some .mat files), a window asks for it
+before anything is computed, and shows the recording duration it makes: the
+rate of the file opened before is never reused. A rate entered by hand is
+stated in the exports (*Sampling rate source*). A session saved by an older
+version from such a file is restored with a warning: its rate was never
+confirmed, and **Detect Peaks** asks for it. **Choose…** beside Channel
 also loads another channel of the open file. The **Filters** chip of the Signal & Detection bar
 controls whether detection
 runs on the raw signal or a bandpass/notch/cleaned version — see

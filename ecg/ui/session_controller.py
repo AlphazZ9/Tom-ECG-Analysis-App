@@ -349,6 +349,11 @@ class SessionController:
 
         if detected_fs is not None:
             fs = int(detected_fs)
+            fs_source = "file"
+        else:
+            # "session": saved before the source was, never confirmed (the
+            # app then took the rate of the file opened before).
+            fs_source = "entered" if state.get("fs_source") == "entered" else "session"
 
         # Apply the same time-crop the saved signal was prepared with
         i0 = int(prep.t_start * fs) if prep.t_start > 0 else 0
@@ -397,6 +402,7 @@ class SessionController:
 
         return {
             "fs":               fs,
+            "fs_source":        fs_source,
             "n_samples":        n_samples,
             "detected_ch":      detected_ch,
             "signal_raw":       sig_raw,
@@ -516,6 +522,7 @@ class SessionController:
         fs        = bundle["fs"]
         n_samples = bundle["n_samples"]
         self.app.signal.fs  = fs
+        self.app.signal.fs_source = bundle.get("fs_source")
 
         self.app.signal.raw = bundle["signal_raw"]
         # The channel the restored template belongs to (a later re-detection
@@ -717,6 +724,7 @@ class SessionController:
                 log.debug("restore on_filtering_toggle failed: %s", _exc, exc_info=True)
             self.restore_detection_widgets(fp, bundle.get("filter_keys") or ())
         self.apply_recording_fields(bundle.get("recording_fields"))
+        self.restore_fs_entry(fs)
 
         self.app._run_detection(thr)
         # Re-detection rebuilt the peaks from the full candidate set, which
@@ -764,6 +772,10 @@ class SessionController:
         legacy_note = f"  |  older session: {legacy}" if legacy else ""
         if (bundle.get("breathing") or {}).get("settings_unreadable"):
             legacy_note += "  |  Breathing settings not readable: defaults used"
+        if bundle.get("fs_source") == "session":
+            # First: the status line is narrow, and every value depends on it.
+            legacy_note = (f"  |  {fs} Hz is not in the file: check it "
+                           f"(Detect Peaks asks for it){legacy_note}")
         self.app._set_status(
             f"Session restored — {n_beats} beats  |  "
             f"{n_samples / fs:.0f} s recording  |  results ready{excl_note}{legacy_note}",
@@ -813,6 +825,19 @@ class SessionController:
         experiment_controller.after_open(
             self.app, (fields or {}).get("project_name") if isinstance(fields, dict) else None)
         unsaved.mark_saved(self.app)
+
+    def restore_fs_entry(self, fs: int) -> None:
+        """The Sampling rate field and its source for a restored session. A
+        rate never confirmed counts as not entered: Detect Peaks asks."""
+        ctrl = getattr(self.app, "signal_ctrl", None)
+        if ctrl is None:
+            return
+        if self.app.signal.fs_source == "file":
+            ctrl.apply_detected_fs(fs)
+            return
+        ctrl._set_fs_entry(str(int(fs)))
+        self.app._fs_autofill = str(int(fs)) if self.app.signal.fs_source == "session" else None
+        ctrl.show_fs_source()
 
     def restore_window_ticks(self, bundle: dict) -> None:
         """The metric ticks of Epochs and Sliding as saved, so the next Compute
@@ -898,6 +923,7 @@ class SessionController:
         state: dict = {
             "saved_at":        datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "fs":              int(self.app.signal.fs),
+            "fs_source":       getattr(self.app.signal, "fs_source", None),
             "threshold":       float(self.app.detection.thresh_amp),
             # The actual slider fraction, saved separately from the derived
             # amplitude above (see restore_session_worker's thresh_frac

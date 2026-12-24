@@ -44,6 +44,10 @@ class SignalState:
     gaps: Optional[np.ndarray] = None
     time: Optional[np.ndarray] = None
     fs: int = MouseECG.FS_DEFAULT
+    # Where fs comes from: "file", "entered" (by hand, the file has none),
+    # "session" (a session saved before this was recorded: never confirmed).
+    # None = nothing loaded.
+    fs_source: Optional[str] = None
     peak_distance_ms: float = MouseECG.PEAK_DISTANCE_MS
     # Raw-only load state -- file just opened, no filtering/detection run yet.
     # True right after _load_raw_only(); cleared once Preview Detection runs.

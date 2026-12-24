@@ -41,6 +41,7 @@ from ecg.io.subject_name import (
 from ecg.ui import unsaved
 from ecg.ui.app_async import recording_changed
 from ecg.ui.channel_dialog import ECG_LIKE_SCORE
+from ecg.ui.fs_dialog import SamplingRateDialog, parse_rate
 from ecg.ui.session_controller import pending_template_info_text
 from ecg.ui.theme import BLUE, GREEN, LIGHT, MUTED, ORANGE, RED, nk
 from ecg.ui.tab_keys import TAB_DETECTION
@@ -555,7 +556,7 @@ class SignalController:
         if self.needs_channel_choice():
             self.choose_channel(lambda _ch: self.load_raw_only())
             return
-        params = self.app._snapshot_params()
+        params = dict(self.app._snapshot_params(), fs_entered=self.entered_fs())
         # The recording this load is for: a result landing on another one
         # is dropped (see recording_changed).
         gen = getattr(self.app, "_generation", 0)
@@ -583,7 +584,9 @@ class SignalController:
         sig, detected_ch, _, detected_fs = load_mat_signal(
             self.app.signal.filepath, params["channel"])
 
-        fs = int(detected_fs) if detected_fs is not None else params["fs"]
+        fs = int(detected_fs) if detected_fs is not None else params.get("fs_entered")
+        if fs is None:
+            return {"needs_fs": len(sig), "detected_ch": detected_ch}
 
         t0 = params["t_start"]
         t1 = params["t_end"]
@@ -643,11 +646,15 @@ class SignalController:
         """
         if gen is not None and recording_changed(self.app, gen, "Load"):
             return
+        if bundle.get("needs_fs"):
+            self.ask_fs(bundle, self.load_raw_only)
+            return
         fs        = bundle["fs"]
         sig_raw   = bundle["signal_raw"]
         n_samples = len(sig_raw)
 
         self.app.signal.fs               = fs
+        self.app.signal.fs_source = "file" if bundle["fs_from_file"] else "entered"
         self.app.signal.raw       = sig_raw
         self.app.signal.raw_norm  = bundle["signal_raw_norm"]
         self.app.signal.gaps      = bundle.get("gaps")
@@ -704,13 +711,7 @@ class SignalController:
         if bundle["fs_from_file"]:
             self.apply_detected_fs(bundle["detected_fs"])
         else:
-            try:
-                self.app.lbl_fs_source.configure(
-                    text="Tip: fs not found in file — set manually above",
-                    text_color=ORANGE)
-            except Exception as e:
-                log.debug("lbl_fs_source configure failed: %s", e)
-            self._auto_open_signal_section()
+            self.show_fs_source()
 
         if self.app.lbl_npeaks is not None:
             self.app.lbl_npeaks.configure(  # type: ignore[union-attr]
@@ -783,7 +784,7 @@ class SignalController:
             self.choose_channel(lambda _ch: self.preview(then_analyze))
             return
         # Snapshot widget values on the main thread before spawning background work.
-        params = self.app._snapshot_params()
+        params = dict(self.app._snapshot_params(), fs_entered=self.entered_fs())
         # The recording this detection is for: a result landing on another
         # one is dropped (see recording_changed).
         gen = getattr(self.app, "_generation", 0)
@@ -814,11 +815,11 @@ class SignalController:
         sig, detected_ch, _, detected_fs = load_mat_signal(
             self.app.signal.filepath, params["channel"])
 
-        # Determine effective fs
-        if detected_fs is not None:
-            fs = int(detected_fs)
-        else:
-            fs = params["fs"]
+        # The file's rate, else the one entered for this file; never a default.
+        fs = int(detected_fs) if detected_fs is not None else params.get("fs_entered")
+        if fs is None:
+            return {"needs_fs": len(sig), "detected_ch": detected_ch}
+        params = dict(params, fs=fs)     # what prepare_params records
 
         # Estimation automatique min_rr supprimée.
 
@@ -883,25 +884,69 @@ class SignalController:
             "recommended_min_rr_ms": None,
         }
 
-    def _auto_open_signal_section(self) -> None:
-        """Open the Recording sheet the first time fs auto-detect fails --
-        it is closed by default, so the "fs not found" warning (and the fix:
-        set it manually right there) was otherwise invisible.
-        """
-        if getattr(self.app, "_signal_section_auto_opened", False):
+    # ── The rate of a file that does not give it ─────────────────────────
+
+    def _set_fs_entry(self, text: str) -> None:
+        ent = getattr(self.app, "ent_fs", None)
+        if ent is None:
             return
-        self.app._signal_section_auto_opened = True
-        open_sheet = getattr(self.app, "_open_recording_sheet", None)
-        if open_sheet is not None:
-            open_sheet()
+        try:
+            ent.delete(0, "end")
+            ent.insert(0, text)
+        except Exception as exc:
+            log.debug("ent_fs update failed: %s", exc, exc_info=True)
+
+    def entered_fs(self) -> "Optional[int]":
+        """The rate the user gave for the open file, None when there is none:
+        field empty or not a rate, or holding what the app wrote there itself
+        (another channel's rate, an old session's: app._fs_autofill)."""
+        ent = getattr(self.app, "ent_fs", None)
+        text = ent.get().strip() if ent is not None else ""
+        if text == getattr(self.app, "_fs_autofill", None):
+            return None
+        return parse_rate(text)
+
+    def ask_fs(self, bundle: dict, retry: "Callable[[], None]") -> None:
+        """Main thread: the file gives no rate and none was entered. Nothing
+        is loaded until the user gives it; *retry* then runs."""
+        path = self.app.signal.filepath
+        name = os.path.basename(path or "")
+        self.app._set_status(f"{name}: sampling rate not in the file — enter it to go on", ORANGE)
+
+        def _rate(fs: int) -> None:
+            if self.app.signal.filepath != path:
+                return
+            self.app._fs_autofill = None
+            self._set_fs_entry(str(fs))
+            retry()
+
+        def _cancel() -> None:
+            if self.app.signal.filepath != path:
+                return
+            self.app.ui.running_modules.clear()
+            self.app._set_status(
+                f"No sampling rate for {name}: nothing computed — click Detect Peaks "
+                "to enter it", ORANGE)
+
+        SamplingRateDialog(self.app, name, bundle.get("detected_ch") or "",
+                           bundle["needs_fs"], on_rate=_rate, on_cancel=_cancel)
+
+    def show_fs_source(self) -> None:
+        """Under the Sampling rate field: where a rate not read from the file
+        comes from."""
+        source = self.app.signal.fs_source
+        try:
+            self.app.lbl_fs_source.configure(
+                text=("From an older session, not in the file — check it"
+                      if source == "session" else "Entered by hand (not in the file)"),
+                text_color=ORANGE if source == "session" else MUTED)
+        except Exception as exc:
+            log.debug("lbl_fs_source configure failed: %s", exc)
 
     def apply_detected_fs(self, fs: float) -> None:
         """Update the fs entry and source label on the main thread."""
-        try:
-            self.app.ent_fs.delete(0, "end")
-            self.app.ent_fs.insert(0, str(int(fs)))
-        except Exception as _exc:
-            log.debug("ent_fs update failed: %s", _exc, exc_info=True)
+        self._set_fs_entry(str(int(fs)))
+        self.app._fs_autofill = str(int(fs))
         self.app.lbl_fs_source.configure(
             text=f"✓ Auto-detected from file: {int(fs)} Hz",
             text_color=GREEN)
@@ -920,12 +965,16 @@ class SignalController:
         """
         if gen is not None and recording_changed(self.app, gen, "Detect Peaks"):
             return
+        if bundle.get("needs_fs"):
+            self.ask_fs(bundle, lambda: self.preview(then_analyze))
+            return
         fs        = bundle["fs"]
         sig_raw   = bundle["signal_raw"]
         n_samples = len(sig_raw)
 
         # ── Atomic state update (main thread) ────────────────────────────────
         self.app.signal.fs              = fs
+        self.app.signal.fs_source = "file" if bundle["fs_from_file"] else "entered"
         self.app.signal.raw      = sig_raw
         self.app.signal.raw_norm = bundle["signal_raw_norm"]
         self.app.signal.gaps     = bundle.get("gaps")
@@ -1044,13 +1093,7 @@ class SignalController:
         if bundle["fs_from_file"]:
             self.apply_detected_fs(bundle["detected_fs"])
         else:
-            try:
-                self.app.lbl_fs_source.configure(
-                    text="Tip: fs not found in file — set manually above",
-                    text_color=ORANGE)
-            except Exception as e:
-                log.debug("lbl_fs_source configure failed: %s", e)
-            self._auto_open_signal_section()
+            self.show_fs_source()
 
         # Update peak count label and quality score
         n = len(self.app.detection.rpeaks_ok)  # type: ignore[union-attr]
@@ -1358,7 +1401,12 @@ class SignalController:
         # Full reset before loading a new file so the app looks exactly like
         # it did at startup — no stale results, plots, or arrhythmia cards
         # from the previous recording.
+        # Another channel of the same file: the rate given for it stays.
+        kept_fs = (self.entered_fs() if path == self.app.signal.filepath
+                   and self.app.signal.fs_source == "entered" else None)
         self.reset_for_new_file()
+        if kept_fs is not None:
+            self._set_fs_entry(str(kept_fs))
         self.app.signal.filepath = path
         self._channel_chosen_for = path if channel else None
         if channel:
@@ -1460,8 +1508,10 @@ class SignalController:
 
         Called every time a new file is opened so there is zero carry-over
         from the previous recording.  Sidebar *parameter* widgets (channel,
-        fs, thresholds, filters) are intentionally kept — users typically
+        thresholds, filters) are intentionally kept — users typically
         want the same settings for consecutive recordings from the same rig.
+        The sampling rate is not a setting but a property of the file: it is
+        cleared, and read from the next file or asked.
 
         IMPORTANT: must NOT call _init_state() — that method also zeroes out
         all widget-reference attributes (ent_channel, ent_fs, …) which are
@@ -1475,7 +1525,11 @@ class SignalController:
         self.app.signal.raw_norm      = None
         self.app.signal.filtered           = None
         self.app.signal.time                 = None
-        # _fs intentionally kept (same rig)
+        self.app.signal.fs_source            = None
+        self.app._fs_autofill                = None
+        self._set_fs_entry("")
+        if getattr(self.app, "lbl_fs_source", None) is not None:
+            self.app.lbl_fs_source.configure(text="")
         self.app.detection.rpeaks_ok            = None
         self.app.detection.rpeaks_rej           = None
         self.app.detection.all_candidates            = None
