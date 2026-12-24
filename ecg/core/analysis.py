@@ -545,6 +545,8 @@ def hf_limit_text(results: "Optional[dict]", hf_band: "Optional[tuple]" = None,
         if fd is None or fd.empty:
             return ""
         hr_bpm = attrs.get("mean_hr_bpm") or (r.get("hr") or {}).get("mean")
+    if hf_band is None and hrv_freq_is_legacy(r):
+        return ""               # an older table does not say its bands
     if hf_band is None:
         hf_band = (attrs.get("bands") or [MouseECG.VLF, MouseECG.LF, MouseECG.HF])[2]
     lo, hi = float(hf_band[0]), float(hf_band[1])

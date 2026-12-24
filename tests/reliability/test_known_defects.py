@@ -69,6 +69,9 @@ def test_c6_hf_past_half_the_heart_rate_is_said():
     assert fd["HRV_LF"].iloc[0] > 10 * fd["HRV_HF"].iloc[0]
     assert "up to 2.00 Hz only" in hf_limit_text({"hrv_freq": fd})
     assert "not measurable" in hf_limit_text(None, (1.5, 5.0), 170.0)
+    old = fd.copy()
+    old.attrs = {}                                           # an older session's table
+    assert hf_limit_text({"hrv_freq": old, "hr": {"mean": 240.0}}) == ""
     assert hf_limit_text(None, (1.5, 5.0), 620.0) == ""      # the whole band fits
 
 
