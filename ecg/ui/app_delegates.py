@@ -337,9 +337,10 @@ class DelegatesMixin:
             lines = ["Processing", f"•  Band-pass: {lp:g}–{hp:g} Hz"]
             if self.sw_notch is not None and bool(self.sw_notch.get()):
                 lines.append("•  Notch: 50 Hz")
-            clean_val = self.cb_clean.get() if self.cb_clean is not None else "neurokit"
-            clean_label = self._CLEAN_METHOD_LABELS.get(clean_val, clean_val.title())
-            lines.append(f"•  {clean_label} cleaning")
+            clean_val = self.cb_clean.get() if self.cb_clean is not None else "none"
+            if clean_val != "none":
+                clean_label = self._CLEAN_METHOD_LABELS.get(clean_val, clean_val.title())
+                lines.append(f"•  {clean_label} cleaning (human ECG)")
         self.lbl_filter_summary.configure(text="\n".join(lines))
         # The detection bar's Filters chip says the same in one line.
         self._refresh_filters_chip()

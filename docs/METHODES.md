@@ -47,6 +47,9 @@ expérimentales de votre étude.
   canal et de la fréquence d'échantillonnage.
 - **Filtrage** — passe-bande, filtre coupe-bande, suppression de la dérive
   de ligne de base, avec un aperçu live avant/après filtrage.
+  Désactivé par défaut. *Signal cleaning* (`ecg_clean` de NeuroKit2) vaut *none* par
+  défaut : ses méthodes sont faites pour l'ECG humain. Celle de *neurokit* ajoute une moyenne
+  mobile de 20 ms, plus longue qu'un QRS de souris, qui déplace les pics entre deux ondes.
 - **Détection des pics R** — cinq méthodes interchangeables (automatique via
   NeuroKit2, Savitzky-Golay + dérivée, transformée en ondelettes continue,
   enveloppe maximale, et un détecteur par ML classique entraînable sur vos

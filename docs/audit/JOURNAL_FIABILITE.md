@@ -223,3 +223,86 @@ Les combinaisons absentes du tableau n'ont aucun pic retiré.
 - **Fichiers sans canal STIM (.mat) :** la règle ne peut rien faire, et l'app le dit.
 
 Tests : `tests/core/test_stim_artifacts.py`.
+
+## C2 : Filtering ON déplace les pics (2026-12-24)
+
+**Cause :** après le passe-bande, le signal passait par `ecg_clean` de NeuroKit, fait pour l'ECG humain. Sa
+méthode par défaut lisse sur 20 ms, plus qu'un QRS de souris (~10 ms) : les pics passent d'une onde à l'autre
+et le vote de polarité peut retourner le tracé. Les quatre autres méthodes, essayées avec Auto sur les 5
+premières minutes de 12 fichiers, dégradent aussi RMSSD sur une partie d'entre eux.
+
+**Correction, choisie par Tom :** *Signal cleaning* vaut *none* par défaut ; les cinq méthodes restent au
+choix, signalées comme faites pour l'humain. Filtering OFF ne change pas. Une session détectée avec Filtering
+ON garde le nettoyage qu'elle a utilisé.
+
+Enregistrements entiers, C3 comprise. « OFF » sert de comparaison, pas de vérité. « Écartés » : intervalles de
+battements manqués, Filtering ON avant → après.
+
+| Fichier | Méthode | Pics OFF | Pics ON | Écartés | FC OFF | FC ON | RMSSD OFF | RMSSD ON |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 15 - STIM OPTO DMX | Auto | 11196 | 11315 → 11196 | 0 → 0 | 424 | 427 → 424 | 2,58 | 10,02 → 2,45 |
+| 15 - STIM OPTO DMX | SG | 11117 | 10809 → 11196 | 361 → 0 | 424 | 424 → 424 | 2,50 | 4,04 → 2,51 |
+| 15 - STIM OPTO DMX | Wavelet | 11196 | 11195 → 11196 | 1 → 0 | 424 | 424 → 424 | 2,46 | 2,82 → 2,47 |
+| 15 - STIM OPTO DMX | Envelope | 11194 | 11055 → 11162 | 139 → 34 | 424 | 424 → 423 | 2,55 | 3,89 → 2,46 |
+| 15 - STIM OPTO NA | Auto | 23867 | 23922 → 23875 | 15 → 12 | 425 | 426 → 425 | 9,58 | 41,45 → 9,74 |
+| 15 - STIM OPTO NA | SG | 23384 | 21297 → 23776 | 1087 → 10 | 424 | 406 → 424 | 72,89 | 128,23 → 9,33 |
+| 15 - STIM OPTO NA | Wavelet | 23791 | 23627 → 23802 | 28 → 13 | 424 | 422 → 424 | 9,91 | 34,46 → 9,69 |
+| 15 - STIM OPTO NA | Envelope | 23744 | 21899 → 23730 | 1667 → 91 | 424 | 422 → 424 | 9,97 | 49,15 → 10,22 |
+| 17 - NA | Auto | 14990 | 14995 → 14990 | 0 → 0 | 272 | 272 → 272 | 7,73 | 8,37 → 7,66 |
+| 17 - NA | SG | 14989 | 5758 → 14989 | 963 → 0 | 272 | 114 → 272 | 7,57 | 8303,22 → 7,57 |
+| 17 - NA | Wavelet | 14990 | 14922 → 14989 | 3 → 0 | 272 | 271 → 272 | 7,68 | 23,50 → 7,57 |
+| 17 - NA | Envelope | 14990 | 14838 → 14972 | 140 → 17 | 272 | 272 → 272 | 7,77 | 11,51 → 9,62 |
+| 1935F | Auto | 26930 | 26968 → 26920 | 0 → 0 | 287 | 288 → 287 | 5,71 | 8,07 → 5,33 |
+| 1935F | SG | 26915 | 10217 → 26911 | 1712 → 1 | 287 | 121 → 287 | 4,56 | 747,51 → 5,17 |
+| 1935F | Wavelet | 26927 | 26908 → 26912 | 11 → 1 | 287 | 287 → 287 | 5,56 | 8,42 → 4,84 |
+| 1935F | Envelope | 26925 | 26860 → 26910 | 103 → 10 | 287 | 288 → 287 | 5,71 | 7,93 → 5,33 |
+| 2343M | Auto | 26156 | 26179 → 26149 | 0 → 0 | 278 | 278 → 278 | 4,80 | 8,90 → 3,91 |
+| 2343M | SG | 26122 | 18920 → 26149 | 4116 → 0 | 278 | 253 → 278 | 5,82 | 138,50 → 3,91 |
+| 2343M | Wavelet | 26154 | 22714 → 26149 | 2893 → 0 | 278 | 277 → 278 | 4,60 | 29,12 → 3,91 |
+| 2343M | Envelope | 26136 | 25095 → 26133 | 1013 → 16 | 278 | 278 → 278 | 4,80 | 11,79 → 3,91 |
+| 2347F | Auto | 36601 | 36228 → 36601 | 3 → 0 | 385 | 381 → 385 | 1,69 | 25,01 → 1,68 |
+| 2347F | SG | 36588 | 30987 → 36601 | 1856 → 0 | 385 | 352 → 385 | 1,69 | 88,94 → 1,68 |
+| 2347F | Wavelet | 36601 | 35692 → 36601 | 688 → 0 | 385 | 389 → 385 | 1,69 | 13,32 → 1,68 |
+| 2347F | Envelope | 36586 | 23640 → 36582 | 172 → 19 | 385 | 250 → 385 | 1,69 | 347,45 → 1,68 |
+| 246-Stim Opto CeA | Auto | 23683 | 23926 → 23683 | 0 → 0 | 373 | 377 → 373 | 4,19 | 14,78 → 3,86 |
+| 246-Stim Opto CeA | SG | 23672 | 78 → 23677 | 12 → 0 | 373 | 1 → 373 | 3,50 | 194160,72 → 3,74 |
+| 246-Stim Opto CeA | Wavelet | 23677 | 23670 → 23679 | 5 → 0 | 373 | 373 → 373 | 4,23 | 8,98 → 3,71 |
+| 246-Stim Opto CeA | Envelope | 23665 | 21903 → 23609 | 1642 → 70 | 373 | 373 → 373 | 4,16 | 9,54 → 3,94 |
+| BNST - 208 | Auto | 26810 | 27379 → 26810 | 3 → 0 | 422 | 431 → 422 | 1,81 | 18,27 → 1,49 |
+| BNST - 208 | SG | 26809 | 24618 → 26810 | 1721 → 0 | 422 | 417 → 422 | 1,75 | 25,21 → 1,50 |
+| BNST - 208 | Wavelet | 26810 | 26668 → 26810 | 68 → 0 | 422 | 421 → 422 | 1,74 | 10,62 → 1,49 |
+| BNST - 208 | Envelope | 26806 | 26242 → 26797 | 723 → 13 | 422 | 425 → 422 | 1,81 | 20,13 → 1,49 |
+| Data 2 | Auto | 29119 | 24969 → 29087 | 511 → 2 | 485 | 424 → 484 | 3,74 | 75,64 → 3,25 |
+| Data 2 | SG | 29046 | 18363 → 22027 | 795 → 4383 | 484 | 319 → 463 | 2,11 | 164,13 → 61,03 |
+| Data 2 | Wavelet | 29084 | 19268 → 29079 | 520 → 2 | 484 | 329 → 484 | 2,69 | 153,78 → 2,14 |
+| Data 2 | Envelope | 29103 | 22091 → 29064 | 428 → 25 | 485 | 374 → 484 | 3,88 | 111,95 → 3,25 |
+| Stim BNST - 1148 F | Auto | 28971 | 28966 → 28968 | 0 → 1 | 476 | 476 → 476 | 2,18 | 7,36 → 1,48 |
+| Stim BNST - 1148 F | SG | 28961 | 23801 → 28968 | 2413 → 0 | 476 | 455 → 476 | 7,27 | 71,81 → 1,36 |
+| Stim BNST - 1148 F | Wavelet | 28968 | 28792 → 28968 | 137 → 1 | 476 | 476 → 476 | 1,91 | 4,78 → 1,58 |
+| Stim BNST - 1148 F | Envelope | 28956 | 28715 → 28950 | 137 → 19 | 476 | 474 → 476 | 2,07 | 12,74 → 1,48 |
+| Stim BNST - 1150 F | Auto | 31708 | 31709 → 31708 | 0 → 0 | 518 | 518 → 518 | 1,62 | 10,02 → 1,14 |
+| Stim BNST - 1150 F | SG | 15772 | 24517 → 31708 | 4914 → 0 | 298 | 498 → 518 | 231,09 | 51,02 → 1,08 |
+| Stim BNST - 1150 F | Wavelet | 31708 | 31702 → 31708 | 3 → 0 | 518 | 518 → 518 | 1,62 | 10,00 → 1,14 |
+| Stim BNST - 1150 F | Envelope | 31705 | 31606 → 31701 | 96 → 7 | 518 | 518 → 518 | 1,62 | 10,20 → 1,14 |
+| Stim CeA - 1722M | Auto | 14309 | 14328 → 14284 | 0 → 0 | 234 | 234 → 234 | 8,07 | 10,70 → 4,51 |
+| Stim CeA - 1722M | SG | 14309 | 13481 → 14299 | 695 → 0 | 234 | 233 → 234 | 6,28 | 17,46 → 6,80 |
+| Stim CeA - 1722M | Wavelet | 14307 | 13623 → 14283 | 609 → 0 | 234 | 233 → 234 | 8,15 | 13,87 → 4,24 |
+| Stim CeA - 1722M | Envelope | 14297 | 14249 → 14282 | 76 → 2 | 234 | 234 → 234 | 8,08 | 10,57 → 4,51 |
+| Stim CeA - 1727F | Auto | 26817 | 26804 → 26803 | 0 → 0 | 439 | 439 → 439 | 2,83 | 3,59 → 1,07 |
+| Stim CeA - 1727F | SG | 26801 | 19967 → 26803 | 2993 → 0 | 439 | 390 → 439 | 1,55 | 122,57 → 1,07 |
+| Stim CeA - 1727F | Wavelet | 26803 | 26785 → 26803 | 9 → 0 | 439 | 439 → 439 | 1,30 | 5,01 → 1,07 |
+| Stim CeA - 1727F | Envelope | 26801 | 25024 → 26790 | 651 → 13 | 439 | 421 → 439 | 1,86 | 45,84 → 1,07 |
+| Tom L - 298M - Agoniste VIP CeA - 241126 | Auto | 31181 | 31633 → 31050 | 32 → 0 | 406 | 412 → 404 | 8,16 | 22,12 → 1,33 |
+| Tom L - 298M - Agoniste VIP CeA - 241126 | SG | 31048 | 25856 → 31045 | 2511 → 5 | 404 | 376 → 404 | 1,39 | 69,25 → 7,84 |
+| Tom L - 298M - Agoniste VIP CeA - 241126 | Wavelet | 31111 | 29787 → 31050 | 188 → 0 | 405 | 391 → 404 | 5,18 | 44,28 → 1,33 |
+| Tom L - 298M - Agoniste VIP CeA - 241126 | Envelope | 31126 | 31105 → 31019 | 329 → 31 | 406 | 410 → 404 | 7,62 | 24,17 → 1,33 |
+
+**Reste à voir :**
+- SG avec Filtering ON perd encore un quart des battements de Data 2, et son RMSSD sur 298M est plus haut
+  qu'avec Filtering OFF (7,84 contre 1,39 ms). C'est à revoir avec C5.
+- Les pics avec Filtering ON sont décalés de façon constante, jusqu'à 4 ms selon le fichier (premières 10 min,
+  Auto) ; un décalage constant ne change pas les intervalles RR.
+- La borne basse du passe-bande reste relevée à 1 % de Nyquist (10 Hz à 2 kHz). La rétablir à 1 Hz n'a
+  presque rien changé (Auto, 10 min, 14 fichiers) : non modifiée.
+
+Tests : `tests/core/test_filtering_cleaning.py`, `test_c2_filtering_keeps_the_peaks_on_the_r`.

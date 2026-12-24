@@ -287,6 +287,16 @@ def _max_rr_from(v: Any) -> float:
     return f if f > 0 and f == f else MouseECG.HRV_RR_MAX_DEFAULT_MS
 
 
+def _clean_method_from(d: dict) -> str:
+    """The stored cleaning. "neurokit" stored with Filtering off is the old
+    default, never applied: it does not come back when Filtering is turned
+    on. Stored with Filtering on (or missing there: older still), it is what
+    the peaks were detected with."""
+    stored = str(d.get("clean_method", "neurokit"))
+    unused = bool(d.get("no_filter", True))
+    return "none" if unused and stored == "neurokit" else stored
+
+
 @dataclasses.dataclass
 class FilterParams:
     """Canonical schema for all parameters that _prepare_signal consumes.
@@ -308,7 +318,10 @@ class FilterParams:
     lp:           float = MouseECG.BP_LO_HZ
     hp:           float = MouseECG.BP_HI_HZ
     notch_filter: bool  = False   # OFF by default — use no-filter mode
-    clean_method: str   = "neurokit"
+    # "none", or a NeuroKit2 ecg_clean method. Those are made for human ECG
+    # ("neurokit": a 20 ms moving average, longer than a mouse QRS) and put
+    # the peaks of Filtering ON on other waves.
+    clean_method: str   = "none"
     no_filter:    bool  = True
     min_rr_ms:        float = MouseECG.MIN_RR_MS
     # Upper RR bound for HRV: intervals longer than this are excluded (not
@@ -367,7 +380,7 @@ class FilterParams:
             lp           = float(d.get("lp",            MouseECG.BP_LO_HZ)),
             hp           = float(d.get("hp",            MouseECG.BP_HI_HZ)),
             notch_filter = bool( notch_val),
-            clean_method = str(  d.get("clean_method",  "neurokit")),
+            clean_method = _clean_method_from(d),
             no_filter    = bool( d.get("no_filter",     True)),
             min_rr_ms        = float(d.get("min_rr_ms",         MouseECG.MIN_RR_MS)),
             max_rr_ms        = _max_rr_from(d.get("max_rr_ms")),

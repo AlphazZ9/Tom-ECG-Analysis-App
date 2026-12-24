@@ -1594,7 +1594,7 @@ class SessionController:
         try:
             s["cb_clean"] = self.app.cb_clean.get()  # type: ignore[union-attr]
         except Exception:
-            s["cb_clean"] = "neurokit"
+            s["cb_clean"] = "none"
         try:
             s["cb_det_method"] = self.app.cb_det_method.get() if self.app.cb_det_method is not None else "SG + Derivative"
         except Exception:
@@ -1670,7 +1670,7 @@ class SessionController:
         except Exception as _exc:
             log.debug("restore sl_thr failed: %s", _exc, exc_info=True)
         try:
-            self.app.cb_clean.set(s.get("cb_clean", "neurokit"))  # type: ignore[union-attr]
+            self.app.cb_clean.set(s.get("cb_clean", "none"))  # type: ignore[union-attr]
         except Exception as _exc:
             log.debug("restore cb_clean failed: %s", _exc, exc_info=True)
         # Resync FILTER SETTINGS greying + the "Processing" summary now that
