@@ -169,6 +169,15 @@ and *Intervals* are Morphology & Intervals, *Abnormal Events* is Events.
   same spectrum as before. The *spanning removed beats* count (Excel and
   Prism column names kept for compatibility) includes the intervals of
   noisy regions and those of missed beats.
+- **Stimulation artifacts** (option *Remove stimulation artifacts*, off by
+  default). A detected peak is dropped when it is within 1.5 ms of a pulse of a
+  STIM channel of the Spike2 file **and** its surroundings (± 12 ms, the ± 2 ms
+  of the spike left out) correlate under 0.7 with the median beat taken away
+  from the pulses. Both conditions are needed: a premature beat does not fall on
+  a pulse, and a beat under a pulse keeps its QRS. If the detector had taken the
+  spike in place of the R wave, the double interval that remains is treated as
+  that of a missed beat. Not applied with Filtering on: the filters spread the
+  spikes over the neighbouring beats, and real beats were then removed.
 - **Beats the detection missed**: an RR interval that holds one is excluded
   from heart rate and every HRV metric, and is not bridged. It is recognised
   with the two criteria *Review artifacts* already used to propose adding a

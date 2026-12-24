@@ -111,6 +111,11 @@ jobs:
         if: runner.os == 'Windows'
         run: python -m pytest -q -p no:cacheprovider -rf
 
+      # The same on the macOS runner, whose screen is 1024 x 768 too.
+      - name: Screen size (macOS)
+        if: runner.os == 'macOS'
+        run: python .github/scripts/macos_screen.py
+
       # Verbose: each test's name is printed before it runs. Thread method:
       # a test blocked inside Tk's C code (root.update() never returning)
       # cannot be interrupted by the signal method, and the job was cancelled

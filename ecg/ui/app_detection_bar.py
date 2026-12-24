@@ -293,6 +293,11 @@ class DetectionBarMixin:
         self.sw_filter_preview.configure(command=self._on_filter_preview_toggle)
         hint(right, "Overlays the filtered signal on the visible window, using the "
                     "settings on the left — no need to click Detect Peaks.")
+        self.sw_stim_artifacts = self._switch(right, "Remove stimulation artifacts", fpx,
+                                              default_on=False)
+        self.sw_stim_artifacts.configure(command=self._refresh_filters_chip)
+        hint(right, "Drops the peaks on a pulse of the file's STIM channels that do not "
+                    "look like a beat. Applied by Detect Peaks, with Filtering off only.")
         # Savitzky-Golay options: shown with Method = SG + Derivative only
         # (on_det_method_change); the holder keeps their place in the column.
         sg_holder = ctk.CTkFrame(right, fg_color="transparent")
@@ -313,7 +318,8 @@ class DetectionBarMixin:
 
     def _refresh_filters_chip(self: ECGApp) -> None:
         """'Filters: off' or what is applied ('Filters: 1–150 Hz · notch'),
-        plus an inverted polarity: both change what is analysed. Called with
+        plus an inverted polarity and the stimulation artifacts
+        removed: all change what is analysed. Called with
         every refresh of the Processing summary."""
         chip = getattr(self, "btn_filters_chip", None)
         if chip is None or self.sw_filtering is None:
@@ -327,6 +333,9 @@ class DetectionBarMixin:
                 parts.append("notch")
         if self.sw_invert_signal is not None and bool(self.sw_invert_signal.get()):
             parts.append("inverted")
+        if self.sw_stim_artifacts is not None and bool(self.sw_stim_artifacts.get()) \
+                and not bool(self.sw_filtering.get()):      # not applied to a filtered trace
+            parts.append("stim artifacts removed")
         text = "Filters: " + (" · ".join(parts) if parts else "off")
         on = bool(parts)
         if chip.cget("text") != text:

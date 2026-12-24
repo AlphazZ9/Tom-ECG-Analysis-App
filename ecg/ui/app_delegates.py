@@ -115,6 +115,7 @@ class DelegatesMixin:
         params:      dict,
         progress_cb: "Optional[Callable[[int, str], None]]" = None,
         gaps:        "Optional[np.ndarray]" = None,
+        markers:     "Optional[dict]" = None,
     ) -> dict:
         """Pure computation — no access to *self*, no Tkinter calls.
 
@@ -126,7 +127,8 @@ class DelegatesMixin:
         * Background workers call this method and return the bundle.
         * Only the main thread writes instance variables.
         """
-        return self.signal_ctrl.compute_preview_bundle(sig_raw, fs, params, progress_cb, gaps=gaps)
+        return self.signal_ctrl.compute_preview_bundle(sig_raw, fs, params, progress_cb, gaps=gaps,
+                                                       markers=markers)
 
     def _prepare_signal(
         self: ECGApp,
