@@ -101,7 +101,8 @@ pic : mettez l'application à jour. Plus de détails dans le
 ## Aucun pic, ou beaucoup trop
 
 - Vérifiez la fréquence d'échantillonnage affichée avec le nom du canal dans
-  l'en-tête (elle est modifiable) : une fréquence fausse décale toutes les
+  l'en-tête (elle est demandée si le fichier ne la donne pas, et se corrige
+  alors dans la fiche Recording) : une fréquence fausse décale toutes les
   fenêtres utilisées par la détection.
 - Les cœurs lents (sous ~450 bpm : anesthésie profonde, bradycardie) sont
   détectés de façon fiable depuis la correction listée dans le

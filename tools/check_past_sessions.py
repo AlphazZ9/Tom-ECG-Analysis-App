@@ -74,7 +74,8 @@ def check_session(path: Path, recording: str, index: "dict[str, list[str]]") -> 
         else:
             if found is None:
                 fs_file = "absente"
-                reasons.append("fs absente du fichier : elle vient du champ de saisie")
+                if state.get("fs_source") != "entered":     # else confirmed by the user
+                    reasons.append("fs absente du fichier : elle vient du champ de saisie")
             else:
                 fs_file = f"{found:g}"
                 if fs is None or abs(float(found) - float(fs)) > 1:

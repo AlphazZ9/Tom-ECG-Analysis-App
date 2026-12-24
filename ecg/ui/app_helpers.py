@@ -111,7 +111,6 @@ class HelpersMixin:
 
         _fields: list[tuple[str, str]] = [
             ("ent_channel", fp.channel),
-            ("ent_fs",      str(fp.fs)),
             ("ent_t_start", str(fp.t_start)),
             ("ent_t_end",   str(fp.t_end)),
             ("ent_lp",      str(fp.lp)),

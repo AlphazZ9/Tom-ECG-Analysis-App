@@ -27,7 +27,7 @@ from ecg.io.export import ExcelExporter, PrismExporter, autonomic_pdf_line
 from ecg.core.analysis import (
     rr_bounds_text,
     analysis_window_rows, analysis_window_span, artifact_correction_text,
-    signal_crop_text,
+    fs_source_text, signal_crop_text,
     ensemble_disclosure, ensemble_short_text,
     hrv_freq_is_legacy, hrv_freq_withheld_reason, interval_definitions_text,
     intervals_use_legacy_definitions, mean_hr_bpm, qtc_rr_text,
@@ -87,6 +87,7 @@ def pdf_provenance_text(
     artifact_report: "Optional[dict]" = None,
     filter_text:     "Optional[str]" = None,
     signal_crop:     "Optional[dict]" = None,
+    fs_source:       "Optional[str]" = None,
 ) -> str:
     """PDF report footer line stating the load-time signal crop (when
     recorded -- every time is relative to its start), the analysis window,
@@ -94,6 +95,9 @@ def pdf_provenance_text(
     beat), the filters and the artifact correction -- same values as the
     text report's PROVENANCE block and the Excel Cover sheet."""
     rows: "list[tuple[str, str]]" = []
+    rate_text = fs_source_text(fs_source)
+    if rate_text:
+        rows.append(("Sampling rate source", rate_text))
     crop_text = signal_crop_text(signal_crop)
     if crop_text:
         rows.append(("Signal crop", crop_text))
@@ -375,7 +379,7 @@ class ExportController:
             filter_text=self.filter_text(), window=self.hrv_window(),
             signal_end_s=self.signal_end_s(), artifact_report=app.analysis.artifact_report,
             qtc_formula=app._qtc_formula(), asymmetry=results_asymmetry(r),
-            signal_crop=self.signal_crop(), lines=lines, included=data.included,
+            signal_crop=self.signal_crop(), fs_source=self.fs_source(), lines=lines, included=data.included,
             table=filter_table(self.metric_table(), data.included),
             autonomic_method=autonomic_method_text(getattr(res, "params", None)),
             events_baseline=(events_baseline_text(getattr(app.analysis, "arrhythmia_run", None))
@@ -437,6 +441,10 @@ class ExportController:
         """The load-time crop of the loaded signal (SignalState.crop; None
         when not recorded) for the exports' "Signal crop" row."""
         return getattr(self.app.signal, "crop", None)
+
+    def fs_source(self) -> "Optional[str]":
+        """Where the sampling rate comes from (SignalState.fs_source)."""
+        return getattr(self.app.signal, "fs_source", None)
 
     def filter_text(self) -> str:
         """The filters the current signal / peaks were computed with
@@ -623,6 +631,7 @@ class ExportController:
             artifact_report = app.analysis.artifact_report,
             filter_text  = self.filter_text(),
             signal_crop  = self.signal_crop(),
+            fs_source    = self.fs_source(),
         )
 
     def metric_table(self) -> MetricTable:
@@ -661,7 +670,8 @@ class ExportController:
         res, spwvd, ev_table, ev_params = data.autonomic
         if self.autonomic_only():
             wb = ExcelExporter.build_autonomic_workbook(
-                app.ent_subject.get(), app.signal.filepath, app.signal.fs, app.signal.time)
+                app.ent_subject.get(), app.signal.filepath, app.signal.fs, app.signal.time,
+                fs_source=self.fs_source())
         else:
             wb = self.build_excel_workbook()
         ExcelExporter.add_annotations_sheet(wb, app.analysis.annotations)
@@ -843,7 +853,7 @@ class ExportController:
         footer = "   |   ".join(t for t in (
             pdf_provenance_text(r, self.hrv_window(), self.signal_end_s(),
                                 app.analysis.artifact_report, self.filter_text(),
-                                self.signal_crop()),
+                                self.signal_crop(), self.fs_source()),
             pdf_interval_footer(ivl),
             f"Left out of this report: {data.left_out}" if data.left_out else "") if t)
         footer = (wrap_fig_text(footer, (0.96 - 0.06) * fig.get_figwidth(), 6.5)
@@ -1143,6 +1153,7 @@ class ExportController:
             artifact_report   = app.analysis.artifact_report,
             filter_text       = self.filter_text(),
             signal_crop       = self.signal_crop(),
+            fs_source         = self.fs_source(),
             left_out          = data.left_out,
             metrics           = filter_table(self.metric_table(), data.included),
         )

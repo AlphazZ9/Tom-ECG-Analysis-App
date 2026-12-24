@@ -1152,6 +1152,14 @@ def signal_crop_info(
     return {"t_start": t0, "t_end": end, "file_duration_s": dur}
 
 
+def fs_source_text(source: "Optional[str]") -> "Optional[str]":
+    """The 'Sampling rate source' provenance value (SignalState.fs_source);
+    None when the rate was read from the file (or its source is unknown)."""
+    return {"entered": "entered by hand (not in the file)",
+            "session": "from an older session, not in the file: to be checked",
+            }.get(source or "")
+
+
 def signal_crop_text(crop: "Optional[dict]") -> "Optional[str]":
     """The 'Signal crop' provenance value for *crop* (signal_crop_info), or
     None when it was not recorded. Every time in the reports (analysis
@@ -1197,8 +1205,10 @@ def analysis_provenance_rows(
     filter_text:     "Optional[str]" = None,
     qtc_formula:     "Optional[str]" = None,
     signal_crop:     "Optional[dict]" = None,
+    fs_source:       "Optional[str]" = None,
 ) -> "list[tuple[str, str]]":
     """(label, value) rows of everything needed to reproduce *results*:
+    where the sampling rate comes from when not from the file (*fs_source*),
     the load-time signal crop (when *signal_crop*, a signal_crop_info dict,
     is given -- every time is relative to its start), analysis window and
     analysed duration, filters (when *filter_text* is given), RR bounds and
@@ -1206,6 +1216,9 @@ def analysis_provenance_rows(
     interval definitions / wave template (``interval_disclosure_rows``)."""
     r = results or {}
     rows: "list[tuple[str, str]]" = []
+    rate_text = fs_source_text(fs_source)
+    if rate_text:
+        rows.append(("Sampling rate source", rate_text))
     crop_text = signal_crop_text(signal_crop)
     if crop_text:
         rows.append(("Signal crop", crop_text))

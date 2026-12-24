@@ -29,7 +29,7 @@ from ecg.core.detection import premature_summary_rows
 from ecg.core.analysis import (
     HR_RANGE_TEXT, LEGACY_SPECTRAL_TEXT, SPECTRAL_METHOD_TEXT, spectrum_segments_text,
     analysed_duration_s, analysis_provenance_rows, analysis_window_span,
-    hrv_freq_is_legacy, hrv_freq_withheld_reason,
+    fs_source_text, hrv_freq_is_legacy, hrv_freq_withheld_reason,
     interval_bins, interval_disclosure_rows, interval_sheet_frames,
     nonlinear_subset_text, qtc_formula_text, rr_exclusion_report,
     RR_ASYMMETRY_TEXT,
@@ -505,6 +505,7 @@ class ExcelExporter:
         artifact_report: "Optional[dict]" = None,
         filter_text:     "Optional[str]" = None,
         signal_crop:     "Optional[dict]" = None,
+        fs_source:       "Optional[str]" = None,
     ) -> "Workbook":
         """Build and return a formatted openpyxl Workbook.
 
@@ -562,7 +563,7 @@ class ExcelExporter:
         provenance = analysis_provenance_rows(
             cast(dict, results), window=analysis_window, signal_end_s=sig_end,
             artifact_report=artifact_report, filter_text=filter_text,
-            qtc_formula=None, signal_crop=signal_crop)
+            qtc_formula=None, signal_crop=signal_crop, fs_source=fs_source)
         n_ivl_rows = len(interval_disclosure_rows(results.get("intervals")))
         if n_ivl_rows:
             provenance, ivl_rows = provenance[:-n_ivl_rows], provenance[-n_ivl_rows:]
@@ -737,6 +738,7 @@ class ExcelExporter:
         filepath: "Optional[str]",
         fs:       "Optional[float]",
         time:     "Optional[np.ndarray]" = None,
+        fs_source: "Optional[str]" = None,
     ) -> "Workbook":
         """A workbook holding only a Cover sheet (subject, file, rate,
         duration, and that the core HRV results were not computed), for an
@@ -757,11 +759,13 @@ class ExcelExporter:
         val_font = Font(name="Calibri", size=11)
         fill = PatternFill("solid", fgColor="EFF3FB")
         rate = _finite(fs)
+        rate_note = fs_source_text(fs_source)
         rows = [
             ("Subject",       subject),
             ("File",          os.path.basename(filepath or "—")),
             ("Analysis date", datetime.now().strftime("%Y-%m-%d  %H:%M:%S")),
-            ("Sampling rate", f"{rate:g} Hz" if rate is not None else "—"),
+            ("Sampling rate", f"{rate:g} Hz" + (f", {rate_note}" if rate_note else "")
+                              if rate is not None else "—"),
             ("Recording duration", f"{float(time[-1]):.1f} s" if time is not None and len(time)
                                    else "—"),
             ("Core HRV",      cls.AUTONOMIC_ONLY_NOTE),
@@ -1192,6 +1196,7 @@ class PrismExporter:
         artifact_report: "Optional[dict]" = None,
         filter_text:     "Optional[str]" = None,
         signal_crop:     "Optional[dict]" = None,
+        fs_source:       "Optional[str]" = None,
         left_out:        str = "",
         metrics:         Any = None,
     ) -> int:
@@ -1505,7 +1510,8 @@ class PrismExporter:
         for label, value in analysis_provenance_rows(
                 cast(dict, results), window=hrv_window, signal_end_s=signal_end_s,
                 artifact_report=artifact_report, filter_text=filter_text,
-                qtc_formula=qtc_formula, signal_crop=signal_crop):
+                qtc_formula=qtc_formula, signal_crop=signal_crop,
+                fs_source=fs_source):
             note_names.append(label)
             note_values.append(value)
         # A withheld spectrum leaves no frequency-domain table: say why.

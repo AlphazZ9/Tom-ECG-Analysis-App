@@ -89,8 +89,8 @@ the app. More in the [user guide](USER_GUIDE.md) (*Missing samples*).
 
 ## No peaks, or far too many
 
-- Check the sampling rate shown with the channel name in the header (it can
-  be edited): a wrong rate shifts every window the detection uses.
+- Check the sampling rate shown with the channel name in the header (it is
+  asked when the file does not give it, and can then be corrected in the Recording sheet): a wrong rate shifts every window the detection uses.
 - Slow hearts (below ~450 bpm: deep anaesthesia, bradycardia) are detected
   reliably since the fix listed in the [changelog](../CHANGELOG.md) (#48).
 - Long flat or saturated stretches: mark them as noise (**Mark Noise**),

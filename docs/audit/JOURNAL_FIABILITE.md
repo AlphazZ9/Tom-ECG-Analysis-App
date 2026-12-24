@@ -39,3 +39,29 @@ valeurs sont une photographie, pas un score.
 | NA | SG, Filtering ON | 21297 | 379,5 | 162,84 | 171,36 | 19982,13 | 579,53 |
 | NA | Wavelet, Filtering ON | 23627 | 420,9 | 44,68 | 38,59 | 5917,17 | 140,28 |
 | NA | Envelope, Filtering ON | 21899 | 390,1 | 63,01 | 75,52 | 12570,78 | 890,78 |
+
+## C1 : fréquence d'échantillonnage reprise du fichier précédent (2026-12-24)
+
+**Avant :** un .mat sans fréquence prenait celle du fichier ouvert juste avant, ou 2000 Hz par défaut, avec
+une simple note orange. L'analyse allait au bout.
+
+**Après :** le champ est vidé à chaque nouveau fichier. Si le fichier ne donne pas sa fréquence, une
+fenêtre la demande, et rien n'est calculé sans réponse. Elle affiche la durée d'enregistrement obtenue,
+pour vérifier. Les exports portent la ligne « Sampling rate source » quand la fréquence ne vient pas du
+fichier. Une ancienne session de ce type est restaurée avec un avertissement, et Detect Peaks redemande
+la fréquence.
+
+Mesure dans l'app : un fichier à 1000 Hz, puis un .mat enregistré à 2000 Hz qui ne le dit pas (60 s
+synthétiques, méthode Auto).
+
+| | fs utilisée | FC (bpm) | SDNN (ms) | RMSSD (ms) | LF (ms²) | HF (ms²) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Valeurs vraies | 2000 | 500,3 | 3,04 | 4,33 | 2,22 | 4,92 |
+| Avant | 1000 | 250,2 | 6,09 | 8,68 | 19,20 | 6,93 |
+| Après (2000 entré dans la fenêtre) | 2000 | 500,3 | 3,05 | 4,34 | 2,23 | 4,93 |
+
+**Ce qui change dans les RR, la VRC et les événements :** seulement les fichiers sans fréquence. Pour les
+autres, `--compare` ne signale aucun changement sur les signaux
+synthétiques, et les enregistrements entiers DMX et NA (.smr) redonnent exactement les valeurs de l'état
+initial avec les huit réglages.
+Aucun seuil ni paramètre scientifique n'est modifié. Test : `tests/ui/test_sampling_rate.py`.
