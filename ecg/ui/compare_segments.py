@@ -1896,6 +1896,8 @@ class CompareSegmentsMixin:
                     _run_compare()
 
             if not self.analysis_ctrl.run_intervals(then=_then):
+                # Refused (another job running, not ready): a later click tries again.
+                _state["ivl_auto_for"] = None
                 return False
             lbl_status.configure(text="  Measuring the intervals (PR, QRS, amplitudes)…",
                                  text_color=ORANGE)
