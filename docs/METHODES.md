@@ -55,9 +55,6 @@ expérimentales de votre étude.
   enveloppe maximale, et un détecteur par ML classique entraînable sur vos
   propres enregistrements validés), avec édition manuelle, undo/redo et
   curseur de seuil interactif.
-  SG + Derivative place chaque pic sur le plus haut sommet entre 8 ms avant et
-  4 ms après la pente la plus forte. Quand la ligne de base dérive fortement, SG et
-  Envelope Max jugent la hauteur d'un pic sur une copie filtrée passe-haut à 3 Hz.
 - **Seuil de détection** — un pic candidat est gardé si sa proéminence vaut
   au moins *seuil* × une proéminence de référence, calculée sur des fenêtres
   glissantes de 30 s (tout l'enregistrement s'il est plus court). La

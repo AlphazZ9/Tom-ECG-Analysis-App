@@ -1,3 +1,0 @@
-### Results
-- **SG + Derivative no longer puts its peaks beside the R wave.** This is the method the app starts with. It chose, among the small summits around the steepest slope, one that was often not the R: the Threshold then dropped the beat, or the peak moved between two waves. One recording lost half of its beats (298 bpm instead of 518). It now takes the highest summit, as Wavelet does. Heart rate and HRV measured with SG + Derivative can change: click *Detect Peaks* again on recordings analysed with it.
-- **SG + Derivative and Envelope Max keep the beats of a drifting baseline.** When the baseline drifts strongly, the height of a peak is judged without the drift. Recordings with a steady baseline are not affected by this second change.

@@ -51,9 +51,6 @@ strain and experimental conditions.
   Savitzky-Golay + derivative, continuous wavelet transform, envelope-max,
   and a classical-ML detector trainable from your own reviewed recordings),
   with manual edit/undo/redo and an interactive threshold slider.
-  SG + Derivative puts each peak on the highest summit from 8 ms before to
-  4 ms after the steepest slope. When the baseline drifts strongly, it and
-  Envelope Max judge the height of a peak on a copy high-passed at 3 Hz.
 - **Detection threshold** — a candidate peak is kept when its prominence is
   at least *threshold* × a reference prominence, computed over sliding 30 s
   windows (the whole recording when it is shorter). The reference is the

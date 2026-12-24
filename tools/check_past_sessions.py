@@ -1,5 +1,4 @@
-"""Which saved sessions may rest on a wrong sampling rate or on Filtering ON,
-or were detected with SG + Derivative (C5: lost or misplaced beats).
+"""Which saved sessions may rest on a wrong sampling rate or on Filtering ON.
 
     python -m tools.check_past_sessions
     python -m tools.check_past_sessions --search "D:\\01_Expériences" --csv sessions.csv
@@ -61,8 +60,6 @@ def check_session(path: Path, recording: str, index: "dict[str, list[str]]") -> 
     reasons, fs_file = [], ""
     if filtered:
         reasons.append("Filtering ON")
-    if prep.get("detection_method") == "sg_derivative":
-        reasons.append("SG + Derivative : à refaire si détecté avant la correction C5")
     source: "Optional[str]" = recording if recording and Path(recording).exists() else (
         find_moved(recording, index) if recording and index else None)
     if recording.lower().endswith(".smr"):
