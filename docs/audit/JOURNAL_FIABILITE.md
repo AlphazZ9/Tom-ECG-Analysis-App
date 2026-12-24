@@ -145,3 +145,34 @@ stimulation. Les pauses réelles à 2400, 2401 et 2418 s restent dans les résul
 
 Tests : `tests/core/test_missed_beat_breaks.py`, `tests/ui/test_freshness.py`,
 `tests/reliability/test_known_defects.py` (marque C3 retirée).
+
+### Douze enregistrements du disque (2026-12-24)
+
+Lus en lecture seule, entiers, huit expériences, Filtering OFF. RMSSD en ms, avant → après ; entre
+parenthèses, le nombre d'intervalles écartés.
+
+| Expérience, fichier | Auto | SG | Wavelet | Envelope |
+| --- | --- | --- | --- | --- |
+| N°2, Data 2 | 3,83 → 3,74 (3) | 6,72 → 2,11 (35) | 2,88 → 2,69 (1) | 5,11 → 3,88 (11) |
+| N°4, 1148 F | 2,18 (0) | 7,74 → 7,27 (6) | 1,91 (0) | 4,43 → 2,07 (14) |
+| N°4, 1150 F | 1,62 (0) | 245,89 → 231,09 (3002) | 1,62 (0) | 2,30 → 1,62 (3) |
+| N°5, 1722M | 8,07 (0) | 8,51 → 6,28 (8) | 8,20 → 8,15 (1) | 13,29 → 8,08 (12) |
+| N°5, 1727F | 2,83 (0) | 1,87 → 1,55 (1) | 1,30 (0) | 3,44 → 1,86 (6) |
+| N°6, 2343M | 4,80 (0) | 11,25 → 5,82 (27) | 4,60 (0) | 9,71 → 4,80 (20) |
+| N°6, 2347F | 1,69 (0) | 3,69 → 1,69 (13) | 1,69 (0) | 5,29 → 1,69 (15) |
+| N°9, 1935F | 5,71 (0) | 4,56 (0) | 5,56 (0) | 7,00 → 5,71 (5) |
+| N°10, 208 BNST | 1,81 (0) | 1,75 (0) | 1,74 (0) | 3,05 → 1,81 (4) |
+| N°12, 246 | 4,19 (0) | 4,26 → 3,50 (2) | 4,23 (0) | 6,66 → 4,16 (12) |
+| N°14, 298M CeA | 8,16 (0) | 2,19 → 1,39 (2) | 5,32 → 5,18 (1) | 9,59 → 7,62 (24) |
+| N°15, 17 NA | 7,73 (0) | 7,57 (0) | 7,68 (0) | 7,77 (0) |
+
+- Auto : 3 intervalles écartés en tout, dans des passages stimulés ou bruités de Data 2.
+- Envelope : après correction, RMSSD rejoint Auto à 0,04 ms près dans 8 fichiers sur 12.
+- 1150 F avec SG : la moitié des battements manque (518 bpm). C'est C5 ; C3 ne peut pas le rattraper.
+- 17 NA : la vraie pause à 3024 s est gardée. 2343M, 5274 s : un petit complexe de forme différente, sous le
+  seuil de 40 %, n'est pas pris pour un battement manqué ; son intervalle reste compté.
+
+**Nouveau constat, hors C3 :** pendant la stimulation électrique, des artefacts de stimulation sont comptés
+comme des battements par les méthodes testées. FC sur 10 s, Auto : 1935F, 285 bpm avant et 377 au début de
+la stimulation (266 avec la correction d'artefacts) ; 1722M, 228 avant et 342 (292 avec la correction), alors
+que les ondes R visibles restent espacées d'environ 0,26 s, soit 230 bpm. Pas corrigé ici.
