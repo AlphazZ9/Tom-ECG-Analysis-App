@@ -28,6 +28,7 @@ class FilterWidgetHost(Protocol):
     ent_minrr: Any
     sl_thr: Any
     sw_artifact: Any
+    sw_stim_artifacts: Any
     sw_epoch: Any
     sw_invert_signal: Any
     cb_det_method: Any
@@ -317,6 +318,9 @@ class FilterParams:
     peak_distance_ms: float = MouseECG.PEAK_DISTANCE_MS
     thresh:           float = 0.5
     artifact_correction: bool = False   # OFF by default — use manual review instead
+    # Peaks on a stimulation pulse without a beat's shape are dropped
+    # (ecg.core.stim_artifacts). OFF by default.
+    stim_artifacts: bool = False
     # Time course: cheap views (Epochs, Sliding, Autonomic) computed when
     # shown, epochs after a core analysis run alone. On by default (P2-3).
     auto_epochs:  bool  = True
@@ -370,6 +374,7 @@ class FilterParams:
             peak_distance_ms = float(d.get("peak_distance_ms",  MouseECG.PEAK_DISTANCE_MS)),
             thresh           = float(d.get("thresh",            0.5)),
             artifact_correction = bool(d.get("artifact_correction", False)),
+            stim_artifacts = bool(d.get("stim_artifacts", False)),
             auto_epochs  = bool( d.get("auto_epochs",   True)),
             invert_signal = bool(d.get("invert_signal",  False)),
             detection_method = str(d.get("detection_method", "auto")),
@@ -399,6 +404,8 @@ class FilterParams:
             peak_distance_ms = float(getattr(app, '_peak_distance_ms', MouseECG.PEAK_DISTANCE_MS)),
             thresh           = float(app.sl_thr.get()),  # type: ignore[union-attr]
             artifact_correction = bool(app.sw_artifact.get()),
+            stim_artifacts = (bool(app.sw_stim_artifacts.get())
+                              if getattr(app, "sw_stim_artifacts", None) is not None else False),
             auto_epochs  = bool(app.sw_epoch.get()),
             invert_signal = bool(app.sw_invert_signal.get()) if app.sw_invert_signal is not None else False,  # type: ignore[union-attr]
             detection_method = (app.cb_det_method.get()

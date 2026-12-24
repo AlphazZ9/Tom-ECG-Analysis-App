@@ -136,7 +136,8 @@ def test_the_moved_settings_survive_a_rebuild():
     for attr in ("ent_analysis_t0", "ent_analysis_t1", "ent_subject", "ent_project_name",
                  "ent_sg_window_ms", "ent_sg_target_fs", "ent_minrr", "ent_maxrr", "ent_thr"):
         assert attr in SessionController._SNAPSHOT_ENTRIES
-    for attr in ("sw_show_raw", "sw_filtering", "sw_notch", "sw_invert_signal", "sw_artifact"):
+    for attr in ("sw_show_raw", "sw_filtering", "sw_notch", "sw_invert_signal",
+                 "sw_stim_artifacts", "sw_artifact"):
         assert attr in SessionController._SNAPSHOT_SWITCHES
 
 

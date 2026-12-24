@@ -176,3 +176,50 @@ parenthèses, le nombre d'intervalles écartés.
 comme des battements par les méthodes testées. FC sur 10 s, Auto : 1935F, 285 bpm avant et 377 au début de
 la stimulation (266 avec la correction d'artefacts) ; 1722M, 228 avant et 342 (292 avec la correction), alors
 que les ondes R visibles restent espacées d'environ 0,26 s, soit 230 bpm. Pas corrigé ici.
+
+## Option : artefacts de stimulation comptés comme battements (2026-12-24)
+
+Constat fait sur les enregistrements du disque, hors de l'audit. Tom a choisi une option, **désactivée par
+défaut** : tant qu'elle l'est, aucun résultat ne change.
+
+**Règle :** un pic est retiré s'il est à moins de 1,5 ms d'une impulsion d'un canal STIM du fichier **et** si ses
+alentours (± 12 ms, sans les ± 2 ms de l'impulsion) ont une corrélation inférieure à 0,7 avec le battement
+médian. Nouveaux paramètres, validés par Tom ; de 0,6 à 0,8, 87 à 92 pics sont retirés avec Auto.
+
+Option désactivée → activée, C3 comprise, Filtering OFF. « FC stim » : 10 s à partir de la première impulsion.
+Les combinaisons absentes du tableau n'ont aucun pic retiré.
+
+| Fichier | Méthode | Pics retirés | FC avant stim | FC stim | RMSSD (ms) | LF (ms²) |
+| --- | --- | --- | --- | --- | --- | --- |
+| N°9, 1935F | Auto | 17 | 286 | 378 → 291 | 5,71 → 4,48 | 7,89 → 5,42 |
+| N°9, 1935F | SG | 2 | 286 | 297 → 291 | 4,56 → 4,48 | 5,63 → 5,42 |
+| N°9, 1935F | Wavelet | 14 | 286 | 360 → 291 | 5,56 → 4,48 | 7,61 → 5,42 |
+| N°9, 1935F | Envelope | 17 | 286 | 378 → 291 | 5,71 → 4,48 | 7,89 → 5,42 |
+| N°6, 2343M | Auto | 4 | 268 | 295 → 271 | 4,80 → 4,37 | 5,35 → 4,66 |
+| N°6, 2343M | SG | 4 | 268 | 270 → 270 | 5,82 → 5,59 | 12,68 → 5,66 |
+| N°6, 2343M | Wavelet | 4 | 268 | 295 → 271 | 4,60 → 4,15 | 4,89 → 4,20 |
+| N°6, 2343M | Envelope | 4 | 268 | 295 → 271 | 4,80 → 4,37 | 5,35 → 4,66 |
+| N°2, Data 2 | Auto | 34 | 483 | 505 → 379 | 3,74 → 2,75 | 2,15 → 1,41 |
+| N°2, Data 2 | SG | 2 | 483 | 381 → 388 | 2,11 → 2,07 | 1,20 → 0,87 |
+| N°2, Data 2 | Wavelet | 6 | 483 | 395 → 369 | 2,69 → 2,02 | 1,84 → 0,96 |
+| N°2, Data 2 | Envelope | 32 | 483 | 497 → 379 | 3,88 → 2,87 | 2,40 → 1,82 |
+| N°4, 1148 F | Auto | 6 | 472 | 478 → 471 | 2,18 → 2,01 | 0,94 → 0,76 |
+| N°4, 1148 F | SG | 7 | 472 | 473 → 473 | 7,27 → 7,27 | 3,23 → 3,26 |
+| N°4, 1148 F | Wavelet | 1 | 472 | 472 → 472 | 1,91 → 1,91 | 0,91 → 0,91 |
+| N°4, 1148 F | Envelope | 6 | 472 | 478 → 471 | 2,07 → 1,89 | 1,10 → 0,91 |
+| N°5, 1722M | Auto | 24 | 227 | 370 → 227 | 8,07 → 4,95 | 9,60 → 6,73 |
+| N°5, 1722M | SG | 33 | 228 | 423 → 227 | 6,28 → 4,15 | 6,62 → 4,65 |
+| N°5, 1722M | Wavelet | 22 | 227 | 362 → 227 | 8,15 → 4,95 | 9,61 → 6,73 |
+| N°5, 1722M | Envelope | 24 | 227 | 370 → 227 | 8,08 → 4,95 | 9,62 → 6,75 |
+| N°5, 1727F | Auto | 3 | 416 | 426 → 414 | 2,83 → 2,58 | 1,55 → 1,28 |
+| N°5, 1727F | SG | 3 | 416 | 414 → 414 | 1,55 → 1,53 | 0,47 → 0,47 |
+| N°5, 1727F | Envelope | 3 | 416 | 426 → 414 | 1,86 → 1,45 | 0,63 → 0,35 |
+| N°14, 298M CeA | Auto | 1 | 400 | 408 → 408 | 8,16 → 8,14 | 10,26 → 10,19 |
+
+- **Filtering ON :** la règle y retirait de vrais battements (1722M, Auto : FC de stimulation 446 → 165 bpm, pour
+  228 avant). Elle n'y est donc pas appliquée, et l'export le dit.
+- **Data 2 :** cas le moins sûr. Des artefacts y cachent de vrais battements ; les intervalles qui restent
+  doubles sont écartés par C3.
+- **Fichiers sans canal STIM (.mat) :** la règle ne peut rien faire, et l'app le dit.
+
+Tests : `tests/core/test_stim_artifacts.py`.

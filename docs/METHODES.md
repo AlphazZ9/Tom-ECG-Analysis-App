@@ -173,6 +173,16 @@ est devenu Sliding, *Beat Template* et *Intervals* sont Morphology & Intervals,
   même qu'avant. Le décompte *spanning removed beats* (noms de colonnes
   Excel et Prism conservés pour la compatibilité) inclut les intervalles des
   zones bruitées et ceux des battements manqués.
+- **Artefacts de stimulation** (option *Remove stimulation artifacts*,
+  désactivée par défaut). Un pic détecté est retiré s'il est à moins de 1,5 ms
+  d'une impulsion d'un canal STIM du fichier Spike2 **et** si ses alentours
+  (± 12 ms, sans les ± 2 ms de l'impulsion) ont une corrélation inférieure à 0,7
+  avec le battement médian pris loin des impulsions. Il faut les deux : une
+  extrasystole ne tombe pas sur une impulsion, et un battement sous une
+  impulsion garde son QRS. Si le détecteur avait pris l'impulsion à la place de
+  l'onde R, l'intervalle double qui reste est traité comme celui d'un battement
+  manqué. Non appliquée avec Filtering ON : les filtres étalent les impulsions
+  sur les battements voisins, et de vrais battements étaient alors retirés.
 - **Battements manqués par la détection** : un intervalle RR qui en contient
   un est exclu de la fréquence cardiaque et de toute la VRC, sans être
   comblé. Il est reconnu avec les deux critères que *Review artifacts*

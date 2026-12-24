@@ -376,7 +376,8 @@ class SessionController:
         # so the SG + Derivative candidates use the saved window.
         if isinstance(prep_raw, dict) and prep_raw.get("sg_window_ms") is not None:
             prepare_params["sg_window_ms"] = prep_raw["sg_window_ms"]
-        signal_bundle = self.app._compute_preview_bundle(sig_raw, fs, prepare_params, gaps=gaps)
+        signal_bundle = self.app._compute_preview_bundle(sig_raw, fs, prepare_params, gaps=gaps,
+                                                         markers=markers)
         # The analysis window the saved results were computed on -- not the
         # window entries, which may have been applied since without
         # re-running Analyze. Older sessions did not save it: the entries
@@ -700,6 +701,7 @@ class SessionController:
                 (self.app.sw_notch, fp.notch_filter),
                 (self.app.sw_filtering, not fp.no_filter),
                 (self.app.sw_invert_signal, fp.invert_signal),
+                (getattr(self.app, "sw_stim_artifacts", None), fp.stim_artifacts),
             ):
                 try:
                     if w is None:
@@ -1564,6 +1566,7 @@ class SessionController:
     # they mirror state (ui / training cache) and are re-synced from it by
     # restore_ui_state.
     _SNAPSHOT_SWITCHES = ("sw_show_raw", "sw_filtering", "sw_notch", "sw_invert_signal",
+                          "sw_stim_artifacts",
                           "sw_artifact", "sw_epoch", "sw_permissive")
 
     def snapshot_ui_state(self) -> dict:

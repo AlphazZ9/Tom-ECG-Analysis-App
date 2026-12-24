@@ -124,6 +124,7 @@ class StateProps:
         self.ent_maxrr:         "Optional[ctk.CTkEntry]"   = None
         self.sw_notch:         "Optional[ctk.CTkSwitch]"  = None
         self.sw_invert_signal:  "Optional[ctk.CTkSwitch]"  = None
+        self.sw_stim_artifacts: "Optional[ctk.CTkSwitch]"  = None
         self.sw_filter_preview: "Optional[ctk.CTkSwitch]"  = None
         self.cb_clean:          "Optional[ctk.CTkComboBox]" = None
         self.sl_thr:            "Optional[ctk.CTkSlider]"  = None

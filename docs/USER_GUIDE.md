@@ -206,6 +206,13 @@ pauses and bradycardias, with no R wave inside, stay in. **Review artifacts**
 lists these places: *add* puts the beat back, *keep* states that the interval
 is a real one and brings it back into the results.
 
+**Stimulation artifacts.** Under electrical stimulation, some pulses are taken
+for beats and the heart rate reads too high. Switch on **Filters › Remove
+stimulation artifacts**, then click **Detect Peaks**: the peaks on a pulse of
+the file's STIM channels that do not look like a beat are dropped, and the
+status line says how many. Off by default; it needs a Spike2 file with its STIM
+channels, and Filtering off ([Methods](METHODS.md#hrv-analysis)).
+
 **Missing samples.** A file may hold missing samples (NaN or infinite values:
 a logger pause, a lost packet, an export with gaps). They are found at load
 and each gap becomes a noisy region of its own, note *Missing samples*, 50 ms

@@ -162,6 +162,7 @@ class HelpersMixin:
             ("sw_filtering",     not fp.no_filter),
             ("sw_epoch",         fp.auto_epochs),
             ("sw_invert_signal", fp.invert_signal),
+            ("sw_stim_artifacts", fp.stim_artifacts),
         ]
         for attr, on in _sw_defaults:
             w = getattr(self, attr, None)

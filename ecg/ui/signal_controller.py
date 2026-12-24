@@ -30,6 +30,7 @@ from ecg.core.ml_detector import (
     detect_peaks_ml, list_training_files, MLPeakModel, NoModelError,
     rate_outside_training, recording_rate_bpm, training_rate_range,
 )
+from ecg.core.stim_artifacts import stim_artifact_mask, stim_artifacts_text, stim_pulses
 from ecg.ui.ml_examples import NO_MODEL_STATUS, out_of_range_status
 from ecg.io.loaders import (
     list_channel_choices, load_mat_signal, read_spike2_marker_codes, read_spike2_markers,
@@ -194,6 +195,7 @@ class SignalController:
         params:      dict,
         progress_cb: "Optional[Callable[[int, str], None]]" = None,
         gaps:        "Optional[np.ndarray]" = None,
+        markers:     "Optional[dict]" = None,
     ) -> dict:
         """``_preview_bundle`` plus ``filter_text``: the filters applied
         (filter_description at *fs*, i.e. the cut-offs bandpass really
@@ -201,7 +203,11 @@ class SignalController:
         filters the peaks were detected on -- and ``prepare_params``, the
         FilterParams snapshot they were prepared with (SignalState.
         prepare_params): a session restore re-prepares the signal from it
-        rather than from widget values edited after detection."""
+        rather than from widget values edited after detection.
+
+        *markers* (the file's event channels) serve the option "Remove
+        stimulation artifacts": its peaks leave the candidates, so that no
+        threshold brings them back."""
         bundle = SignalController._preview_bundle(sig_raw, fs, params, progress_cb)
         if gaps is not None and len(gaps):
             # *sig_raw* is bridged across its gaps (ecg.core.gaps): no R peak
@@ -211,6 +217,20 @@ class SignalController:
             bundle["all_proms"] = np.asarray(bundle["all_proms"])[keep]
         bundle["gaps"] = gaps if gaps is not None else np.zeros((0, 2), dtype=np.int64)
         bundle["filter_text"] = filter_description(params, fs)
+        if params.get("stim_artifacts", False):
+            pulses, cands = stim_pulses(markers), np.asarray(bundle["all_cands"])
+            beats, _rej, _amp = apply_threshold(
+                bundle["signal_flt"], cands, bundle["all_proms"],
+                float(params.get("thresh", 0.5)), fs=fs)
+            filtered = not params.get("no_filter", False)
+            artifact = stim_artifact_mask(cands, beats, bundle["signal_flt"], fs,
+                                          pulses[:0] if filtered else pulses)
+            bundle["all_cands"] = cands[~artifact]
+            bundle["all_proms"] = np.asarray(bundle["all_proms"])[~artifact]
+            # Counted among the peaks accepted: the others were not beats anyway.
+            bundle["n_stim_artifacts"] = int(np.isin(cands[artifact], beats).sum())
+            bundle["filter_text"] += "; " + stim_artifacts_text(bundle["n_stim_artifacts"],
+                                                                len(pulses), filtered)
         try:
             bundle["prepare_params"] = FilterParams.from_dict(params).to_dict()
             # sg_window_ms is a Recording entry, not a FilterParams field: kept
@@ -530,7 +550,7 @@ class SignalController:
             return
         bundle = self.compute_preview_bundle(
             self.app.signal.raw, self.app.signal.fs, params, progress_cb,
-            gaps=self.app.signal.gaps)
+            gaps=self.app.signal.gaps, markers=self.app.signal.markers)
         self.app.signal.raw_norm  = bundle["signal_raw_norm"]
         self.app.signal.filtered       = bundle["signal_flt"]
         self.app.signal.no_filter_mode   = bundle["no_filter_mode"]
@@ -848,7 +868,8 @@ class SignalController:
         def _prep_prog(pct: int, msg: str) -> None:
             _prog(5 + int(pct * 0.85), msg)
 
-        signal_bundle = self.compute_preview_bundle(sig, fs, params, _prep_prog, gaps=gaps)
+        signal_bundle = self.compute_preview_bundle(sig, fs, params, _prep_prog, gaps=gaps,
+                                                   markers=markers)
 
         # Run threshold detection on the computed candidates (pure computation)
         thresh = params["thresh"]
@@ -1126,6 +1147,16 @@ class SignalController:
         if gap_note:
             edits_note += f"  ·  {gap_note} marked as noise"
             kept = kept or gap_note
+        n_stim = bundle.get("n_stim_artifacts")
+        if n_stim is not None:
+            if not bundle.get("no_filter_mode"):
+                stim_note = "stimulation artifacts not removed (Filtering is on)"
+            elif not len(stim_pulses(bundle.get("markers"))):
+                stim_note = "no stimulation pulse in this file: no artifact removed"
+            else:
+                stim_note = f"{n_stim} stimulation artifact{'s' if n_stim != 1 else ''} removed"
+            edits_note += f"  ·  {stim_note}"
+            kept = kept or stim_note
         if detector_warning:
             self.app._set_status(detector_warning + edits_note, ORANGE)
             if bundle.get("ml_no_model"):
