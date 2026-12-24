@@ -593,13 +593,43 @@ def _new_table_xml(t: _Table, table_id: str, nl: str) -> str:
     return nl.join(parts)
 
 
+# Prism 10 crashes (stack buffer overflow) when it saves a .pzfx whose project
+# notes hold a long value, "Template tables filled" of a 51-table template for
+# one: 775 bytes crash it, 80 don't. A long value goes on several rows, each
+# short enough for a 256-byte buffer.
+_INFO_VALUE_MAX = 200  # UTF-8 bytes, once escaped
+
+
+def _info_values(value: str) -> "list[str]":
+    """*value* in pieces of at most _INFO_VALUE_MAX bytes, cut after a comma or
+    a space when there is one, else between two characters."""
+    def size(s: str) -> int:
+        return len(escape(s).encode("utf-8"))
+
+    out: "list[str]" = []
+    while size(value) > _INFO_VALUE_MAX:
+        n = used = 0
+        for ch in value:
+            used += size(ch)
+            if used > _INFO_VALUE_MAX:
+                break
+            n += 1
+        cut = value.rfind(", ", 0, n) + 1 or max(value.rfind(" ", 0, n), 0) or n
+        out.append(value[:cut].rstrip())
+        value = value[cut:].lstrip()
+    return out + [value] if value or not out else out
+
+
 def _info_xml(rows: "Sequence[tuple[Any, Any]]", info_id: str, nl: str) -> str:
     parts = [f"<Info{_attrs(ID=info_id)}>", f"<Title>{escape(NOTES_TITLE)}</Title>", "<Notes/>"]
     for name, value in rows:
         v = "" if value is None or (isinstance(value, float) and not math.isfinite(value)) \
             else str(value)
-        parts.append(f"<Constant><Name>{escape(str(name))}</Name>"
-                     + (f"<Value>{escape(v)}</Value>" if v else "<Value/>") + "</Constant>")
+        for k, piece in enumerate(_info_values(v), start=1):
+            label = str(name) if k == 1 else f"{name} ({k})"
+            parts.append(f"<Constant><Name>{escape(label)}</Name>"
+                         + (f"<Value>{escape(piece)}</Value>" if piece else "<Value/>")
+                         + "</Constant>")
     parts.append("</Info>")
     return nl.join(parts)
 

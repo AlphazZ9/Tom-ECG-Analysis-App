@@ -539,3 +539,30 @@ def test_only_the_main_delta_tables_are_recognised():
     assert pt._is_ours("Δ % Mean HR (60000/mean NN) · by condition · Grouped", "<Table>", set())
     # A table of the user's own that happens to start with "Δ %": left alone.
     assert not pt._is_ours("Δ % my own measure", "<Table>", set())
+
+
+# ── Project notes: no value longer than Prism can save ───────────────────
+
+@pytest.mark.parametrize("value", [
+    ", ".join(f"Δ % métrique {i} (ms²) · all segments" for i in range(60)),
+    "Δ & <é> " * 400, "x" * 5000, "short", ""])
+def test_long_notes_are_split_and_nothing_is_lost(value):
+    root = ET.fromstring(pt._info_xml([("Template tables filled", value)], "Info0", "\n"))
+    values = [c.findtext("Value") or "" for c in root.iter("Constant")]
+    assert max(len(pt.escape(v).encode("utf-8")) for v in values) <= pt._INFO_VALUE_MAX
+    assert "".join("".join(values).split()) == "".join(value.split())
+    names = [c.findtext("Name") for c in root.iter("Constant")]
+    assert names[0] == "Template tables filled" and len(set(names)) == len(names)
+
+
+def test_filled_template_with_many_tables_has_no_long_note(tmp_path):
+    df = pd.DataFrame({"A": [1.0, 2.0], "B": [3.0, 4.0]}, index=pd.Index(["M1", "M2"]))
+    tables = [(f"Δ % metric number {i} · all segments", df) for i in range(51)]
+    tpl, out = tmp_path / "tpl.pzfx", tmp_path / "out.pzfx"
+    pt.write_metric_pzfx(tables, str(tpl), notes=[("Subject", "example")])
+    rep = pt.fill_template(str(tpl), tables, str(out), notes=[("Subject", "M1-M2")])
+    assert len(rep.matched) == 51
+    values = [e.text or "" for e in ET.parse(out).getroot().iter("Value")]
+    assert max(len(v.encode("utf-8")) for v in values) <= pt._INFO_VALUE_MAX
+    for title, _d in tables:
+        assert any(title in v for v in values)
