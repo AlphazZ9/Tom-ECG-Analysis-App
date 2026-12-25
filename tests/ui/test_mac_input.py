@@ -149,11 +149,11 @@ def test_a_sideways_swipe_does_not_scroll_the_page(root, monkeypatch):
     page.pack(fill="both", expand=True)
     tk.Frame(page, width=100, height=3000).pack()
     root.update()
-    # num: customtkinter 6 reads the button, not delta, under Linux.
-    page._mouse_wheel_all(SimpleNamespace(widget=page, delta=-5, num=5, state=1))
+    # One notch on every system: 120 on Windows, button 5 on Linux (customtkinter 6).
+    page._mouse_wheel_all(SimpleNamespace(widget=page, delta=-120, num=5, state=1))
     root.update()
     assert page._parent_canvas.yview()[0] == 0.0
-    page._mouse_wheel_all(SimpleNamespace(widget=page, delta=-5, num=5, state=0))
+    page._mouse_wheel_all(SimpleNamespace(widget=page, delta=-120, num=5, state=0))
     root.update()
     assert page._parent_canvas.yview()[0] > 0.0
 
