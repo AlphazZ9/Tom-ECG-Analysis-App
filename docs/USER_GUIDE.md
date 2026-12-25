@@ -102,6 +102,12 @@ buttons next to the views they concern.
 
 ---
 
+**On a Mac.** The shortcuts are ⌘O, ⌘S, ⌘R, ⌘E, ⇧⌘E, ⌘Z and ⇧⌘Z where this
+guide says Ctrl (Ctrl works too); Compare segments stays Ctrl+M. A right-click
+is a two-finger click or Ctrl+click. Two fingers up or down on a plot zoom it
+like the mouse wheel; Option+click puts a zoomed tachogram or Poincaré back as
+drawn, like the middle button.
+
 ## Loading a recording
 
 Click **Open** and pick a Spike2 `.smr` file or a MATLAB `.mat` file —
