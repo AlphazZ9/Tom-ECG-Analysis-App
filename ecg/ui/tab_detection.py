@@ -26,6 +26,7 @@ from ecg.ui.theme import BTN_H, button_style, disabled_style, toggle_style
 from ecg.core.detection import detect_rr_artifacts
 from ecg.core.models import MouseECG
 from ecg.core.quality import quality_word
+from ecg.ui.mac_input import keys
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.tab_keys import TAB_DETECTION
 from ecg.ui import ml_examples
@@ -261,7 +262,7 @@ class TabDetectionMixin:
         self.btn_edit_mode.pack(side="left", padx=(0, SPACE_M))
         self.lbl_edit_hint = ctk.CTkLabel(
             edit_chip,
-            text="L-click: exclude/restore   R-click: add   Ctrl+Z: undo",
+            text=keys("L-click: exclude/restore   R-click: add   Ctrl+Z: undo"),
             font=FONT_HINT, text_color=ORANGE,
         )
         # Undo/Redo used to be duplicated here (and again on the Abnormal

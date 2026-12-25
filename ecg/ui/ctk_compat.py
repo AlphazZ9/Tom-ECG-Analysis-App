@@ -24,6 +24,13 @@ draws the scrollbar at the next idle time anyway) and skips a ``set`` that
 changes nothing. On macOS with Tk 9 this took 10 s off the window's
 opening; Tk 9 itself still draws 20-40x slower than Tk 8.6 there, hence
 the launcher's Python 3.12.11 (Tk 8.6) and the warning logged on Tk 9.
+
+A CTkScrollableFrame is a canvas holding the page. Hidden with its tab, the
+canvas unmaps the page, and maps it again only when it next draws; Tk on
+macOS asks for no drawing when the canvas is mapped, so a tab shown again
+can stay empty until macOS itself redraws the window. ``apply()`` asks for
+it. There too a sideways swipe on a trackpad (a wheel event with the Shift
+bit) scrolled the page up and down: it is left out.
 """
 from __future__ import annotations
 
@@ -84,6 +91,31 @@ def _patch_scrollbar() -> None:
     sb._draw, sb.set = _draw, _set
 
 
+def _patch_scrollable_frame() -> None:
+    sf = ctk.CTkScrollableFrame
+    init, wheel = sf.__init__, getattr(sf, "_mouse_wheel_all", None)
+    if sys.platform != "darwin" or wheel is None or getattr(init, "_ecg_compat", False):
+        return
+
+    def __init__(self: Any, *args: Any, **kwargs: Any) -> None:
+        init(self, *args, **kwargs)
+        canvas, item = getattr(self, "_parent_canvas", None), getattr(
+            self, "_create_window_id", None)
+        if canvas is not None and item is not None:
+            # Any itemconfigure marks the item to be drawn, which maps it.
+            canvas.bind("<Map>", lambda _e: canvas.itemconfigure(item, state="normal"), add="+")
+
+    def _mouse_wheel_all(self: Any, event: Any) -> None:
+        state = getattr(event, "state", 0)
+        if (isinstance(state, int) and state & 0x0001
+                and not getattr(self, "_shift_pressed", False)):
+            return
+        wheel(self, event)
+
+    __init__._ecg_compat = True                  # type: ignore[attr-defined]
+    sf.__init__, sf._mouse_wheel_all = __init__, _mouse_wheel_all
+
+
 def _no_flush() -> None:
     return None
 
@@ -103,6 +135,7 @@ def apply() -> bool:
     if not _OTHERS_DONE:
         _OTHERS_DONE = True
         _patch_scrollbar()
+        _patch_scrollable_frame()
         _warn_slow_tk()
     btn = ctk.CTkButton
     orig = getattr(btn, "_on_release", None)

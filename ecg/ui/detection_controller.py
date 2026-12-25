@@ -27,6 +27,7 @@ from ecg.core.detection import (
 )
 from ecg.core.ml_detector import detect_peaks_ml, MLPeakModel, NoModelError
 from ecg.core.quality import sample_beat_corr, signal_quality
+from ecg.ui.mac_input import keys
 from ecg.ui.ml_examples import NO_MODEL_STATUS
 from ecg.ui.theme import (
     BLUE, BORDER, BORDER2, GREEN, LIGHT, MUTED, ORANGE, RED,
@@ -373,7 +374,7 @@ class DetectionController:
         self.mark_peaks_edited()
         self.apply_edit_state()
         n = len(self.app.detection.edit_undo)
-        self.app._set_status(f"Undone  ({str(n) + ' left' if n else 'none'})  — Ctrl+Y to redo", ORANGE)
+        self.app._set_status(f"Undone  ({str(n) + ' left' if n else 'none'})  — {keys('Ctrl+Y')} to redo", ORANGE)
         self.update_undo_btns()
 
     def redo_edit(self, _event=None) -> None:
@@ -516,7 +517,7 @@ class DetectionController:
         self.app._noise_regions_changed()
         self.app._set_status(
             f"Noisy region {a:.2f}–{b:.2f} s marked: its RR intervals are left out of HR / "
-            "HRV at the next Analyze (Ctrl+Z to undo).", GREEN)
+            f"HRV at the next Analyze ({keys('Ctrl+Z')} to undo).", GREEN)
 
     def sync_edit_buttons(self) -> None:
         """Edit Peaks, Free Placement and Mark Noise (and their hint) drawn

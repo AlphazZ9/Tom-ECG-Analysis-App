@@ -166,5 +166,7 @@ if IS_MAC:
             "NSHighResolutionCapable": True,
             "NSRequiresAquaSystemAppearance": False,
             "LSMinimumSystemVersion": "14.0",
+            # An Analyze all left running behind another window is not slowed.
+            "LSAppNapIsDisabled": True,
         },
     )

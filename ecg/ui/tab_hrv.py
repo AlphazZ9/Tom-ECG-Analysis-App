@@ -22,6 +22,7 @@ from ecg.ui.theme import (
 )
 from ecg.ui.theme import input_style
 from ecg.ui.theme import button_style, toggle_style
+from ecg.ui.mac_input import RESET_CLICK
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.popover import help_button
 from ecg.ui.tab_keys import TAB_HRV
@@ -35,7 +36,7 @@ if TYPE_CHECKING:
 
 
 TACHO_HELP = ("Left-click: go to that time in Signal & Detection\n"
-              "Right-click: next spike  ·  wheel: zoom Y  ·  middle-click: reset Y\n"
+              f"Right-click: next spike  ·  wheel: zoom Y  ·  {RESET_CLICK}: reset Y\n"
               "▲ sudden acceleration  ▼ sudden deceleration\n"
               "Amber: beyond 2.5 SD  ·  red: beyond 3.5 SD\n"
               "Hollow red markers: intervals excluded from HRV")
@@ -177,7 +178,7 @@ class TabHrvMixin:
         self._slots["poincare"].enable_wheel_yzoom()
         help_button(_hdr, "Poincaré diagram",
                     "Successive valid pairs only: no pair crosses an excluded interval.\n"
-                    "Wheel: zoom  ·  middle-click: reset.")
+                    f"Wheel: zoom  ·  {RESET_CLICK}: reset.")
 
     def _build_rhythm_metrics(self: ECGApp, page, row: int) -> None:
         hdr, sec = self._rhythm_section(page, row, "Metrics and power spectrum")

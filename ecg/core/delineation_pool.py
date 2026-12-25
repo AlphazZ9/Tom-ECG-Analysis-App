@@ -21,6 +21,7 @@ from __future__ import annotations
 import atexit
 import logging
 import os
+import sys
 from typing import Callable, Optional
 
 import numpy as np
@@ -167,6 +168,18 @@ def _worker_chunk(job: "tuple[DelinCtx, int, int, int]") -> "tuple[int, dict, fl
 _WORKER_MB = 250
 
 
+def _vm_stat_free_mb(text: str) -> "Optional[float]":
+    """Memory macOS can give at once (MB), from the output of vm_stat: free,
+    speculative, inactive and purgeable pages (Activity Monitor's "used"
+    leaves them out too)."""
+    import re
+    page = re.search(r"page size of (\d+) bytes", text)
+    counts = dict(re.findall(r"^Pages (free|speculative|inactive|purgeable):\s+(\d+)", text, re.M))
+    if page is None or "free" not in counts:
+        return None
+    return sum(map(int, counts.values())) * int(page.group(1)) / 2 ** 20
+
+
 def _free_memory_mb() -> "Optional[float]":
     """Free physical memory (MB), None when it cannot be read."""
     try:
@@ -187,6 +200,10 @@ def _free_memory_mb() -> "Optional[float]":
             if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
                 return st.ullAvailPhys / 2 ** 20
             return None
+        if sys.platform == "darwin":       # no SC_AVPHYS_PAGES there
+            import subprocess
+            return _vm_stat_free_mb(subprocess.run(
+                ["/usr/bin/vm_stat"], capture_output=True, text=True, timeout=5).stdout)
         return os.sysconf("SC_AVPHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 2 ** 20
     except Exception:
         return None

@@ -249,7 +249,10 @@ class ThemeConfig:
 
     def mono_font(self, size: int = 12) -> "tuple[str, int, str]":
         scaled = max(8, int(round(size * self.font_scale)))
-        return ("Consolas", scaled, "normal")
+        # Tk replaces a family the system does not have by a proportional one,
+        # and the text tables lose their columns: Macs have no Consolas.
+        family = "Menlo" if sys.platform == "darwin" else "Consolas"
+        return (family, scaled, "normal")
 
     def save(self) -> None:
         """Persist this theme to ``THEME_PATH`` as a human-readable JSON file.
