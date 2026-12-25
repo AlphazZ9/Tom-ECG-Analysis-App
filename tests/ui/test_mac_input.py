@@ -171,3 +171,9 @@ def test_free_memory_is_read_on_a_mac():
     assert delineation_pool._vm_stat_free_mb(VM_STAT) == pytest.approx(203000 * 16384 / 2**20)
     assert delineation_pool._vm_stat_free_mb("?") is None
     assert (delineation_pool._free_memory_mb() or 0) > 0       # on this system
+
+
+def test_app_nap_is_held_off_on_a_mac_only():
+    from ecg.mac_activity import keep_awake
+    assert keep_awake() is (sys.platform == "darwin")
+    assert keep_awake() is (sys.platform == "darwin")       # asked once

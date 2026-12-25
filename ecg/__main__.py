@@ -73,6 +73,8 @@ def main() -> None:
         )
         root.destroy()
         return
+    from ecg.mac_activity import keep_awake
+    keep_awake()
     from ecg.ui.app import ECGApp
     app = ECGApp()
     install_tk_handler(app)

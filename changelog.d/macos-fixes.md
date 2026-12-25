@@ -7,4 +7,4 @@
 - **Aligned text tables on a Mac.** They used a font Macs do not have, replaced by one whose columns do not line up. The floating tips are larger there too.
 - **A page shown again on a Mac** asks to be drawn at once; it could stay empty until the window was redrawn.
 - **One render instead of two.** On a slow machine, a plot of a tab just opened could be rendered twice in a row.
-- **Memory on a Mac.** Morphology's worker processes are cut to the free memory there too, as on Windows. The standalone app is no longer slowed by macOS while it works behind another window.
+- **Memory on a Mac.** Morphology's worker processes are cut to the free memory there too, as on Windows. macOS is asked not to slow the app while it works behind another window.
