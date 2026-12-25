@@ -299,17 +299,17 @@ class SignalController:
 
         # ── Manual polarity override ─────────────────────────────────────
         # If the user has explicitly toggled "Inverser signal", flip the
-        # signal before auto-polarity detection.  fix_polarity will then
-        # find the (now correct) positive R peaks and not re-flip.
+        # signal, and the automatic polarity is not asked (force_pol below):
+        # the user's choice stands with every detector.
         if params.get("invert_signal", False):
             sig = -sig
             log.info("_compute_preview_bundle: user-requested signal inversion applied")
 
         # Raw/no-filter mode: if the user explicitly asked to detect on the
-        # unfiltered signal and hasn't manually inverted it, honor that
-        # choice by forcing fix_polarity to leave the signal as-is instead
-        # of silently re-flipping it via the automatic polarity vote.
-        force_pol = False if (no_filter and not params.get("invert_signal", False)) else None
+        # unfiltered signal, or inverted it by hand, honor that choice by
+        # forcing fix_polarity to leave the signal as-is instead of
+        # silently re-flipping it via the automatic polarity vote.
+        force_pol = False if (no_filter or params.get("invert_signal", False)) else None
 
         def _polarity_prog(pct: int, msg: str) -> None:
             _prog(45 + int(pct * 0.50), msg)
@@ -322,15 +322,6 @@ class SignalController:
             # fix_polarity AVANT la détection : le détecteur wavelet (comme SG)
             # travaille sur la dérivée positive → il faut que les R-peaks soient
             # positifs dans le signal, sinon seuls les artefacts positifs sont détectés.
-            #
-            # NOTE: unlike the SG-derivative/Envelope-Max/ML branches below,
-            # this call is NOT guarded by `if not params.get("invert_signal")`
-            # -- it always runs, even if the user already inverted manually.
-            # That asymmetry is intentional-or-unconfirmed (not verified
-            # against real double-inverted recordings) -- don't "fix" it by
-            # assuming it should match the other three methods without
-            # testing what Wavelet detection actually does on a
-            # user-already-inverted signal first.
             _prog(48, "Polarity correction…")
             sig, inverted, _, _ = fix_polarity(sig, fs, params["min_rr_ms"], force_polarity=force_pol)
             _prog(50, "CWT — separating noise / QRS / J-wave…")
@@ -403,7 +394,7 @@ class SignalController:
                 "no_filter_mode":  no_filter,
                 "all_cands":       peaks_sg,
                 "all_proms":       proms_sg if len(proms_sg) else np.ones(len(peaks_sg)),
-                "inverted":        False,
+                "inverted":        inverted,
             }
 
         if "envelope" in det_method.lower() or "max" in det_method.lower():

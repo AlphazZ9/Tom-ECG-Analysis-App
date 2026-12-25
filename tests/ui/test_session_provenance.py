@@ -171,3 +171,20 @@ def test_no_breathing_work_saves_no_breathing_key():
     app = _app_with_results()
     assert "breathing" not in SessionController(app).collect_session_state()
     assert sc_module.breathing_from_session({"breathing": "junk"}) == {}
+
+
+@pytest.mark.parametrize("invert, now, noted", [(True, False, True), (False, True, False)])
+def test_a_trace_turned_over_since_the_session_is_said(monkeypatch, invert, now, noted):
+    """Saved while Auto undid Invert signal: the restored trace is the other way up."""
+    app = _app_with_results()
+    app.signal.prepare_params = FilterParams(invert_signal=invert).to_dict()
+    app.signal.inverted = True
+    state = json.loads(json.dumps(SessionController(app).collect_session_state(), cls=_SessionEncoder),
+                       object_hook=_session_decode_hook)
+    monkeypatch.setattr(sc_module, "load_mat_signal",
+                        lambda path, ch=None: (np.zeros(int(FILE_S * FS)), "ECG", None, FS))
+    app._compute_preview_bundle = lambda sig, fs, params, **kw: {"inverted": now}
+    bundle = SessionController(app).restore_session_worker(state)
+    assert bundle["signal_inverted"] is now
+    assert any("Invert signal" in n for n in bundle["legacy_notes"]) is noted
+    assert bundle["trace_turned_over"] is noted
