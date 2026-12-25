@@ -187,3 +187,4 @@ def test_a_trace_turned_over_since_the_session_is_said(monkeypatch, invert, now,
     bundle = SessionController(app).restore_session_worker(state)
     assert bundle["signal_inverted"] is now
     assert any("Invert signal" in n for n in bundle["legacy_notes"]) is noted
+    assert bundle["trace_turned_over"] is noted

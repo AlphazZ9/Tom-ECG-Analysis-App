@@ -611,3 +611,16 @@ def test_the_shell_tick_shares_one_basis(app, monkeypatch):
     _edit_peaks(app)
     with app.freshness.one_basis():
         assert app.freshness.status("epochs").state != UP_TO_DATE
+
+
+def test_results_of_a_trace_turned_over_since_are_out_of_date(app):
+    """Also after saving again without a new analysis, and without a saved basis."""
+    _compute_all(app)
+    saved = app.freshness.saved_basis()
+    for basis in (saved, None):
+        app.freshness.stamp_restored(basis, peaks_moved=True)
+        states = _states(app)
+        assert {states[m] for m in ("core", "frequency", "nonlinear", "intervals",
+                                    "epochs", "rolling")} == {OUT_OF_DATE}
+    app.freshness.stamp_restored(app.freshness.saved_basis())
+    assert _states(app)["core"] == OUT_OF_DATE

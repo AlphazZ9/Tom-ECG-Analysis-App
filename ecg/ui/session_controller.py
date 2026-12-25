@@ -402,7 +402,9 @@ class SessionController:
         # and Wavelet could undo Invert signal gets its trace the other way up.
         saved_inverted = bool(state.get("signal_inverted", False))
         signal_inverted = bool(signal_bundle.get("inverted", saved_inverted))
-        if prepare_params.get("invert_signal") and saved_inverted and not signal_inverted:
+        turned_over = bool(prepare_params.get("invert_signal")
+                           and saved_inverted and not signal_inverted)
+        if turned_over:
             legacy_notes = list(legacy_notes or []) + [
                 "Invert signal is now obeyed, the trace is the other way up: "
                 "check it, then Detect Peaks and Analyze again"]
@@ -434,6 +436,7 @@ class SessionController:
             "manual_excluded":  set(int(x) for x in state.get("manual_excluded", [])),
             "manual_added":     set(int(x) for x in state.get("manual_added",    [])),
             "signal_inverted":  signal_inverted,
+            "trace_turned_over": turned_over,
             "no_filter_mode":   bool(state.get("no_filter_mode",  fp.no_filter)),
             "verified_for_training": bool(state.get("verified_for_training", False)),
             "results":          results,
@@ -757,7 +760,8 @@ class SessionController:
         # What the results rest on, relative to these (re-detected) peaks.
         fresh = getattr(self.app, "freshness", None)
         if fresh is not None:
-            fresh.stamp_restored(bundle.get("freshness_basis"))
+            fresh.stamp_restored(bundle.get("freshness_basis"),
+                                 peaks_moved=bool(bundle.get("trace_turned_over")))
         ui = getattr(self.app, "ui", None)
         if ui is not None:
             ui.computed_at = bundle.get("computed_at")

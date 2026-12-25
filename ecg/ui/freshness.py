@@ -250,13 +250,15 @@ class FreshnessService:
             basis["removed"] = _CHANGED_BEFORE_SAVE
         return basis
 
-    def stamp_restored(self, saved: "Optional[dict]" = None) -> None:
+    def stamp_restored(self, saved: "Optional[dict]" = None, peaks_moved: bool = False) -> None:
         """After a session restore: each module takes what *saved*
         (``saved_basis``) recorded, so results older than a peak edit stay out
         of date and results dropped by one still read as needing a re-run.
         A session older than that record cannot tell: what it brought back is
         taken to rest on the restored peaks and on the core results' recorded
-        window and RR bounds, which can differ from the restored entries."""
+        window and RR bounds, which can differ from the restored entries.
+        *peaks_moved*: the peaks were found again on another trace than the
+        results' (turned over since), so every result is out of date."""
         a = self.app.analysis
         a.basis.clear()
         self._computed_times().clear()      # the banner then gives reasons, not times
@@ -277,6 +279,8 @@ class FreshnessService:
         for module, has_result in computed.items():
             basis = self._restored_basis(saved.get(module), fallback if has_result else None)
             if basis is not None:
+                if peaks_moved:
+                    basis = {**basis, "peaks": _CHANGED_BEFORE_SAVE}
                 a.basis[module] = basis
 
     def _differences(self, module: str, ignore: "tuple[str, ...]" = ()) -> "list[str]":
