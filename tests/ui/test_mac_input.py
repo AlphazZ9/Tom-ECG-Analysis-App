@@ -177,3 +177,16 @@ def test_app_nap_is_held_off_on_a_mac_only():
     from ecg.mac_activity import keep_awake
     assert keep_awake() is (sys.platform == "darwin")
     assert keep_awake() is (sys.platform == "darwin")       # asked once
+
+
+def test_every_arrow_of_the_plots_is_drawn(recwarn):
+    """Helvetica Neue has no arrows: each came out as an empty box."""
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+    assert "DejaVu Sans" in plt.rcParams["font.family"]
+    fig = Figure()
+    FigureCanvasAgg(fig)
+    fig.text(0.5, 0.5, "→ ↑ ↓ Δ")
+    fig.canvas.draw()
+    assert not [w for w in recwarn if "missing from" in str(w.message)]

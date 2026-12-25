@@ -14,12 +14,14 @@ import pytest
 
 import customtkinter as ctk  # type: ignore[import-untyped]
 
+from ecg.ui import ctk_compat
 from ecg.ui.app_async import fit_progress_text, freeze_button_width, release_button_width
 from ecg.ui.plots import CanvasSlot
 
 
 @pytest.fixture
 def root():
+    ctk_compat.apply()              # as the app does before any widget
     try:
         r = ctk.CTk()
     except tk.TclError:

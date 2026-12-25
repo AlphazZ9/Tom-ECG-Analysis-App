@@ -183,7 +183,9 @@ log = logging.getLogger("ecg")
 # user-changeable (no picker) and apply_theme_config() never re-pushes
 # font.family (only colors), so this can't go stale.
 plt.rcParams.update({
-    "font.family":     THEME.font_family,
+    # DejaVu Sans (matplotlib's own) for the signs the font lacks: Helvetica
+    # Neue, on a Mac, has no arrows and drew an empty box for each.
+    "font.family":     [THEME.font_family, "DejaVu Sans"],
     "font.size":        10,
     "axes.titlesize":   11,
     "axes.titleweight": "bold",
