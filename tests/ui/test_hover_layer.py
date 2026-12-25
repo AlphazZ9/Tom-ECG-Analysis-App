@@ -3,6 +3,7 @@ over the figure's last render: the figure is not drawn again as the mouse
 moves, and the marker stays across a redraw of the figure."""
 from __future__ import annotations
 
+import time
 import tkinter as tk
 
 import numpy as np
@@ -21,7 +22,12 @@ def slot():
     r.geometry("900x600")
     s = CanvasSlot(r, 8, 5)
     s.update(lambda fig: fig.add_subplot(111).plot(np.arange(100)))
-    r.update()
+    # The slot fits its frame up to 600 ms after it is made, and draws the
+    # figure if the size changed: let that pass before draws are counted.
+    end = time.monotonic() + 0.8
+    while time.monotonic() < end:
+        r.update()
+        time.sleep(0.01)
     yield s, r
     r.destroy()
 
