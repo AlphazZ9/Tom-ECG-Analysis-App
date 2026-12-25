@@ -68,7 +68,8 @@ class MouseECG:
     # (~120 ms at 500 bpm).  Normal vagal RR swings in mice are only 5–10 ms,
     # so pNN50 is near 0 % for virtually every healthy mouse.
     # pNN6 (6 ms ≈ 5 % of mean RR) is the mouse-appropriate threshold.
-    # Reference: Thireau et al. 2008, Am J Physiol 294:H977.
+    # HRV in mice: Thireau et al. 2008, Exp Physiol 93(1):83-94. The 6 ms
+    # itself is this app's choice; it was not checked in that article.
     PNN_THRESHOLD: int = 6       # ms  — use for nk.hrv_time and manual pNN calc
 
     # ── Bandpass filter ─────────────────────────────────────
@@ -120,7 +121,12 @@ class MouseECG:
     # Full mouse P-QRS-T spans ~60–120 ms → ±100 ms window captures it safely
     BEAT_HALF_WIN_S: float = 0.10    # seconds  (±100 ms)
 
-    # ── HRV frequency bands (rodent, Thireau 2008) ──────────
+    # ── HRV frequency bands (mouse) ─────────────────────────
+    # LF from 0.4 Hz is the user's choice. Articles that cite Thireau et al.
+    # 2008 (Exp Physiol 93(1):83-94) use LF 0.15-1.5 and HF 1.5-5 Hz, and one
+    # (doi:10.3389/fphys.2012.00456) notes that others use 0.4-1.5 Hz for LF.
+    # Baudrie et al. 2007 (Am J Physiol Regul Integr Comp Physiol
+    # 292:R904-R912): 0.15-0.6 Hz (blood pressure) and 2.5-5 Hz (RR).
     # Mouse respiratory rate ≈ 2–4 Hz → HF band extends to 5 Hz
     VLF: tuple = (0.00, 0.40)    # Hz
     LF:  tuple = (0.40, 1.50)    # Hz
@@ -158,7 +164,7 @@ class MouseECG:
     SPECTRAL_MAX_EXCLUDED_FRAC: float = 0.05   # 5 % of the analysed span
 
     FREQ_BAND_PRESETS: "list[tuple[str, tuple[float, float], tuple[float, float], tuple[float, float]]]" = [
-        ("Mouse Thireau (default)", (0.00, 0.40), (0.40, 1.50), (1.50, 5.00)),
+        ("Mouse (default)", (0.00, 0.40), (0.40, 1.50), (1.50, 5.00)),
         ("Mouse LF/HF custom", (0.00, 0.40), (0.40, 2.00), (2.00, 5.00)),
     ]
 
@@ -173,7 +179,7 @@ class MouseECG:
     # Values outside these are physiologically impossible in mice;
     # they indicate delineation failures and are replaced with NaN.
     # Set at ~2× the normal range to allow for outlier beats.
-    # Reference: Gehrmann 2000, Mitchell 1998, Thireau 2008.
+    # Working bounds of this app, not limits taken from an article.
     PR_ABS_MIN:  float = 10.0   # ms  (< 10 ms = not physically possible)
     PR_ABS_MAX:  float = 80.0   # ms  (> 80 ms = delineation failure)
     QRS_ABS_MIN: float =  3.0   # ms  (< 3 ms  = noise / artefact)

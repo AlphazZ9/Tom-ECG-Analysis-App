@@ -89,7 +89,7 @@ recalculées sur les seules paires successives valides.
 | **MeanNN** | `hrv_time.HRV_MeanNN` | Moyenne des NN. | ms | ≈ 120 ms à 500 bpm |
 | **SDNN** | `hrv_time.HRV_SDNN` | Écart-type des NN (ddof = 1). Variabilité **globale** : rapide + lente + tendances de la fenêtre. Dépend fortement de la durée analysée : ne comparer que des fenêtres de même durée. | ms | |
 | **RMSSD** | `hrv_time.HRV_RMSSD` | Racine de la moyenne des carrés des différences successives `RRₙ₊₁ − RRₙ`, sur les paires successives valides. Variabilité **battement à battement**, surtout d'origine **parasympathique (vagale)**. | ms | |
-| **pNN6** | `hrv_time.HRV_pNN6` | % des paires successives valides dont `|RRₙ₊₁ − RRₙ| > 6 ms`. Seuil adapté à la souris (Thireau et al. 2008) : 6 ms ≈ 5 % du RR moyen. Indice **vagal**. | % | |
+| **pNN6** | `hrv_time.HRV_pNN6` | % des paires successives valides dont `|RRₙ₊₁ − RRₙ| > 6 ms`. Seuil choisi pour la souris dans l'app : 6 ms ≈ 5 % du RR moyen. Indice **vagal**. | % | |
 | pNN20, pNN50 *(human)* | `HRV_pNN20`, `HRV_pNN50` | Même chose avec des seuils de 20 et 50 ms, calibrés pour l'humain. Chez la souris pNN50 ≈ 0 % : affichés seulement sous « Show all ». Dénominateur NeuroKit = nombre de différences + 1. | % | à ne pas utiliser |
 | SDSD | `HRV_SDSD` | Écart-type des différences successives (paires valides). | ms | proche de RMSSD |
 | CVSD | `HRV_CVSD` | RMSSD / MeanNN. | — | |
@@ -115,8 +115,10 @@ recalculées sur les seules paires successives valides.
 
 La courbe de la PSD affichée est exactement ce spectre.
 
-**Bandes souris (Thireau 2008), par défaut** : VLF 0–0,4 Hz · LF 0,4–1,5 Hz ·
-HF 1,5–5 Hz. Un préréglage « LF/HF custom » existe (LF 0,4–2, HF 2–5 Hz).
+**Bandes souris** : VLF 0–0,4 Hz · LF 0,4–1,5 Hz · HF 1,5–5 Hz. Les articles ne
+commencent pas tous LF à la même fréquence : 0,15 Hz dans ceux qui citent Thireau
+et al. 2008 (Exp Physiol 93(1):83-94), 0,4 Hz dans d'autres. Indiquez vos bornes
+quand vous publiez LF, HF ou LF/HF.
 
 **Calcul refusé** (valeurs absentes, raison affichée) dans ces cas :
 - moins de 60 NN ;

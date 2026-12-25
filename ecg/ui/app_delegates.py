@@ -82,7 +82,7 @@ class DelegatesMixin:
     def _get_freq_bands(self: ECGApp) -> "tuple[tuple, tuple, tuple]":
         """Return (vlf, lf, hf) tuples from the selected band preset.
 
-        Reads ``cb_freq_band`` if it exists; falls back to Mouse Thireau defaults.
+        Reads ``cb_freq_band`` if it exists; falls back to the default mouse bands.
         """
         return self.analysis_ctrl.get_freq_bands()
 
