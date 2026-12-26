@@ -57,7 +57,9 @@ NOISE_COL = "#5F6368"    # rejected candidates (the noisy regions' grey of Detec
 # The three views of the plot card: one or two graphs at a time.
 V_TRACE, V_RATE, V_DIST, V_EVT = "Trace", "Rate over time", "Distributions", "Around events"
 V_PHASE = "HR per breath"
-VIEWS = (V_TRACE, V_RATE, V_DIST, V_PHASE, V_EVT)
+V_SWING = "Swing vs rate"
+VIEWS = (V_TRACE, V_RATE, V_DIST, V_PHASE, V_SWING, V_EVT)
+SWING_MIN_CYCLES = 10   # Swing vs rate: fewer points than this is not drawn
 EVT_PRE_S, EVT_POST_S = 30.0, 60.0      # Around events: the windows' defaults (s)
 # Rate over time: the span shown (None: the whole recording)
 RATE_SPANS = (("All", None), ("30 min", 1800.0), ("10 min", 600.0), ("2 min", 120.0))
@@ -130,6 +132,15 @@ HELP = (
     "when the heart rate peaks at the same point of every cycle. It says the two go "
     "together, not that one drives the other: the breathing is read on the ECG "
     "trace, so a movement stirs both at once.\n\n"
+    "Swing vs rate: one point per breath cycle, its swing against its own "
+    "breathing rate, with the straight line through the points. The swing follows "
+    "the breathing rate on its own \u2014 slower breathing leaves the vagus longer to "
+    "act, so the swing grows without the vagal drive changing \u2014 so two conditions "
+    "that breathe at different rates cannot be compared on the swing alone. A clear "
+    "slope here means the rate has to be taken into account; a flat cloud means it "
+    "can be set aside. HF power at the breathing rate is not given for a stretch "
+    "where the breathing is past half the heart rate: one interval per beat cannot "
+    "carry it, and the tile says how much was left out for that reason.\n\n"
     "Keys: A add the possible breath (circled in orange in a long interval), "
     "◀ ▶ the previous / next doubt (when none was flagged: the trace, one "
     "window).\n\n"
@@ -631,6 +642,95 @@ def draw_phase(fig: Any, cp: "Optional[bh.Coupling]", message: str = "") -> None
     _legend(ax)
 
 
+def _spearman(a: np.ndarray, b: np.ndarray) -> float:
+    """Spearman's rho of *a* and *b*: Pearson's r of their ranks, ties
+    averaged. A few wild swings (a cycle with a missed beat) then weigh no
+    more than any other point."""
+    def ranks(v: np.ndarray) -> np.ndarray:
+        order = np.argsort(v, kind="mergesort")
+        r = np.empty(len(v), dtype=float)
+        r[order] = np.arange(len(v), dtype=float)
+        # Ties share the mean of their ranks.
+        sv = v[order]
+        i = 0
+        while i < len(sv):
+            j = i
+            while j + 1 < len(sv) and sv[j + 1] == sv[i]:
+                j += 1
+            if j > i:
+                r[order[i:j + 1]] = np.mean(r[order[i:j + 1]])
+            i = j + 1
+        return r
+    ra, rb = ranks(np.asarray(a, float)), ranks(np.asarray(b, float))
+    if np.std(ra) == 0 or np.std(rb) == 0:
+        return float("nan")
+    return float(np.corrcoef(ra, rb)[0, 1])
+
+
+def draw_swing_vs_rate(fig: Any, cp: "Optional[bh.Coupling]", message: str = "") -> None:
+    """The heart rate's swing of each breath cycle against that cycle's own
+    breathing rate, with the straight line through the points and the rank
+    correlation.
+
+    The swing follows the breathing rate by itself: slower breathing leaves
+    the vagus longer to act, so the swing grows without the vagal drive
+    changing at all. Two conditions breathing at different rates therefore
+    cannot be compared on the swing alone, and this is the graph that shows
+    whether that is what is happening. *cp* None or too few cycles:
+    *message* alone.
+
+    Spearman's rho, not Pearson's r: a cycle holding a missed or an extra
+    beat gives a swing of hundreds of bpm, and a handful of those decide a
+    Pearson r. The same few points would flatten the axis, so it is cut
+    just above the bulk and the points left outside are counted in the
+    title rather than dropped.
+    """
+    P = th.PLOT
+    swing = np.asarray(getattr(cp, "per_cycle", np.array([])), dtype=float)
+    rate = np.asarray(getattr(cp, "per_cycle_rate", np.array([])), dtype=float)
+    ok = (np.isfinite(swing) & np.isfinite(rate) & (rate > 0)
+          if len(swing) == len(rate) else np.zeros(0, dtype=bool))
+    if cp is None or int(ok.sum()) < SWING_MIN_CYCLES:
+        ax = fig.add_subplot(111)
+        ax.axis("off")
+        ax.text(0.5, 0.5, message or
+                f"Fewer than {SWING_MIN_CYCLES} breath cycles measured: nothing to show.",
+                ha="center", va="center", fontsize=10, color=P["muted"], wrap=True,
+                transform=ax.transAxes)
+        return
+    swing, rate = swing[ok], rate[ok]
+    ax = fig.add_subplot(111)
+    ax.plot(rate, swing, "o", color=P["signal"], ms=3.5, alpha=0.45, mew=0)
+    med = float(np.median(swing))
+    rho = float("nan")
+    if len(swing) > 2 and np.std(rate) > 0 and np.std(swing) > 0:
+        rho = _spearman(rate, swing)
+        slope, intercept = np.polyfit(rate, swing, 1)
+        xs = np.array([rate.min(), rate.max()], dtype=float)
+        ax.plot(xs, slope * xs + intercept, "-", color=th.CHART["ORANGE_DARK"], lw=1.6,
+                label=f"least squares, {slope:+.2f} bpm per breath/min")
+    ax.axhline(med, color=P["muted"], lw=1.0, ls="--", label=f"median swing {med:.1f} bpm")
+    # The axis on the bulk: a few cycles with a missed or an extra beat
+    # swing by hundreds of bpm and would leave the rest a flat line.
+    top = max(float(np.percentile(swing, 99)) * 1.15, med * 3.0, med + 1.0)
+    n_out = int(np.sum(swing > top))
+    if n_out:
+        ax.set_ylim(min(0.0, float(swing.min())), top)
+    ax.set_xlabel("That cycle's breathing rate (/min)   ·   "
+                  + ("the swing follows the breathing rate here: compare conditions at the "
+                     "same rate" if np.isfinite(rho) and abs(rho) >= 0.3 else
+                     "little dependence on the breathing rate"))
+    ax.set_ylabel("HR swing in the cycle (bpm)")
+    title = f"{len(swing)} breath cycles"
+    if np.isfinite(rho):
+        title = f"rho = {rho:+.2f}  ·  " + title
+    if n_out:
+        title += f"  ·  {n_out} above the axis (a missed or an extra beat)"
+    ax.set_title(title, fontsize=9, loc="left", color=P["text"], pad=14)
+    _style(ax)
+    _legend(ax)
+
+
 def draw_breathing(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: float,
                    view: float, rpeaks: "Optional[np.ndarray]" = None,
                    which: str = V_TRACE, review: "Sequence[dict]" = (),
@@ -642,13 +742,16 @@ def draw_breathing(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: 
                    events_msg: str = "", width: float = VIEW_S,
                    coupling: "Optional[bh.Coupling]" = None,
                    coupling_msg: str = "") -> None:
-    """The view *which* of the breaths (V_TRACE, V_RATE, V_DIST, V_PHASE or
-    V_EVT); *width*: the seconds of trace shown."""
+    """The view *which* of the breaths (V_TRACE, V_RATE, V_DIST, V_PHASE,
+    V_SWING or V_EVT); *width*: the seconds of trace shown."""
     if which == V_EVT:
         draw_around_events(fig, events_resp, events_msg)
         return
     if which == V_PHASE:
         draw_phase(fig, coupling, coupling_msg)
+        return
+    if which == V_SWING:
+        draw_swing_vs_rate(fig, coupling, coupling_msg)
         return
     cands = resp.candidates(res)
     if which == V_RATE:
@@ -1130,8 +1233,15 @@ class BreathingTabMixin:
                 tile.value_label.configure(text=fmt.format(v) if np.isfinite(v) else "—",
                                            text_color=TEXT)
                 peak = cp.hf_ratio if cp is not None else float("nan")
+                # Windows dropped because the breathing is past half the
+                # heart rate were silent until now: the value simply went
+                # missing, with nothing said about why.
+                n_alias = int(getattr(cp, "hf_aliased", 0) or 0) if cp is not None else 0
                 tile.note_label.configure(
-                    text=unit + (f"\npeak ×{peak:.1f} the bands beside" if np.isfinite(peak) else ""))
+                    text=unit
+                    + (f"\npeak ×{peak:.1f} the bands beside" if np.isfinite(peak) else "")
+                    + (f"\n{n_alias} × {bh.HF_WIN_S:.0f} s left out: breathing past half the "
+                       "heart rate" if n_alias else ""))
                 continue
             if key == "rsa_plv":
                 v = cp.plv if cp is not None else float("nan")
@@ -1254,7 +1364,7 @@ class BreathingTabMixin:
         else:
             self._br_rate_nav.pack_forget()
         cp_view, cp_msg = None, ""
-        if which == V_PHASE:
+        if which in (V_PHASE, V_SWING):
             if self.detection.rpeaks_ok is None or not len(self.detection.rpeaks_ok):
                 cp_msg = "Detect the beats first: the heart rate is read between them."
             elif self._breathing_state() == OUT_OF_DATE:
@@ -1285,6 +1395,8 @@ class BreathingTabMixin:
                 "onset: each annotation's start" if which == V_EVT else
                 "every breath cycle stretched to the same length, then averaged"
                 if which == V_PHASE else
+                "one point per breath cycle: its swing against its own rate"
+                if which == V_SWING else
                 "the two rules, drawn: the red and orange lines are the thresholds")
         rp = self.detection.rpeaks_ok
         review = list(self._breathing_review())

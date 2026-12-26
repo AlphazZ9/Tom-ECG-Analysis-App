@@ -148,20 +148,20 @@ def _breathing_heart(f_br=0.8, amp_ms=3.0, rr_ms=150.0, dur=300.0, noise_ms=0.3,
 @pytest.mark.parametrize("f_br", [0.45, 0.8, 1.4, 2.0])
 def test_the_power_at_the_breathing_rate_wherever_it_is(f_br):
     r, pk = _breathing_heart(f_br=f_br)
-    p, ratio, n = bh.respiratory_hf(r, pk, 10_000.0)
-    assert n == 4
+    p, ratio, n, n_alias = bh.respiratory_hf(r, pk, 10_000.0)
+    assert n == 4 and n_alias == 0
     assert p == pytest.approx(4.5, rel=0.15) and ratio > 5      # 3² / 2
 
 
 def test_the_band_follows_a_breathing_rate_that_drifts():
     r, pk = _breathing_heart(f_br=lambda t: 0.8 + 0.7 * t / 600.0, dur=600.0)
-    p, ratio, _n = bh.respiratory_hf(r, pk, 10_000.0)
+    p, ratio, _n, _a = bh.respiratory_hf(r, pk, 10_000.0)
     assert p == pytest.approx(4.5, rel=0.15) and ratio > 3
 
 
 def test_no_peak_at_the_breathing_rate_is_a_ratio_near_one():
     r, pk = _breathing_heart(amp_ms=0.0, noise_ms=2.0)
-    p, ratio, _n = bh.respiratory_hf(r, pk, 10_000.0)
+    p, ratio, _n, _a = bh.respiratory_hf(r, pk, 10_000.0)
     assert p < 1.0 and ratio == pytest.approx(1.0, abs=0.5)
 
 
@@ -171,7 +171,9 @@ def test_the_power_is_not_given_where_it_cannot_be_measured():
     assert np.isnan(nan3[0]) and nan3[2] == 0
     assert bh.respiratory_hf(r, pk, 10_000.0, t_lo=60.0, t_hi=95.0)[2] == 1
     r2, pk2 = _breathing_heart(f_br=1.9, rr_ms=250.0)                  # past half of 240 bpm
-    assert bh.respiratory_hf(r2, pk2, 10_000.0)[2] == 0
+    aliased = bh.respiratory_hf(r2, pk2, 10_000.0)
+    # Not measured, and now it says why: every window was past half the heart rate.
+    assert aliased[2] == 0 and aliased[3] > 0
     assert np.isnan(bh.respiratory_hf(None, pk, 10_000.0)[0])
 
 
@@ -182,6 +184,22 @@ def test_a_missed_beat_does_not_add_to_the_power():
     bad = bh.respiratory_hf(r, kept, 10_000.0)[0]
     good = bh.respiratory_hf(r, kept, 10_000.0, breaks=miss)[0]
     assert bad > 10 and good == pytest.approx(4.5, rel=0.2)
+
+
+def test_a_breathing_rate_past_half_the_heart_rate_is_called_an_alias():
+    from ecg.core.analysis import breathing_alias_text
+
+    # 210/min = 3.5 Hz against 300 bpm = 5 Hz sampled: Nyquist is 2.5 Hz.
+    msg = breathing_alias_text(210.0, 300.0)
+    assert "above half the mean heart rate" in msg and "3.50 Hz" in msg
+    assert "folded back" in msg and "1.50 Hz" in msg          # |3.5 - 5| = 1.5
+    # Inside the limit, or a rate missing: nothing is said.
+    assert breathing_alias_text(120.0, 600.0) == ""           # 2 Hz under 5 Hz
+    assert breathing_alias_text(210.0, None) == ""
+    assert breathing_alias_text(None, 300.0) == ""
+    assert breathing_alias_text(float("nan"), 300.0) == ""
+    assert breathing_alias_text(210.0, float("nan")) == ""
+    assert breathing_alias_text(0.0, 300.0) == ""
 
 
 def test_where_the_breathing_is_said_only_out_of_hf():
@@ -281,3 +299,17 @@ def test_the_noise_stretches_are_left_out_of_the_score():
     p = bh.phase_locking(r, pk, FS, review)
     assert bh.PLV_MIN_CYCLES < p["n_cycles"] < 0.6 * n_all
     assert p["plv"] > 0.95
+
+
+def test_each_measured_cycle_carries_its_own_breathing_rate():
+    """Coupling.per_cycle_rate goes with per_cycle, point for point: the
+    swing is read against the rate it was measured at."""
+    x, pk = _speeding()
+    r = detect_breaths(x, FS, pk)
+    cp = bh.coupling(r, pk, FS)
+    assert len(cp.per_cycle_rate) == len(cp.per_cycle) == cp.n_cycles
+    ok = np.isfinite(cp.per_cycle_rate)
+    assert ok.all() and cp.per_cycle_rate.min() > 0
+    # 1 Hz then 2 Hz then 1 Hz: both rates are among the cycles measured.
+    assert np.any(np.abs(cp.per_cycle_rate - 60.0) < 6.0)
+    assert np.any(np.abs(cp.per_cycle_rate - 120.0) < 12.0)

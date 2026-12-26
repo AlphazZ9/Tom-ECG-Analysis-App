@@ -205,9 +205,11 @@ class Coupling:
     lag_s: float              # the heart rate follows the breathing rate by this (s; < 0: leads)
     lag_r: float              # their correlation at that lag (−1..1)
     per_cycle: np.ndarray = field(default_factory=lambda: np.array([]))  # swing, bpm
+    per_cycle_rate: np.ndarray = field(default_factory=lambda: np.array([]))  # its cycle, /min
     hf_ms2: float = float("nan")      # RR power at the breathing rate (respiratory_hf)
     hf_ratio: float = float("nan")    # the same over that of the bands beside it
     hf_windows: int = 0               # the windows both are the median of
+    hf_aliased: int = 0               # windows left out: breathing past half the heart rate
     plv: float = float("nan")         # the cycles' agreement on one swing (0 by chance, 1 same every cycle)
     plv_amp_bpm: float = float("nan")  # the swing that agrees, peak to trough (bpm)
     plv_phase_pct: float = float("nan")  # where in the cycle the heart rate peaks (% of it)
@@ -392,7 +394,7 @@ def coupling(res: "resp.Breaths", rpeaks: "Optional[np.ndarray]", fs: float,
     ``respiratory_hf``, on the RR intervals HRV keeps (*breaks*, *rr_bounds*)."""
     nan = float("nan")
     t_h, hr = _hr_beats(rpeaks, fs)
-    swings, pct = [], []
+    swings, pct, rates = [], [], []
     if res is not None and res.n > 2 and len(t_h) > 3:
         b_ok, i_ok, _n = resp.kept(res, review)
         tp = res.t_peak
@@ -405,6 +407,11 @@ def coupling(res: "resp.Breaths", rpeaks: "Optional[np.ndarray]", fs: float,
             if len(seg) >= 3:
                 swings.append(float(seg.max() - seg.min()))
                 pct.append(100.0 * swings[-1] / float(np.mean(seg)))
+                # The cycle's own rate, to show the swing against it: the
+                # swing follows the breathing rate on its own, so a swing
+                # read without it can be a rate change in disguise.
+                dt = float(tp[i + 1] - tp[i])
+                rates.append(60.0 / dt if dt > 0 else nan)
     lag, r_best = nan, nan
     if res is not None and res.n > 10 and len(t_h) > 10:
         grid, s = rate_grids(res, review, rpeaks, fs, grid_hz=GRID_HZ)
@@ -445,16 +452,18 @@ def coupling(res: "resp.Breaths", rpeaks: "Optional[np.ndarray]", fs: float,
             if np.isfinite(cc).any():
                 j = int(np.nanargmax(np.abs(cc)))
                 lag, r_best = float(lags[j] / GRID_HZ), float(cc[j])
-    hf, ratio, n_win = respiratory_hf(res, rpeaks, fs, review, t_lo, t_hi, breaks, rr_bounds)
+    hf, ratio, n_win, n_alias = respiratory_hf(res, rpeaks, fs, review, t_lo, t_hi,
+                                               breaks, rr_bounds)
     pl = phase_locking(res, rpeaks, fs, review, t_lo, t_hi)
-    return Coupling(hf_ms2=hf, hf_ratio=ratio, hf_windows=n_win,
+    return Coupling(hf_ms2=hf, hf_ratio=ratio, hf_windows=n_win, hf_aliased=n_alias,
                     plv=pl["plv"], plv_amp_bpm=pl["amp_bpm"],
                     plv_phase_pct=pl["phase_pct"], plv_cycles=int(pl["n_cycles"]),
                     phase_bins=pl["bins"], phase_sem=pl["sem"], phase_n=pl["n"],
                     rsa_bpm=float(np.median(swings)) if swings else nan,
                     rsa_pct=float(np.median(pct)) if pct else nan,
                     n_cycles=len(swings), lag_s=lag, lag_r=r_best,
-                    per_cycle=np.asarray(swings, dtype=float))
+                    per_cycle=np.asarray(swings, dtype=float),
+                    per_cycle_rate=np.asarray(rates, dtype=float))
 
 
 def coupling_metrics(c: Coupling) -> "dict[str, float]":
@@ -469,8 +478,8 @@ def respiratory_hf(res: "Optional[resp.Breaths]", rpeaks: "Optional[np.ndarray]"
                    review: "Sequence[dict]" = (), t_lo: float = 0.0,
                    t_hi: float = float("inf"), breaks: "Optional[np.ndarray]" = None,
                    rr_bounds: "Optional[tuple[float, float]]" = None
-                   ) -> "tuple[float, float, int]":
-    """(power, ratio, windows): the power (ms²) of the RR intervals within
+                   ) -> "tuple[float, float, int, int]":
+    """(power, ratio, windows, aliased): the power (ms²) of the RR intervals within
     ± HF_HALF of the breathing rate, and that power over the one of the two
     half-bands beside it (about 1: no peak at the breathing rate, the power is
     only the background's).
@@ -480,21 +489,23 @@ def respiratory_hf(res: "Optional[resp.Breaths]", rpeaks: "Optional[np.ndarray]"
     LF / HF, hrv_spectrum_gapped), and both results are the median over the
     windows. A window is left out when the breaths kept do not cover
     HF_MIN_COVER of it, when its spectrum is withheld, or when the band goes
-    past half its heart rate. (nan, nan, 0) without any."""
+    past half its heart rate -- *aliased* counts those last ones, so that the
+    tab can say why a stretch has no value instead of dropping it in silence.
+    (nan, nan, 0, 0) without any."""
     nan = float("nan")
     if res is None or res.n < 3 or rpeaks is None or len(rpeaks) < 4:
-        return nan, nan, 0
+        return nan, nan, 0, 0
     lo, hi = rr_bounds or (MouseECG.RR_MIN_MS, MouseECG.HRV_RR_MAX_DEFAULT_MS)
     rr = rr_interval_series(rpeaks, fs, lo, hi, breaks=breaks)
     start = max(float(t_lo), 0.0)
     end = min(float(t_hi), float(rr["t_s"][-1]))
     if end - start < HF_MIN_WIN_S:
-        return nan, nan, 0
+        return nan, nan, 0, 0
     n_win = max(1, int((end - start) / HF_WIN_S))
     win = min(HF_WIN_S, end - start)
     _b, i_ok, _n = resp.kept(res, review)
     iv, t0, t1 = res.intervals, res.t_peak[:-1], res.t_peak[1:]
-    powers, ratios = [], []
+    powers, ratios, n_alias = [], [], 0
     for k in range(n_win):
         a, b = start + k * win, start + (k + 1) * win
         q = i_ok & (t0 >= a) & (t1 <= b)
@@ -507,6 +518,7 @@ def respiratory_hf(res: "Optional[resp.Breaths]", rpeaks: "Optional[np.ndarray]"
         f0 = 1.0 / float(np.median(iv[q]))
         half = max(HF_HALF * f0, HF_HALF_MIN_HZ)
         if f0 + half > 500.0 / float(np.mean(rr["rr_ms"][m & rr["valid"]])):
+            n_alias += 1
             continue                                 # past half the heart rate
         f, p, df = spec["freqs"], spec["psd"], float(spec["df_hz"])
         inside = float(p[band_mask(f, (f0 - half, f0 + half))].sum() * df)
@@ -519,5 +531,6 @@ def respiratory_hf(res: "Optional[resp.Breaths]", rpeaks: "Optional[np.ndarray]"
         if n_in and n_be and beside > 0:
             ratios.append((inside / n_in) / (beside / n_be))
     if not powers:
-        return nan, nan, 0
-    return (float(np.median(powers)), float(np.median(ratios)) if ratios else nan, len(powers))
+        return nan, nan, 0, n_alias
+    return (float(np.median(powers)), float(np.median(ratios)) if ratios else nan,
+            len(powers), n_alias)

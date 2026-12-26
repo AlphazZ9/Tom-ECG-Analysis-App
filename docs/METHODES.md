@@ -173,7 +173,23 @@ est devenu Sliding, *Beat Template* et *Intervals* sont Morphology & Intervals,
   ± 0,1 Hz), par fenêtre de 60 s, médiane des fenêtres
   (`breath_hr.respiratory_hf`). Cette largeur est un choix de l'app : sur 14
   enregistrements sous anesthésie, la fréquence respiratoire reste surtout à
-  ± 10 % environ dans une même minute.
+  ± 10 % environ dans une même minute. Une fenêtre dont la bande dépasserait
+  la moitié de sa propre FC est écartée, et leur nombre est indiqué (la tuile
+  et les notes de l'export) au lieu de voir la valeur disparaître en silence.
+  **Respiration au-delà de la moitié de la FC**
+  (`analysis.breathing_alias_text`) : la série RR est échantillonnée une fois
+  par battement, donc sa fréquence de Nyquist vaut la moitié de la FC. Une
+  fréquence respiratoire au-dessus n'est pas absente du spectre : elle est
+  repliée en |f − k·fs| et comptée là, et c'est ainsi qu'un pic respiratoire
+  apparaît dans LF. L'app le dit à côté de LF/HF et dans le Report, avec la
+  fréquence où elle atterrit. Chez la souris le cas est réel : 5 Hz à 600 bpm
+  contre 6–12 Hz en flairage. Aucune valeur n'est modifiée.
+  **Amplitude en fonction de la fréquence respiratoire** (onglet Breathing,
+  *Swing vs rate*) : l'amplitude de chaque cycle contre la fréquence de ce
+  cycle, avec la droite des moindres carrés et le r de Pearson. L'amplitude
+  augmente d'elle-même quand la respiration ralentit, à commande vagale
+  inchangée : deux conditions qui respirent à des rythmes différents ne se
+  comparent donc pas sur la seule amplitude.
 - **Échantillons manquants** (valeurs NaN / infinies dans le fichier,
   `ecg.core.gaps`) : chaque trou est comblé linéairement entre ses voisins
   valides pour que filtres et détecteurs puissent tourner, et couvert par une
