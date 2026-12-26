@@ -10,3 +10,4 @@
 - **A page shown again on a Mac** asks to be drawn at once; it could stay empty until the window was redrawn.
 - **One render instead of two.** On a slow machine, a plot of a tab just opened could be rendered twice in a row.
 - **Memory on a Mac.** Morphology's worker processes are cut to the free memory there too, as on Windows. macOS is asked not to slow the app while it works behind another window.
+- **Letters cut at the bottom on a Mac.** The lower part of g, p and y was missing in the tab names, the labels, the check boxes and some buttons.
