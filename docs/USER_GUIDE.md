@@ -232,22 +232,28 @@ looks for no breath there. Before 6.3.0 such a file gave no peak at all. The
 automatic regions can be removed like any other (at your own risk); they are
 renewed at each Detect Peaks, the ones marked by hand stay.
 
-The **Signal quality** panel on the right of the plot gives the
-signal-quality score (0–100; good ≥ 80, fair ≥ 50), built from how closely
-the beats match the recording's own beat template, how much time has beats
-missing (an RR much longer than its neighbours) and how many peaks are not
-beats (an RR much shorter). It does not depend on the heart rate and is the
-same before and after Analyze. Noisy regions and gaps are left out of it; the
-part of the trace that remains is shown beside it ("· 97 % analysable") when
-below 100 %. A "fair" or "poor" score on a clean-looking trace usually means
-the threshold takes noise or T waves: look at the detail plot. Heart rate, RR and HRV (SDNN / RMSSD / pNN6)
-are on **Rhythm & HRV** and **Report**. Under the quality plots,
+The **Signal quality** panel on the right of the plot says what hinders
+reading the R peaks:
+
+- **Background noise**: what changes from one beat to the next between the
+  waves, in % of the R height. Lower is better.
+- **Artifacts**: how many times something above half the R height shows up
+  between two beats (a spike, a burst of noise), and the time they touch.
+- **Missed beats?**: RR intervals much longer than those around them.
+  This is about the detection, not the signal: a clean trace can have many
+  with one Method and none with another. A true pause looks the same.
+
+**Places to check** lists them all: click one to see it on the trace, where
+artifacts are shaded in orange. Noisy regions and gaps are left out. The
+values follow the peaks, before and after Analyze; definitions are in
+[METHODS](METHODS.md#signal-quality).
+Heart rate, RR and HRV (SDNN / RMSSD / pNN6)
+are on **Rhythm & HRV** and **Report**. Under the list,
 **Review artifacts** and **Check agreement** share one row, then
 **Auto-correct artifacts on Analyze all**; at the bottom, the **ML DETECTOR**
 section (see [ML R-peak detector](#ml-r-peak-detector) below). On a short
-window the panel drops the correlation histogram first, then the curve over
-time (its title then reads "taller window needed"); both come back when the
-window is taller. Excluding, adding,
+window the panel drops the list (its title then reads "taller window
+needed"); it comes back when the window is taller. Excluding, adding,
 or undoing a peak clears the HRV numbers immediately (they'd otherwise
 be describing beats that no longer match what's on screen) — click
 **Analyze all** again to recompute them from the corrected peaks.
@@ -259,8 +265,8 @@ the **training examples** are recordings whose peaks you detected with
 another method and corrected. Its controls sit at the bottom of the
 **Signal quality** panel, in the **ML DETECTOR** section, whatever the
 Method — the examples are prepared with the other methods, before any model
-exists. The section is collapsed by default (one row, so the quality plots
-keep their room on a small screen): click its header **ML DETECTOR ▸** to
+exists. The section is collapsed by default (one row, so the list of places
+keeps their room on a small screen): click its header **ML DETECTOR ▸** to
 open it; it stays as you leave it. Its header always shows a short status
 ("No model yet · 2 examples", "Model ready · 7 examples", "Retrain
 suggested"); opened, one line under it says what to do next ("Add at least 5
@@ -327,7 +333,7 @@ line is the active detection threshold.
 <img src="screenshots/03_detection_zoom_bradycardia.png" width="800" alt="Detection view zoomed on 246–250 s: a noise burst and an isolated premature beat">
 
 The screenshot above is zoomed on 246–250 s of the same recording: a
-burst of noise near 248 s (the dip in the quality trace) and
+burst of noise near 248 s and
 an isolated premature beat at 247.7 s, visible as the short RR followed by a
 longer one in the RR / HR traces below. Premature beats, pauses and
 brady- / tachycardia runs are what the [Events](#abnormal-events) tab
@@ -1622,16 +1628,12 @@ asymmetries of short-term heart period variability are linked to
 autonomic regulation. *Am J Physiol Regul Integr Comp Physiol*
 295:R550–R557.
 
-The **Morphological quality over time** plot (Signal & Detection) places each beat's template
-correlation at the time of that beat: peaks too close to the signal edges
-are not scored and are simply absent (earlier versions paired the scores
-with the peaks from the first one, a one-beat shift when the first peak
-was excluded). The "Poor-shape-match time" tile and the RR CSV "quality"
+The "Poor-shape-match time" of the full export tables and the RR CSV "quality"
 column both attribute each RR interval to the scored beat it starts at
 (in the CSV: the row's Time_s − RR_ms, Time_s being the interval end).
 For a session saved by an older version, which did not record the scored
 beats, they are rebuilt on restore from the restored peaks; when that is
-ambiguous the curve, the tile ("—") and the CSV column are all left out
+ambiguous that value and the CSV column are left out
 and the status bar says to re-run Analyze.
 
 The RR-asymmetry bar chart (Rhythm & HRV) shows decelerations and accelerations as

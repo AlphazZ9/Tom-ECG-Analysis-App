@@ -18,10 +18,10 @@ from ecg.core.analysis import (
 )
 from ecg.core.metric_table import (
     MISSING, MODULES, MetricTable, build_metric_table, interval_rows,
-    intervals_measured, quality_tile_texts,
+    intervals_measured, artifact_text,
 )
 
-from tests.helpers import make_synth_ecg
+from tests.helpers import make_quality, make_synth_ecg
 
 pytestmark = pytest.mark.skipif(not analysis.NK_AVAILABLE, reason="neurokit2 not installed")
 
@@ -94,25 +94,22 @@ def test_asymmetry_is_the_summary_calculation(results):
 
 
 def test_quality_rows_and_shared_texts(results):
-    t = build_metric_table(results, sig_quality=66)
+    t = build_metric_table(results, sig_quality=make_quality())
     bc = results["beat_corr"]
     n_bad = int(np.sum(bc < 0.90))
     assert t.value("quality.mean_corr") == float(np.nanmean(bc))
     assert t.value("quality.n_bad") == n_bad
     assert t.value("quality.bad_pct") == 100.0 * n_bad / len(bc)
-    assert t.value("quality.score") == 66
+    assert t.value("quality.noise_pct") == 1.4
     assert _same(t.value("quality.noisy_time_pct"), noisy_time_pct(results))
-    texts = quality_tile_texts(t)
-    assert texts["sq_corr"] == f"{float(np.nanmean(bc)):.3f}"
-    assert texts["sq_badbeats"] == f"{100.0 * n_bad / len(bc):.1f}%  ({n_bad}/{len(bc)})"
-    assert texts["sq_artifact"] == "not applied"
+    assert artifact_text(t) == "not applied"
 
 
 def test_artifact_rows_and_text():
     arep = {"n_in": 100, "n_out": 97, "n_duplicate": 1, "n_nonphysio": 0, "n_ectopic": 2}
     t = build_metric_table({}, artifact_report=arep)
     assert t.value("artifact.removed") == 3
-    assert quality_tile_texts(t)["sq_artifact"] == "3  (1 dup · 0 non-physio · 2 ectopic)"
+    assert artifact_text(t) == "3  (1 dup · 0 non-physio · 2 ectopic)"
 
 
 # ── missing values ─────────────────────────────────────────────────────────

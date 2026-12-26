@@ -1639,9 +1639,7 @@ def _scored_beats(
 def _two_pass_template(beat_matrix: np.ndarray) -> "tuple[np.ndarray, np.ndarray, np.ndarray]":
     """(beat_template, beat_sd, beat_corr) of the beats in *beat_matrix*
     (one row per beat): Pearson r of each beat with a rough mean, a refined
-    template from the beats with r >= 0.75, then r again against it. Shared
-    by compute_beat_correlation and the signal quality score
-    (ecg.core.quality.sample_beat_corr)."""
+    template from the beats with r >= 0.75, then r again against it."""
     # ── Pass 1: rough mean beat from all beats ───────────────────────
     rough_mean    = beat_matrix.mean(axis=0)
 

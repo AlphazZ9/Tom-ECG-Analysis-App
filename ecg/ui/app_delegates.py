@@ -169,7 +169,7 @@ class DelegatesMixin:
         return self.detection_ctrl.run_detection(thresh)
 
     def _update_signal_quality(self: ECGApp, accepted: "Optional[np.ndarray]") -> None:
-        """The signal quality score of *accepted* (ecg.core.quality)."""
+        """The signal quality with the peaks *accepted* (ecg.core.quality)."""
         self.detection_ctrl.update_signal_quality(accepted)
 
     def _on_project_name_change(self: ECGApp, event=None) -> None:
@@ -794,7 +794,7 @@ class DelegatesMixin:
         and the results computed before shown as out of date (their RR
         intervals are left out of HR / HRV from the next run)."""
         self._session_dirty = True
-        # The score leaves the noisy regions out and shows the analysable part.
+        # The noisy regions are left out of the quality panel.
         self._update_signal_quality(self.detection.rpeaks_ok)
         self._draw_detail()
         self._update_noise_count()
@@ -812,7 +812,7 @@ class DelegatesMixin:
         self._refresh_annotation_chips()
 
     def _toggle_rrhr_strip(self: ECGApp) -> None:
-        """Show/hide the RR/HR/Quality sub-plot strip below the detail plot.
+        """Show/hide the RR/HR sub-plot strip below the detail plot.
 
         Hiding it lets the detail plot reclaim row 1's space (weight=0 makes
         row 0 the only expanding row); showing it restores the 70/30 split.
@@ -904,7 +904,7 @@ class DelegatesMixin:
           judge filter settings before committing to Preview Detection.
 
         *full*: when False, skips draw_overview()/draw_detail_rrhr() -- the
-        minimap and RR/HR/Quality strip, neither of which reads hover state
+        minimap and RR/HR strip, neither of which reads hover state
         or changes from a hover-only redraw (see detection_controller's
         flush_hover_redraw, the one caller that passes full=False). Both are
         a full fig.clear()+rebuild+constrained-layout-solve each, so paying

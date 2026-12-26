@@ -17,7 +17,7 @@ from ecg.io.export import ExcelExporter
 from ecg.ui.export_controller import ExportController, pdf_metric_rows
 from ecg.ui.state import AnalysisState, DetectionState, SignalState
 
-from tests.helpers import make_synth_ecg
+from tests.helpers import make_quality, make_synth_ecg
 
 pytestmark = pytest.mark.skipif(not analysis.NK_AVAILABLE, reason="neurokit2 not installed")
 
@@ -35,7 +35,7 @@ def _sheet_rows(ws):
 def _app(sig, fs, rp, r, **analysis_kw):
     return SimpleNamespace(
         analysis=AnalysisState(results=r, analysed_window=(0.0, 0.0), **analysis_kw),
-        detection=DetectionState(rpeaks_ok=rp, sig_quality=80),
+        detection=DetectionState(rpeaks_ok=rp, sig_quality=make_quality()),
         signal=SignalState(fs=fs, filtered=sig, raw_norm=sig, time=np.arange(len(sig)) / fs,
                            filepath="C:/data/m1.mat"),
         ent_subject=SimpleNamespace(get=lambda: "m1"),

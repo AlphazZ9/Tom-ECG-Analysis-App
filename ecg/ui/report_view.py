@@ -272,13 +272,13 @@ def report_text(
             out.append(row(line.label, line.state + ("" if line.include or not line.can_include
                                                      else "  (left out)")))
 
-    if full.has("quality.score") and full.finite("quality.score") is not None:
-        out += ["", title("SIGNAL QUALITY", REPORT_QUALITY),
-                row("Score", f"{full.text('quality.score', 0)} / 100")]
-        for key, label, unit, dec in (("quality.coverage", "Analysable time", "%", 1),
-                                      ("quality.mean_corr", "Mean beat correlation", "", 3),
-                                      ("quality.bad_pct", "Beats below 0.90", "%", 1),
-                                      ("quality.noisy_time_pct", "Time below 0.90", "%", 1)):
+    if full.has("quality.noise_pct"):
+        out += ["", title("SIGNAL QUALITY", REPORT_QUALITY)]
+        for key, label, unit, dec in (("quality.noise_pct", "Background noise", "% of R height", 1),
+                                      ("quality.n_artifacts", "Artifacts", "", 0),
+                                      ("quality.artifact_time_s", "Artifact time", "s", 1),
+                                      ("quality.n_missed", "Possible missed beats", "", 0),
+                                      ("quality.coverage", "Analysable time", "%", 1)):
             rec = full.row(key)
             if rec is not None and full.finite(key) is not None:
                 text = u(full.text(key, dec), unit)

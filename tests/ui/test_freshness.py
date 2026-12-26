@@ -21,7 +21,7 @@ from ecg.ui.freshness import (
 )
 from ecg.ui.state import AnalysisState, DetectionState, SignalState
 
-from tests.helpers import make_synth_ecg
+from tests.helpers import make_quality, make_synth_ecg
 
 pytestmark = pytest.mark.skipif(not analysis.NK_AVAILABLE, reason="neurokit2 not installed")
 
@@ -89,7 +89,7 @@ class _App:
 
     def __init__(self, sig, fs, peaks) -> None:
         self.analysis = AnalysisState()
-        self.detection = DetectionState(rpeaks_ok=peaks, sig_quality=80, all_candidates=peaks)
+        self.detection = DetectionState(rpeaks_ok=peaks, sig_quality=make_quality(), all_candidates=peaks)
         self.signal = SignalState(fs=fs, filtered=sig, time=np.arange(len(sig)) / fs,
                                   filepath="C:/data/m1.mat")
         self._slots = _Slots()

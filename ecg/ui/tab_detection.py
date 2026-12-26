@@ -13,19 +13,19 @@ from typing import TYPE_CHECKING, Any
 import customtkinter as ctk  # type: ignore[import-untyped]
 import tkinter as tk
 from ecg.ui.theme import (
-    BG, TEXT, MUTED, LIGHT, PLOT, ORANGE, GREEN, RED, SPACE_XS, SPACE_S, SPACE_M, SPACE_L,
+    BG, TEXT, MUTED, LIGHT, PLOT, ORANGE, RED, SPACE_XS, SPACE_S, SPACE_M, SPACE_L,
     FONT_LABEL, FONT_SMALL, FONT_HINT, FONT_CARD_TITLE,
     FONT_KPI_LABEL, FONT_SUBSECTION,
 )
 from ecg.ui.theme import (
-    THEME, card_style, cell_style, HAIRLINE, FONT_SECTION_HDR, FONT_SCORE, FONT_BODY, FONT_KPI_VALUE, PAGE_PAD_X,
+    THEME, card_style, cell_style, HAIRLINE, FONT_SECTION_HDR, FONT_KPI_VALUE, PAGE_PAD_X,
     PAGE_PAD_Y, PAGE_GAP, CARD_PAD,
 )
 from ecg.ui.theme import input_style
 from ecg.ui.theme import BTN_H, button_style, disabled_style, toggle_style
 from ecg.core.detection import detect_rr_artifacts
 from ecg.core.models import MouseECG
-from ecg.core.quality import quality_word
+from ecg.core.quality import ARTIFACT, Place
 from ecg.ui.ctk_compat import label_room
 from ecg.ui.mac_input import keys
 from ecg.ui.plots import CanvasSlot
@@ -40,8 +40,9 @@ if TYPE_CHECKING:
     from ecg.ui.app import ECGApp
 
 QUALITY_PANEL_W = 320
-# Below this the quality plots' ticks and labels overlap.
-QUALITY_PLOT_MIN_H = 70
+# Below this the list of places shows no more than a row or two.
+QUALITY_LIST_MIN_H = 70
+PLACES_TITLE = "Places to check"
 
 
 log = logging.getLogger("ecg")
@@ -317,13 +318,13 @@ class TabDetectionMixin:
 
         # Annotations and noisy regions: chips of the detection bar above.
 
-        # ── RR/HR/Quality strip toggle ───────────────────────────────────────
+        # ── RR/HR strip toggle ───────────────────────────────────────
         rrhr_chip = self._toolbar_chip(hdr)
         rrhr_chip.pack(side="left")
         _rrhr_on = self.ui.rrhr_strip_visible
         self.btn_toggle_rrhr = ctk.CTkButton(
             rrhr_chip,
-            text="RR/HR/Quality",
+            text="RR/HR",
             width=118,
             command=self._toggle_rrhr_strip,
             **{**button_style("secondary"), **toggle_style(_rrhr_on)},
@@ -391,9 +392,10 @@ class TabDetectionMixin:
         self._on_det_method_change(self.cb_det_method.get())
 
     def _build_quality_panel(self: ECGApp, parent) -> None:
-        """Quality belongs next to the signal it judges. Values come from
-        plot_quality_panel() once core results exist; the score and the
-        detector agreement from _refresh_quality_live()."""
+        """Quality belongs next to the signal it judges: how much background
+        noise, how many artifacts, and where they are (ecg.core.quality). It
+        follows the peaks (_refresh_quality_live); only the auto-correction
+        line follows the results."""
         # Its width follows the font size, so its labels fit at any scale.
         panel_w = int(QUALITY_PANEL_W * THEME.font_scale)
         panel = ctk.CTkFrame(parent, width=panel_w, **card_style())
@@ -402,30 +404,21 @@ class TabDetectionMixin:
 
         # On a Mac the labels bring part of the margins around them.
         room = label_room()
-        # The mockup's card: title, the score in 40 px, then grey stat cells
-        # two by two (11 px label, 18 px value), 16 px inside the card.
+        # The mockup's card: title, then grey stat cells two by two (11 px
+        # label, 18 px value), 16 px inside the card.
         ctk.CTkLabel(panel, text="SIGNAL QUALITY", font=FONT_SECTION_HDR, text_color=MUTED,
                      anchor="w", height=16).pack(fill="x", padx=CARD_PAD,
                                                  pady=(CARD_PAD - 4 - room, 0))
 
-        score_row = ctk.CTkFrame(panel, fg_color="transparent")
-        score_row.pack(fill="x", padx=CARD_PAD)
         self._quality_vals = {}
-        self._quality_vals["sq_score"] = ctk.CTkLabel(
-            score_row, text="—", font=FONT_SCORE, text_color=TEXT, anchor="w", height=48)
-        self._quality_vals["sq_score"].pack(side="left")
-        self.lbl_quality_word = ctk.CTkLabel(
-            score_row, text="", font=FONT_BODY, text_color=MUTED, anchor="w")
-        self.lbl_quality_word.pack(side="left", padx=(SPACE_M, 0), pady=(SPACE_M, 0))
-
         grid = ctk.CTkFrame(panel, fg_color="transparent")
-        grid.pack(fill="x", padx=CARD_PAD, pady=(0, SPACE_S - room))
+        grid.pack(fill="x", padx=CARD_PAD, pady=(SPACE_S, SPACE_S - room))
         grid.grid_columnconfigure((0, 1), weight=1, uniform="q")
         cell_w = (panel_w - 2 * CARD_PAD - 10) // 2 - 20
         for i, (key, label) in enumerate((
-                ("sq_corr", "Template correlation"),
-                ("sq_noisy_time", "Time below 0.90"),
-                ("sq_badbeats", "Beats below 0.90"),
+                ("sq_noise", "Background noise"),
+                ("sq_n_artifacts", "Artifacts"),
+                ("sq_missed", "Missed beats?"),
                 ("sq_agree", "Detectors agree"))):
             cell = ctk.CTkFrame(grid, **cell_style())
             cell.grid(row=i // 2, column=i % 2, sticky="nsew",
@@ -462,53 +455,81 @@ class TabDetectionMixin:
             "Beats confirmed by at least one other detector, after Check detector "
             "agreement (below)")
 
-        # The curve's title is packed before the rows at the bottom: pack
-        # gives room in packing order, so it stays on screen (saying why the
-        # curve is missing) when the open ML section leaves the plots none.
-        time_head = ctk.CTkLabel(panel, text="Template correlation over time",
-                                 font=FONT_KPI_LABEL, text_color=MUTED, anchor="w", height=14)
-        time_head.pack(side="top", fill="x", padx=CARD_PAD)
+        for key, tip in (
+                ("sq_noise", "What changes from one beat to the next between the waves, in % of the "
+                             "R height (lower is better)"),
+                ("sq_n_artifacts", "Deflections above half the R height between two beats, or R "
+                                 "peaks of an unusual height; less than 1 s apart = one"),
+                ("sq_missed", "RR longer than 1.6 times those around it: a beat not detected, "
+                              "or a true pause")):
+            self._bind_hover_tip(self._quality_vals[key], tip)
 
-        # Bottom next: the two plots share what is left.
+        # The list's title is packed before the rows at the bottom: pack
+        # gives room in packing order, so it stays on screen (saying why the
+        # list is missing) when the open ML section leaves the list none.
+        self.lbl_places = ctk.CTkLabel(panel, text=PLACES_TITLE, font=FONT_KPI_LABEL,
+                                       text_color=MUTED, anchor="w", height=14)
+        self.lbl_places.pack(side="top", fill="x", padx=CARD_PAD)
+
+        # Bottom next: the list takes what is left.
         self._build_quality_actions(panel)
 
-        plots = ctk.CTkFrame(panel, fg_color="transparent")
-        plots.pack(side="top", fill="both", expand=True, padx=CARD_PAD - SPACE_XS)
-        plots.grid_columnconfigure(0, weight=1)
-        self._quality_plots = plots
-        for row, (key, title) in enumerate((("quality_time", "Template correlation over time"),
-                                            ("quality_hist", "Template correlation histogram"))):
-            if row == 0:
-                head = time_head
-            else:
-                head = ctk.CTkLabel(plots, text=title, font=FONT_KPI_LABEL, text_color=MUTED,
-                                    anchor="w", height=14)
-                head.grid(row=2 * row, column=0, sticky="ew", padx=SPACE_XS)
-            plots.grid_rowconfigure(2 * row + 1, weight=1)
-            box = tk.Frame(plots, bg=PLOT["bg"], bd=0, highlightthickness=1,
-                           highlightbackground=HAIRLINE, height=60)
-            box.grid(row=2 * row + 1, column=0, sticky="nsew", pady=(0, SPACE_XS))
-            box.pack_propagate(False)
-            self._slots[key] = CanvasSlot(box, 2.6, 1.0, toolbar=False)
-            if row == 0:
-                self._quality_time_rows = (head, box)
-        # The histogram gives its room to the ML section when it is open
-        # (_set_ml_expanded) and,
-        # on a short window, to the curve over time (_fit_quality_plots).
-        self._quality_hist_rows = (head, box)
-        self._quality_hist_wanted = True
+        holder = ctk.CTkFrame(panel, fg_color="transparent")
+        holder.pack(side="top", fill="both", expand=True, padx=CARD_PAD, pady=(SPACE_XS, SPACE_XS))
+        holder.grid_columnconfigure(0, weight=1)
+        holder.grid_rowconfigure(0, weight=1)
+        box = tk.Frame(holder, bg=PLOT["bg"], bd=0, highlightthickness=1,
+                       highlightbackground=HAIRLINE, height=60)
+        box.grid(row=0, column=0, sticky="nsew")
+        box.pack_propagate(False)
+        self.list_places = tk.Listbox(
+            box, activestyle="none", exportselection=False, bd=0, highlightthickness=0,
+            bg=PLOT["bg"], fg=PLOT["text"], selectbackground=PLOT["signal"],
+            selectforeground=PLOT["bg"],
+            font=(THEME.font_family, -int(round(12 * THEME.font_scale))))
+        bar = ctk.CTkScrollbar(box, command=self.list_places.yview, width=12)
+        self.list_places.configure(yscrollcommand=bar.set)
+        bar.pack(side="right", fill="y")
+        self.list_places.pack(side="left", fill="both", expand=True, padx=(SPACE_S, 0))
+        self.list_places.bind("<<ListboxSelect>>", lambda _e: self._show_selected_place())
+        self._bind_hover_tip(self.list_places, "Click a place to see it on the trace")
+        self._quality_holder, self._quality_list_box = holder, box
+        self._places: "tuple[Place, ...]" = ()
+        self._places_of: Any = None
         # Open or closed as the UI state says (kept across a rebuild).
         self._set_ml_expanded(bool(getattr(getattr(self, "ui", None), "ml_section_open", False)),
                               remember=False)
-        # The panel too: plots squeezed flat from the start never get a
-        # <Configure> of their own (their size stays 1 px).
-        for w in (plots, panel):
-            w.bind("<Configure>", lambda _e: self._fit_quality_plots(), add="+")
-        # Opening the ML section can leave the plots no room at all: pack then
-        # unmaps them without a <Configure> (their height stays the old one),
-        # and maps them back after it.
+        # The panel too: a list squeezed flat from the start never gets a
+        # <Configure> of its own (its size stays 1 px).
+        for w in (holder, panel):
+            w.bind("<Configure>", lambda _e: self._fit_places(), add="+")
+        # Opening the ML section can leave the list no room at all: pack then
+        # unmaps it without a <Configure> (its height stays the old one),
+        # and maps it back after it.
         for ev in ("<Unmap>", "<Map>"):
-            plots.bind(ev, lambda _e: self._fit_quality_plots(), add="+")
+            holder.bind(ev, lambda _e: self._fit_places(), add="+")
+
+    def _show_selected_place(self: ECGApp) -> None:
+        picked = self.list_places.curselection()
+        if picked and picked[0] < len(self._places):
+            place = self._places[picked[0]]
+            self.nav_ctrl.show_time((place.t_start + place.t_end) / 2)
+
+    def _fill_places(self: ECGApp, q: Any) -> None:
+        """List the places of *q* (ecg.core.quality.Quality), in time order."""
+        if q is self._places_of:
+            return
+        self._places_of = q
+        self._places = q.places if q is not None else ()
+        box = self.list_places
+        box.delete(0, "end")
+        for i, p in enumerate(self._places):
+            long_ = p.kind == ARTIFACT and p.t_end - p.t_start >= 1.0
+            when = f"{p.t_start:.1f}–{p.t_end:.1f} s" if long_ else f"{p.t_start:.1f} s"
+            box.insert("end", f"{when}   {'artifact' if p.kind == ARTIFACT else 'missed beat?'}")
+            if p.kind != ARTIFACT:
+                box.itemconfigure(i, foreground=ORANGE)
+        self._fit_places()
 
     def _build_quality_actions(self: ECGApp, panel) -> None:
         """What acts on the peaks' quality, under the plots: artifact review,
@@ -567,7 +588,7 @@ class TabDetectionMixin:
         # bar holds only a few words on a 1366-px screen.
         # Examples are prepared with the other methods, before any model
         # exists: the section is always there. Collapsed it is one row (title
-        # + a short status), so the quality plots keep their room on a
+        # + a short status), so the list of places keeps its room on a
         # 768-px screen; its open/closed state is kept in self.ui.
         ml = ctk.CTkFrame(panel, fg_color=BG, corner_radius=6)
         # side="bottom" stacks from the bottom up: before=actions puts it
@@ -642,8 +663,7 @@ class TabDetectionMixin:
 
     def _set_ml_expanded(self: ECGApp, expanded: bool, remember: bool = True) -> None:
         """Open or close the ML DETECTOR section (its header stays). Open, it
-        takes the correlation histogram's room, so the curve over time keeps a
-        readable height on a 768-px screen (_fit_quality_plots)."""
+        takes room from the list of places (_fit_places)."""
         body = getattr(self, "_ml_body", None)
         if body is None:
             return
@@ -655,8 +675,7 @@ class TabDetectionMixin:
         ui = getattr(self, "ui", None)
         if remember and ui is not None:
             ui.ml_section_open = bool(expanded)
-        self._quality_hist_wanted = not expanded
-        self._fit_quality_plots()
+        self._fit_places()
 
     def _refresh_ml_example(self: ECGApp, force: bool = False) -> None:
         """The training-example button for the open recording: Add, ✓ In
@@ -726,48 +745,38 @@ class TabDetectionMixin:
         elif mode == "remove":
             self._remove_training_example()
 
-    def _fit_quality_plots(self: ECGApp) -> None:
-        """Show the histogram only when both plots get a readable height
-        (QUALITY_PLOT_MIN_H each); otherwise the curve over time takes it all."""
-        plots = getattr(self, "_quality_plots", None)
-        if plots is None:
+    def _fit_places(self: ECGApp) -> None:
+        """Show the list of places only at a readable height
+        (QUALITY_LIST_MIN_H); its title says how many there are, or why the
+        list is missing."""
+        holder = getattr(self, "_quality_holder", None)
+        if holder is None:
             return
-        h = plots.winfo_height()
-        # The curve's title sits above the plots frame (always on screen); the
-        # histogram's is inside it: its own height, which grows with the font.
-        curve_h = QUALITY_PLOT_MIN_H + SPACE_XS
-        row_h = curve_h + max(14, self._quality_hist_rows[0].winfo_reqheight())
+        h = holder.winfo_height()
         # Not laid out yet: 1 px with the panel unmapped. With the panel shown,
         # 1 px means squeezed flat (pack even unmaps a frame left no room).
-        known = h > 1 or bool(plots.master.winfo_ismapped())
-        if plots.master.winfo_ismapped() and not plots.winfo_ismapped():
+        known = h > 1 or bool(holder.master.winfo_ismapped())
+        if holder.master.winfo_ismapped() and not holder.winfo_ismapped():
             h = 0       # squeezed out by pack: winfo_height() is stale
-        # A curve squeezed below that height is unreadable: its title says why
-        # it is missing rather than drawing a sliver.
-        curve = not known or h >= curve_h
-        hist = self._quality_hist_wanted and (not known or h >= curve_h + row_h)
-        head, box = self._quality_time_rows
-        if curve != bool(box.winfo_manager()):
-            if curve:
+        shown = not known or h >= QUALITY_LIST_MIN_H
+        title = f"{PLACES_TITLE} ({len(self._places)})" if self._places else PLACES_TITLE
+        if not shown:
+            title += ": taller window needed"
+        elif self._places_of is not None and not self._places:
+            title += ": none"
+        if self.lbl_places.cget("text") != title:
+            self.lbl_places.configure(text=title)
+        box = self._quality_list_box
+        if shown != bool(box.winfo_manager()):
+            if shown:
                 box.grid()
-                head.configure(text="Template correlation over time")
-                # Back from a squeeze (a <Map> of the plots): Tk's grid could
-                # keep the width it had while unmapped (1 px), leaving the
-                # curve unmapped. Laying the grid out again once idle fixes it.
-                plots.after_idle(lambda: plots.winfo_exists() and plots.grid_columnconfigure(0, weight=1))
+                # Back from a squeeze (a <Map> of the holder): Tk's grid could
+                # keep the width it had while unmapped (1 px). Laying the grid
+                # out again once idle fixes it.
+                holder.after_idle(lambda: holder.winfo_exists()
+                                  and holder.grid_columnconfigure(0, weight=1))
             else:
                 box.grid_remove()
-                head.configure(text="Template correlation over time: "
-                                    "taller window needed")
-            plots.grid_rowconfigure(1, weight=1 if curve else 0)
-        head, box = self._quality_hist_rows
-        if hist != bool(box.winfo_manager()):
-            for w in self._quality_hist_rows:
-                if hist:
-                    w.grid()
-                else:
-                    w.grid_remove()
-            plots.grid_rowconfigure(3, weight=1 if hist else 0)
 
     def _artifact_candidate_count(self: ECGApp, rp) -> int:
         """How many candidates Review would list on these peaks: the same call as
@@ -799,25 +808,27 @@ class TabDetectionMixin:
         return seen[1] if seen is not None else 0
 
     def _refresh_quality_live(self: ECGApp) -> None:
-        """What follows the peaks rather than the results: the score, the last
-        Check Agreement while still on these peaks, the review button."""
+        """What follows the peaks rather than the results: noise, artifacts and
+        possible missed beats, the last Check Agreement while still on these
+        peaks, the review button."""
         det = self.detection
-        score = det.sig_quality
         vals = self._quality_vals
-        if score is None:
-            text, word, color = "—", "", TEXT
-        else:
-            # Words and thresholds: ecg.core.quality (calibrated, docs/METHODS.md).
-            word = quality_word(score)
-            color = {"good": GREEN, "fair": ORANGE}.get(word, RED)
-            text, word = f"{score}", f"/ 100 · {word}"
-            cov = det.quality_coverage()
-            if cov is not None and cov < 0.9995:
-                # Noisy regions / gaps are outside the score: said beside it.
-                word += f" · {100 * cov:.0f} % analysable"
-        if vals["sq_score"].cget("text") != text or self.lbl_quality_word.cget("text") != word:
-            vals["sq_score"].configure(text=text, text_color=color)
-            self.lbl_quality_word.configure(text=word)
+        q = det.sig_quality
+        left_out = 100.0 * (1.0 - q.coverage) if q is not None else 0.0
+        note = f"{left_out:.1f} % left out" if left_out >= 0.05 else ""
+        for key, text, sub_text, color in (
+                ("sq_noise", f"{q.noise_pct:.1f} %", "of R height", TEXT),
+                ("sq_n_artifacts", f"{q.n_artifacts}",
+                 " · ".join(s for s in (f"{q.artifact_s:.1f} s" if q.n_artifacts else "", note)
+                            if s), TEXT),
+                ("sq_missed", f"{q.n_missed}", "", ORANGE if q.n_missed else TEXT),
+        ) if q is not None else ((k, "—", "", TEXT) for k in
+                                 ("sq_noise", "sq_n_artifacts", "sq_missed")):
+            if vals[key].cget("text") != text:
+                vals[key].configure(text=text, text_color=color)
+            if vals[key].sub_label.cget("text") != sub_text:
+                vals[key].sub_label.configure(text=sub_text)
+        self._fill_places(q)
 
         rp = det.rpeaks_ok
         agree = "—"
