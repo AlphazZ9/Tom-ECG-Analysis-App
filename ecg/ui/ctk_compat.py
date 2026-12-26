@@ -138,6 +138,12 @@ def _patch_label_padding() -> None:
     tk.Label.__init__ = __init__                 # type: ignore[method-assign]
 
 
+def label_room() -> int:
+    """The px a label keeps above and below its text by itself (0 but on
+    macOS): a panel short of height takes it off the margins around them."""
+    return MAC_LABEL_PADY if getattr(tk.Label.__init__, "_ecg_compat", False) else 0
+
+
 def _no_flush() -> None:
     return None
 
