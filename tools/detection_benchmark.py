@@ -55,7 +55,8 @@ from ecg.core.detection import apply_threshold  # noqa: E402
 from ecg.core.gaps import repair_gaps  # noqa: E402
 from ecg.core.models import FilterParams  # noqa: E402
 from ecg.core.peak_scoring import (  # noqa: E402
-    DEFAULT_TOLERANCE_MS, RATE_BANDS, PeakScore, pool_scores, rate_band_label, score_peaks,
+    DEFAULT_TOLERANCE_MS, RATE_BANDS, WIDE_TOLERANCE_MS, PeakScore, pool_scores, rate_band_label,
+    score_peaks,
 )
 
 METHODS: "dict[str, str]" = {
@@ -330,6 +331,7 @@ class Row:
     score: Optional[PeakScore]
     seconds: float
     note: str = ""
+    wide: Optional[PeakScore] = None        # the same peaks at WIDE_TOLERANCE_MS
 
 
 def run(refs: "list[Reference]", methods: "list[str]", tol_ms: float,
@@ -360,12 +362,13 @@ def run(refs: "list[Reference]", methods: "list[str]", tol_ms: float,
             except Exception as exc:
                 rows.append(Row(name, m, rate, None, time.time() - t0, f"failed: {exc}"))
                 continue
-            sc = score_peaks(ref.rpeaks, peaks, ref.fs, tol_ms=tol_ms,
-                             n_samples=len(ref.signal), excluded=ref.excluded)
+            sc, wide = (score_peaks(ref.rpeaks, peaks, ref.fs, tol_ms=tol,
+                                    n_samples=len(ref.signal), excluded=ref.excluded)
+                        for tol in (tol_ms, WIDE_TOLERANCE_MS))
             note = ""
             if sc.se < 0.5 and sc.ppv < 0.5:
                 note = "almost nothing matches: other channel, crop or polarity?"
-            rows.append(Row(name, m, rate, sc, time.time() - t0, note))
+            rows.append(Row(name, m, rate, sc, time.time() - t0, note, wide))
             print(f"    {METHODS[m]:<30} Se {_pct(sc.se)}  PPV {_pct(sc.ppv)}  "
                   f"({time.time() - t0:.1f} s)", file=sys.stderr, flush=True)
     return rows
@@ -389,25 +392,29 @@ def summary_markdown(rows: "list[Row]", methods: "list[str]", tol_ms: float,
         f"{n_rec} recordings with hand-corrected peaks; a detected peak counts "
         f"when it is within ±{tol_ms:g} ms of a corrected one. Default settings "
         "(threshold 0.50), noisy regions left out. Se: share of your peaks "
-        "found; PPV: share of the detector's peaks that are yours.",
+        "found; PPV: share of the detector's peaks that are yours. F1 is also given "
+        f"at ±{WIDE_TOLERANCE_MS:g} ms: clearly higher there, the detector marks "
+        "another wave of the beat (J for R).",
         "",
         "## All recordings",
         "",
-        "| Detector | Se | PPV | F1 | Missed | Extra | Timing error (ms, mean) "
+        f"| Detector | Se | PPV | F1 | F1 at ±{WIDE_TOLERANCE_MS:g} ms | Missed | Extra | Timing error (ms, mean) "
         "| \\|error\\| median (ms, mean of the recordings') | Worst recording (F1) |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for m in methods:
         rs = [r for r in rows if r.method == m and r.score is not None]
         p = pool_scores([r.score for r in rs if r.score is not None])
         if p is None:
-            lines.append(f"| {METHODS[m]} | – | – | – | – | – | – | – | – |")
+            lines.append(f"| {METHODS[m]} | – | – | – | – | – | – | – | – | – |")
             continue
         worst = min(rs, key=lambda r: r.score.f1 if r.score and math.isfinite(r.score.f1)
                     else -1.0)
+        pw = pool_scores([r.wide for r in rs if r.wide is not None])
         wf1 = worst.score.f1 if worst.score else float("nan")
         lines.append(
-            f"| {METHODS[m]} | {_pct(p.se)} | {_pct(p.ppv)} | {_pct(p.f1)} | {p.fn:,} "
+            f"| {METHODS[m]} | {_pct(p.se)} | {_pct(p.ppv)} | {_pct(p.f1)} "
+            f"| {_pct(pw.f1) if pw else '–'} | {p.fn:,} "
             f"| {p.fp:,} | {_ms(p.err_mean_ms)} | {p.err_median_abs_ms:.1f} "
             f"| {worst.name} ({_pct(wf1).strip()}) |")
     order = [rate_band_label(float(lo)) for lo, _hi in RATE_BANDS] + ["unknown"]
@@ -442,13 +449,14 @@ def write_csv(rows: "list[Row]", path: Path) -> None:
             "err_median_abs_ms", "err_p95_abs_ms"]
     with open(path, "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
-        w.writerow(["recording", "detector", "rate_bpm", *keys, "seconds", "note"])
+        w.writerow(["recording", "detector", "rate_bpm", *keys, "f1_wide", "seconds", "note"])
         for r in rows:
             d = r.score.as_dict() if r.score else {}
             w.writerow([r.name, r.method,
                         "" if r.rate_bpm is None else round(r.rate_bpm, 1),
                         *[("" if k not in d else (round(d[k], 5) if isinstance(d[k], float)
                                                   else d[k])) for k in keys],
+                        "" if r.wide is None else round(r.wide.f1, 5),
                         round(r.seconds, 2), r.note])
 
 

@@ -432,3 +432,17 @@ Référence synthétique (`tools.reliability_benchmark --compare`) : seules `lf_
 | extra_0.5% | 7,102 → 8,574 | 0,411 → 0,496 |
 | variable | 38,519 → 46,350 | 0,327 → 0,393 |
 | low_rmssd_2000Hz | 0,070 → 0,083 | 0,447 → 0,534 |
+
+## I3 : correction d'artefacts sur un rythme très variable (2026-12-24), laissée telle quelle
+
+Sur un signal de synthèse très variable (SD 12 ms), la règle des 20 % retire de vrais battements. Mesure sur les 14
+enregistrements (15 premières minutes, Auto) : 76 pics retirés sur 84 661, dont 9 seulement ressemblent au battement
+médian (corrélation > 0,9) : les autres n'ont pas la forme d'un battement. Règle adaptative essayée (seuil de
+Lipponen et Tarvainen, 5,2 × l'écart quartile de 91 battements) : elle ne change qu'un fichier, Data 2, où elle garde
+18 pics de plus dont 14 n'ont pas la forme d'un battement, et sur la synthèse variable elle ne trouve plus que 12
+battements prématurés sur 60 au lieu de 53. Pas de changement proposé.
+
+## I6 : tolérance du benchmark (2026-12-24)
+
+`tools/detection_benchmark.py` compte à ± 5 ms, avec le F1 à ± 10 ms à côté (accord de Tom). Les anciens scores
+(± 10 ms) ne se comparent pas aux nouveaux. L'app ne change pas.
