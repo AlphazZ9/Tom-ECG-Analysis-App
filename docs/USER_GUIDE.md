@@ -1179,6 +1179,13 @@ intervals with the standard definitions:
 - **QRS** = QRS onset → QRS offset (J point, end of the S wave);
 - **QT** = QRS onset → T end;
 - **QTc** = QT corrected with the **preceding** RR (previous R → this R).
+  **No correction is applied by default** (formula **None**): the mouse
+  QT–RR relation is weak and of inconsistent sign (Roussel et al. 2016, 22
+  series: 12 positive slopes, 6 negative, 4 non-significant), so the raw QT
+  is what is reported and the QTc column stays empty. Pick Mitchell, Bazett
+  or Fridericia to compare with a study that reports a QTc, then read the
+  QTc–RR panel: if QTc still rises or falls with RR, the correction has not
+  done its job on your recordings.
 
 **Rolling median (beats), N = 32 by default.** On anaesthetised-mouse recordings
 the P wave sits at single-beat noise level (P 0.2–0.25 for a noise SD of 0.22 and

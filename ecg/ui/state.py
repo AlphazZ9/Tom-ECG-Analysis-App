@@ -253,7 +253,7 @@ class AnalysisState:
     # (theme toggle), which recreates the combobox at its default. Read by
     # the exports and session save; set by the selector, Intervals and
     # session restore.
-    qtc_formula: str = "mitchell"
+    qtc_formula: str = "none"
     # N of the rolling-median delineation (analyse_intervals, ensemble_beats):
     # the Morphology & Intervals control's value, kept here for the same
     # reason. 1 = per beat. What a frame was measured with is in its attrs.

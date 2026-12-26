@@ -482,17 +482,27 @@ and *Intervals* are Morphology & Intervals, *Abnormal Events* is Events.
   earlier versions show "Wave template: not recorded".
 - PR/QRS/QT/QTc distributions (violin + box plots).
 - Selectable QTc correction formula (RR in ms):
-  - **Mitchell** (default, mouse-calibrated; Mitchell et al. 1998) —
+  - **None** (the default) — no correction: the raw QT is what is
+    reported and the QTc column stays empty;
+  - **Mitchell** (mouse-calibrated; Mitchell et al. 1998) —
     QTc = QT / √(RR / 100), i.e. Bazett normalised to a 100 ms mouse RR
     (QTc equals QT at ~600 bpm);
   - **Bazett** (human) — QTc = QT / √(RR / 1000);
   - **Fridericia** (human) — QTc = QT / ∛(RR / 1000).
 
+  **No correction is the default on purpose.** Roussel et al. 2016
+  (J Pharmacol Toxicol Methods 77:66) fitted 22 mouse QT–RR series and
+  found 12 positive, 6 negative and 4 non-significant slopes, so a formula
+  with one fixed exponent is as likely to add a rate dependence as to
+  remove one; mice also raise their heart rate by 30–40 %, against ~300 %
+  in man, so the range a correction would span is narrow to begin with.
+  Choose a formula to compare with studies that report a QTc — and then
+  read the QTc–RR panel below, which says whether it did what it claims.
   Bazett and Fridericia are normalised to a 1 s human RR and inflate QTc
   ~2–3.5× at mouse heart rates; use them only to compare with studies that
-  report them. The QT–RR relation is weak in mice, so read the
-  **uncorrected QT** alongside any QTc. The formula used is recorded in
-  the Excel (Cover sheet), Prism (project notes) and PDF exports.
+  report them. Read the **uncorrected QT** alongside any QTc. The formula
+  used is recorded in the Excel (Cover sheet), Prism (project notes) and
+  PDF exports.
 - A QTc-vs-RR regression diagnostic scatter to judge whether the selected
   correction actually removed rate-dependence (a well-corrected QTc is flat
   against RR), instead of trusting one formula's number blindly.

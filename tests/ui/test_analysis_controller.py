@@ -68,6 +68,30 @@ def test_selector_change_updates_state_and_recomputes_qtc():
     assert label in statuses[-1][0]
 
 
+def test_a_new_analysis_starts_with_no_qtc_correction():
+    # The mouse QT–RR relation does not support a correction (Roussel et al.
+    # 2016), so a fresh run reports the raw QT and leaves QTc empty.
+    assert AnalysisState().qtc_formula == "none"
+    app, _ = _stub_app(results={"intervals": _intervals()})
+    app.analysis.qtc_formula = "none"
+    assert AnalysisController(app).qtc_formula() == "none"
+
+
+def test_choosing_none_clears_the_qtc_column_and_says_so():
+    app, statuses = _stub_app(results={"intervals": _intervals()})
+    ctrl = AnalysisController(app)
+    ctrl.on_qtc_formula_change(QTC_FORMULA_LABELS["bazett"])
+    assert app.analysis.results["intervals"]["QTc_ms"].notna().all()
+
+    ctrl.on_qtc_formula_change(QTC_FORMULA_LABELS["none"])
+
+    assert app.analysis.qtc_formula == "none"
+    assert app.analysis.results["intervals"]["QTc_ms"].isna().all()
+    # The QT it corrected is untouched -- that is what is reported.
+    np.testing.assert_allclose(app.analysis.results["intervals"]["QT_ms"], [50.0, 52.0])
+    assert "raw QT" in statuses[-1][0] and "recomputed" not in statuses[-1][0]
+
+
 def test_selector_change_before_any_interval_is_still_remembered():
     app, _ = _stub_app(results=None)
     ctrl = AnalysisController(app)

@@ -523,18 +523,28 @@ est devenu Sliding, *Beat Template* et *Intervals* sont Morphology & Intervals,
   par les versions antérieures affichent « Wave template: not recorded ».
 - Distributions PR/QRS/QT/QTc (violon + boîte).
 - Formule de correction QTc sélectionnable (RR en ms) :
-  - **Mitchell** (par défaut, calibrée souris ; Mitchell et al. 1998) —
+  - **None** (par défaut) — aucune correction : c'est le QT brut qui est
+    rapporté et la colonne QTc reste vide ;
+  - **Mitchell** (calibrée souris ; Mitchell et al. 1998) —
     QTc = QT / √(RR / 100), c.-à-d. Bazett normalisée à un RR murin de
     100 ms (QTc égal au QT à ~600 bpm) ;
   - **Bazett** (humain) — QTc = QT / √(RR / 1000) ;
   - **Fridericia** (humain) — QTc = QT / ∛(RR / 1000).
 
+  **L'absence de correction est le défaut, volontairement.** Roussel et al.
+  2016 (J Pharmacol Toxicol Methods 77:66) ont ajusté 22 séries QT–RR de
+  souris : 12 pentes positives, 6 négatives et 4 non significatives. Une
+  formule à exposant fixe a donc autant de chances d'ajouter une dépendance
+  à la fréquence que d'en retirer une ; et la souris n'augmente sa fréquence
+  cardiaque que de 30 à 40 %, contre ~300 % chez l'homme, donc la plage que
+  la correction couvrirait est d'emblée étroite. Choisissez une formule pour
+  comparer avec des études qui rapportent un QTc — et lisez alors le
+  diagramme QTc-vs-RR ci-dessous, qui dit si elle a fait ce qu'elle promet.
   Bazett et Fridericia sont normalisées à un RR humain de 1 s et gonflent
   le QTc d'un facteur ~2 à 3,5 aux fréquences cardiaques murines : à n'utiliser
-  que pour comparer avec des études qui les emploient. La relation QT–RR est
-  faible chez la souris : lisez le **QT non corrigé** à côté de tout QTc. La
-  formule utilisée est enregistrée dans les exports Excel (feuille Cover),
-  Prism (notes du projet) et PDF.
+  que pour comparer avec des études qui les emploient. Lisez le **QT non
+  corrigé** à côté de tout QTc. La formule utilisée est enregistrée dans les
+  exports Excel (feuille Cover), Prism (notes du projet) et PDF.
 - Un diagramme de régression QTc-vs-RR pour juger si la correction choisie a
   réellement supprimé la dépendance à la fréquence cardiaque (un QTc bien
   corrigé est plat en fonction du RR), plutôt que de faire confiance

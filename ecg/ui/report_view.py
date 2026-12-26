@@ -169,7 +169,7 @@ def report_text(
     window:          "Optional[tuple]" = None,
     signal_end_s:    "Optional[float]" = None,
     artifact_report: "Optional[dict]" = None,
-    qtc_formula:     "Optional[str]" = "mitchell",
+    qtc_formula:     "Optional[str]" = "none",
     asymmetry:       "Optional[dict]" = None,
     when:            "Optional[datetime]" = None,
     signal_crop:     "Optional[dict]" = None,
@@ -355,7 +355,7 @@ def report_text(
         smoothed = ensemble_short_text(ivl)
         out += ["", title("ECG INTERVALS  (median ± SD across rows)" if smoothed
                           else "ECG INTERVALS  (median ± SD across beats)", REPORT_INTERVALS)]
-        qtc_short = QTC_FORMULA_LABELS[normalize_qtc_formula(qtc_formula or "mitchell")]
+        qtc_short = QTC_FORMULA_LABELS[normalize_qtc_formula(qtc_formula or "none")]
         for col, label in [("PR_ms", "PR"), ("QRS_ms", "QRS"), ("QT_ms", "QT"),
                            ("QTc_ms", f"QTc ({qtc_short.split(' ')[0]})")]:
             med = t.row(f"intervals.{col}")

@@ -220,7 +220,7 @@ class TabMorphologyMixin:
             **combo_style(),
         )
         self.cb_qtc_formula.set(QTC_FORMULA_LABELS[normalize_qtc_formula(
-            getattr(getattr(self, "analysis", None), "qtc_formula", "mitchell"))])
+            getattr(getattr(self, "analysis", None), "qtc_formula", "none"))])
         self.cb_qtc_formula.pack(side="left")
 
         # What every median below rests on, as large as they are.
