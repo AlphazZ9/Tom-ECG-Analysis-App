@@ -56,7 +56,8 @@ NOISE_COL = "#5F6368"    # rejected candidates (the noisy regions' grey of Detec
 
 # The three views of the plot card: one or two graphs at a time.
 V_TRACE, V_RATE, V_DIST, V_EVT = "Trace", "Rate over time", "Distributions", "Around events"
-VIEWS = (V_TRACE, V_RATE, V_DIST, V_EVT)
+V_PHASE = "HR per breath"
+VIEWS = (V_TRACE, V_RATE, V_DIST, V_PHASE, V_EVT)
 EVT_PRE_S, EVT_POST_S = 30.0, 60.0      # Around events: the windows' defaults (s)
 # Rate over time: the span shown (None: the whole recording)
 RATE_SPANS = (("All", None), ("30 min", 1800.0), ("10 min", 600.0), ("2 min", 120.0))
@@ -70,11 +71,12 @@ _TILES = (
     ("br_iv_rmssd", "Interval RMSSD", "ms", "{:.0f}"),
     ("br_burst_ms", "Burst duration", "ms", "{:.0f}"),
     ("rsa_bpm", "HR swing / breath", "bpm", "{:.1f}"),
+    ("rsa_plv", "Breath–HR coupling", "", "{:.2f}"),
     ("br_hf_ms2", "HF at breathing rate", "ms²", "{:.2f}"),
     ("review", "Doubts", "", "{:.0f}"),
 )
 
-_COUPLING_TILES = ("rsa_bpm", "br_hf_ms2")      # filled by _show_breathing_coupling
+_COUPLING_TILES = ("rsa_bpm", "rsa_plv", "br_hf_ms2")      # filled by _show_breathing_coupling
 
 LONG_RULE = f"interval ≥ {resp.LONG_FACTOR:g}× the median of the ~9 around it"
 LARGE_RULE = f"burst ≥ {resp.LARGE_FACTOR:g}× the median amplitude"
@@ -120,6 +122,14 @@ HELP = (
     "them. Once you added or removed breaths, the bar says how much correcting the "
     "detection needed: the share of your breaths it found, and of its own the "
     "share you kept.\n\n"
+    "HR per breath: every breath cycle is stretched to the same "
+    "length and the heart rate averaged over them, so you see whether the heart "
+    "speeds up and slows down with each breath (the respiratory sinus arrhythmia). "
+    "Breath\u2013HR coupling is how alike that swing is from one cycle to the next: "
+    "0 on average when the two are unrelated (so no shuffled control is needed), 1 "
+    "when the heart rate peaks at the same point of every cycle. It says the two go "
+    "together, not that one drives the other: the breathing is read on the ECG "
+    "trace, so a movement stirs both at once.\n\n"
     "Keys: A add the possible breath (circled in orange in a long interval), "
     "◀ ▶ the previous / next doubt (when none was flagged: the trace, one "
     "window).\n\n"
@@ -585,6 +595,42 @@ def draw_around_events(fig: Any, er: "Optional[bh.EventResponse]", message: str 
     axes[0].set_xlim(-er.pre_s, er.post_s)
 
 
+def draw_phase(fig: Any, cp: "Optional[bh.Coupling]", message: str = "") -> None:
+    """The heart rate over the breath cycle: its mean (± standard error) in
+    each twelfth of the cycle, 0 % at the breath's burst, with the coupling
+    score. *cp* None or too few cycles: *message* alone."""
+    P = th.PLOT
+    bins = np.asarray(getattr(cp, "phase_bins", np.array([])), dtype=float)
+    if cp is None or not len(bins) or not np.isfinite(bins).any():
+        ax = fig.add_subplot(111)
+        ax.axis("off")
+        ax.text(0.5, 0.5, message or
+                f"Fewer than {bh.PLV_MIN_CYCLES} breath cycles with "
+                f"{bh.PLV_MIN_BEATS} beats: nothing to show.",
+                ha="center", va="center", fontsize=10, color=P["muted"], wrap=True,
+                transform=ax.transAxes)
+        return
+    ax = fig.add_subplot(111)
+    n = len(bins)
+    centre = 100.0 * (np.arange(n) + 0.5) / n
+    sem = np.asarray(cp.phase_sem, dtype=float)
+    ax.axhline(0.0, color=P["muted"], lw=0.8)
+    ax.fill_between(centre, bins - sem, bins + sem, color=P["signal"], alpha=0.20, lw=0,
+                    label="mean ± standard error")
+    ax.plot(centre, bins, "o-", color=P["signal"], lw=1.6, ms=4)
+    if np.isfinite(cp.plv_phase_pct):
+        ax.axvline(cp.plv_phase_pct, color=th.CHART["ORANGE_DARK"], lw=1.2,
+                   label=f"HR peak, {cp.plv_phase_pct:.0f} % of the cycle")
+    ax.set_xlim(0, 100)
+    ax.set_xlabel("Position in the breath cycle (%)  ·  0 % = the breath's burst  ·  "
+                  "coupling: 0 = unrelated, 1 = the same swing every breath")
+    ax.set_ylabel("Heart rate − the cycle's mean (bpm)")
+    ax.set_title(f"Coupling {cp.plv:.2f}  ·  swing {cp.plv_amp_bpm:.1f} bpm  ·  "
+                 f"{cp.plv_cycles} breath cycles", fontsize=9, loc="left", color=P["text"])
+    _style(ax)
+    _legend(ax)
+
+
 def draw_breathing(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: float,
                    view: float, rpeaks: "Optional[np.ndarray]" = None,
                    which: str = V_TRACE, review: "Sequence[dict]" = (),
@@ -593,11 +639,16 @@ def draw_breathing(fig: Any, res: "resp.Breaths", x: np.ndarray, fs: float, t0: 
                    rate_span: "Optional[tuple[float, float]]" = None,
                    show_median: bool = True,
                    events_resp: "Optional[bh.EventResponse]" = None,
-                   events_msg: str = "", width: float = VIEW_S) -> None:
-    """The view *which* of the breaths (V_TRACE, V_RATE, V_DIST or V_EVT);
-    *width*: the seconds of trace shown."""
+                   events_msg: str = "", width: float = VIEW_S,
+                   coupling: "Optional[bh.Coupling]" = None,
+                   coupling_msg: str = "") -> None:
+    """The view *which* of the breaths (V_TRACE, V_RATE, V_DIST, V_PHASE or
+    V_EVT); *width*: the seconds of trace shown."""
     if which == V_EVT:
         draw_around_events(fig, events_resp, events_msg)
+        return
+    if which == V_PHASE:
+        draw_phase(fig, coupling, coupling_msg)
         return
     cands = resp.candidates(res)
     if which == V_RATE:
@@ -1082,6 +1133,17 @@ class BreathingTabMixin:
                 tile.note_label.configure(
                     text=unit + (f"\npeak ×{peak:.1f} the bands beside" if np.isfinite(peak) else ""))
                 continue
+            if key == "rsa_plv":
+                v = cp.plv if cp is not None else float("nan")
+                tile.value_label.configure(text=fmt.format(v) if np.isfinite(v) else "—",
+                                           text_color=TEXT)
+                amp = cp.plv_amp_bpm if cp is not None else float("nan")
+                tile.note_label.configure(
+                    text="0 = unrelated, 1 = the same swing every breath"
+                    + (f"\n{amp:.1f} bpm at {cp.plv_phase_pct:.0f} % of the cycle "
+                       f"({cp.plv_cycles} cycles)" if cp is not None and np.isfinite(amp)
+                       else f"\nunder {bh.PLV_MIN_CYCLES} breath cycles measured"))
+                continue
             v = cp.rsa_bpm if cp is not None else float("nan")
             tile.value_label.configure(text=fmt.format(v) if np.isfinite(v) else "—",
                                        text_color=TEXT)
@@ -1189,6 +1251,15 @@ class BreathingTabMixin:
             self._br_rate_nav.pack(side="left", before=self._br_nav_end)
         else:
             self._br_rate_nav.pack_forget()
+        cp_view, cp_msg = None, ""
+        if which == V_PHASE:
+            if self.detection.rpeaks_ok is None or not len(self.detection.rpeaks_ok):
+                cp_msg = "Detect the beats first: the heart rate is read between them."
+            elif self._breathing_state() == OUT_OF_DATE:
+                cp_msg = ("The breaths were found on earlier peaks: Find breaths again.")
+            else:
+                cp_view, _known = self._breathing_coupling(res, list(self._breathing_review()),
+                                                           later=False)
         er, er_msg = None, ""
         if which == V_EVT:
             self._br_evt_nav.pack(side="left", before=self._br_nav_end)
@@ -1210,6 +1281,8 @@ class BreathingTabMixin:
                       else "") + "wheel to zoom, click a time to see the trace there"
                 if which == V_RATE else
                 "onset: each annotation's start" if which == V_EVT else
+                "every breath cycle stretched to the same length, then averaged"
+                if which == V_PHASE else
                 "the two rules, drawn: the red and orange lines are the thresholds")
         rp = self.detection.rpeaks_ok
         review = list(self._breathing_review())
@@ -1218,14 +1291,15 @@ class BreathingTabMixin:
         edits = list(self._breathing_edits())
         slot = self._slots["breathing"]
         key = _figure_key(res, x, fs, t0, view, rp, which, review, cur, ev, edits,
-                          rate_span, show_median, er, er_msg, width, th.PLOT)
+                          rate_span, show_median, er, er_msg, width, th.PLOT,
+                          cp_view, cp_msg)
         last = getattr(self, "_br_drawn", None)
         if (reuse and last is not None and last[0] is slot
                 and slot._draw_fn is last[1] and last[2] == key):
             return
         fn = (lambda fig: draw_breathing(fig, res, np.asarray(x), fs, t0, view, rp, which,
                                          review, cur, ev, edits, rate_span, show_median,
-                                         er, er_msg, width))
+                                         er, er_msg, width, cp_view, cp_msg))
         self._br_drawn = (slot, fn, key)
         slot.update(fn)
 

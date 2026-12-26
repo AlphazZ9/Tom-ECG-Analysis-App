@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from ecg.experimental import breath_hr as bh
+from ecg.experimental import respiration as resp_mod
 from ecg.experimental.respiration import detect_breaths
 from tests.experimental.test_respiration import FS, _trace
 
@@ -191,3 +192,87 @@ def test_where_the_breathing_is_said_only_out_of_hf():
     assert "in the LF band" in breathing_band_text(21.0)          # 0.35 Hz: LF from 0.15 Hz
     assert breathing_band_text(100.0) == ""
     assert "in the LF band" in breathing_band_text(100.0, ((0, .4), (.4, 2.), (2., 5.)))
+
+
+# ── the coupling score (phase locking) ────────────────────────────
+
+def _locked(dur=300.0, swing=30.0, hr0=420.0, coupled=True, seed=3):
+    """(breaths, R peaks) of a heart whose rate swings by *swing* bpm once
+    per breath (*coupled*), or at a rhythm of its own, unrelated to the
+    breaths (not *coupled*). The breathing rhythm is ~1 Hz with some
+    jitter; each beat is placed one interval after the last (the swing's
+    phase then does not drift against the breaths, as it does when the
+    beats are read off a fixed time grid)."""
+    rng = np.random.default_rng(seed)
+    from ecg.experimental.respiration import Breaths
+    iv = 1.0 + 0.10 * rng.standard_normal(int(dur))
+    t_b = 1.0 + np.cumsum(np.clip(iv, 0.5, 2.0))
+    t_b = t_b[t_b < dur]
+    r = Breaths(t_peak=t_b, t_on=t_b - 0.05, t_off=t_b + 0.05,
+                prominence=np.ones(len(t_b)), env_t=np.arange(0, dur, 0.01),
+                envelope=np.zeros(int(dur * 100)), smooth=np.zeros(int(dur * 100)),
+                dominant_hz=1.0, amplitude=np.ones(len(t_b)))
+
+    def hr_at(t):
+        ph = (np.interp(t, t_b, np.arange(len(t_b)), left=0.0, right=len(t_b) - 1.0)
+              if coupled else t * 0.81)
+        return hr0 + 0.5 * swing * np.sin(2.0 * np.pi * ph)
+
+    beats, t = [], float(t_b[0])
+    while t < float(t_b[-1]):
+        t += 60.0 / float(hr_at(t))
+        beats.append(t)
+    return r, np.round(np.asarray(beats) * FS).astype(int)
+
+
+def test_the_coupling_score_is_one_when_every_breath_swings_alike():
+    """The heart rate swings in step with every breath: the cycles agree,
+    the swing is the one simulated and the heart rate peaks a quarter of
+    the way into the cycle (a sine from each breath)."""
+    r, pk = _locked()
+    p = bh.phase_locking(r, pk, FS)
+    assert p["n_cycles"] > 200
+    assert p["plv"] > 0.95
+    assert p["amp_bpm"] == pytest.approx(30.0, rel=0.2)
+    assert p["phase_pct"] == pytest.approx(25.0, abs=8.0)
+    assert len(p["bins"]) == bh.PHASE_BINS and np.isfinite(p["bins"]).all()
+    assert int(np.nanargmax(p["bins"])) in (2, 3)        # the peak, in twelfths
+
+
+def test_a_heart_rate_unrelated_to_the_breathing_scores_near_zero():
+    """The same swing, at a rhythm of its own: the cycles fall anywhere in
+    it and the score drops to about 0, which is what chance gives (the bias
+    of a short recording is taken off)."""
+    p = bh.phase_locking(*_locked(coupled=False), fs=FS)
+    assert p["n_cycles"] > 200
+    assert p["plv"] < 0.2
+
+
+def test_the_score_needs_enough_cycles():
+    r, pk = _locked(dur=60.0)
+    p = bh.phase_locking(r, pk, FS, t_lo=0.0, t_hi=5.0)
+    assert p["n_cycles"] < bh.PLV_MIN_CYCLES
+    assert not np.isfinite(p["plv"]) and not len(p["bins"])
+
+
+def test_the_score_is_in_the_coupling_and_its_metrics():
+    r, pk = _locked()
+    c = bh.coupling(r, pk, FS)
+    assert c.plv > 0.95 and c.plv_cycles > 200
+    assert c.plv_amp_bpm == pytest.approx(30.0, rel=0.2)
+    m = bh.coupling_metrics(c)
+    assert m["rsa_plv"] == c.plv and m["rsa_plv_amp"] == c.plv_amp_bpm
+    assert m["rsa_plv_phase"] == c.plv_phase_pct
+    assert set(m) == {k for k, _n, _u in bh.COUPLING_METRICS}
+
+
+def test_the_noise_stretches_are_left_out_of_the_score():
+    """A stretch marked as noise leaves the score: its cycles are not
+    measured."""
+    r, pk = _locked()
+    half = float(r.t_peak[len(r.t_peak) // 2])
+    review = [{"op": resp_mod.NOISE_OP, "t_start": half, "t_end": float(r.t_peak[-1])}]
+    n_all = bh.phase_locking(r, pk, FS)["n_cycles"]
+    p = bh.phase_locking(r, pk, FS, review)
+    assert bh.PLV_MIN_CYCLES < p["n_cycles"] < 0.6 * n_all
+    assert p["plv"] > 0.95
