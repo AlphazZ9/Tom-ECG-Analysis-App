@@ -1248,10 +1248,12 @@ class BreathingTabMixin:
                 tile.value_label.configure(text=fmt.format(v) if np.isfinite(v) else "—",
                                            text_color=TEXT)
                 amp = cp.plv_amp_bpm if cp is not None else float("nan")
+                where = (f" at {cp.plv_phase_pct:.0f} % of the cycle"
+                         if cp is not None and np.isfinite(cp.plv_phase_pct) else "")
                 tile.note_label.configure(
                     text="0 = unrelated, 1 = the same swing every breath"
-                    + (f"\n{amp:.1f} bpm at {cp.plv_phase_pct:.0f} % of the cycle "
-                       f"({cp.plv_cycles} cycles)" if cp is not None and np.isfinite(amp)
+                    + (f"\n{amp:.1f} bpm{where} ({cp.plv_cycles} cycles)"
+                       if cp is not None and np.isfinite(amp)
                        else f"\nunder {bh.PLV_MIN_CYCLES} breath cycles measured"))
                 continue
             v = cp.rsa_bpm if cp is not None else float("nan")

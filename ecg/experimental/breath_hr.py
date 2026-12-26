@@ -248,6 +248,8 @@ PLV_MIN_CYCLES = 8      # cycles needed for a score
 PLV_MAX_CYCLE_S = 8.0   # a longer cycle is a pause, not a breath cycle
 PLV_BEAT_DEV = 0.25     # a beat whose rate is this far off the cycle's median is left out
 PHASE_BINS = 12         # bins of the mean heart rate over the cycle (the figure)
+PLV_DECIMALS = 3        # the score is rounded here (see phase_locking)
+RAYLEIGH_MIN = 3.0      # n x R^2 above this: the cycles agree beyond chance (p ~ 0.05)
 
 
 def _phase_weights(ph: np.ndarray) -> np.ndarray:
@@ -334,7 +336,8 @@ def phase_locking(res: "Optional[resp.Breaths]", rpeaks: "Optional[np.ndarray]",
 
     Also: the swing that agrees (``amp_bpm``, peak to trough), where in the
     cycle the heart rate peaks (``phase_pct``, % of the cycle from its
-    breath), and the mean heart rate over the cycle in PHASE_BINS bins
+    breath; nan while the cycles do not agree beyond chance, where that
+    peak points nowhere), and the mean heart rate over the cycle in PHASE_BINS bins
     (``bins``, ``sem``, ``n``: the figure of the Breathing tab).
     nan / empty under PLV_MIN_CYCLES cycles."""
     out: "dict[str, Any]" = {"plv": float("nan"), "amp_bpm": float("nan"),
@@ -350,9 +353,16 @@ def phase_locking(res: "Optional[resp.Breaths]", rpeaks: "Optional[np.ndarray]",
     unit = vec / np.abs(vec)
     mean_unit = complex(np.mean(unit))
     r2 = float(abs(mean_unit) ** 2)
-    out["plv"] = float(np.clip((n * r2 - 1.0) / (n - 1.0), 0.0, 1.0))
+    # Rounded to PLV_DECIMALS: below that the score is the leftover of
+    # cycles pointing every way, whose last digits differ from machine to
+    # machine, and nothing that small means anything on a 0–1 score.
+    out["plv"] = round(float(np.clip((n * r2 - 1.0) / (n - 1.0), 0.0, 1.0)), PLV_DECIMALS)
     out["amp_bpm"] = 2.0 * float(np.median(np.abs(vec)))
-    out["phase_pct"] = float(np.degrees(np.angle(mean_unit)) % 360.0) / 3.6
+    # Where the cycles do not agree beyond chance (Rayleigh: n R² above
+    # RAYLEIGH_MIN is about p < 0.05), they peak every which way and their
+    # mean points nowhere: no phase is given.
+    if n * r2 > RAYLEIGH_MIN:
+        out["phase_pct"] = round(float(np.degrees(np.angle(mean_unit)) % 360.0) / 3.6, 2)
     ph = np.concatenate(phases)
     y = np.concatenate(rates)
     edges = np.linspace(0.0, 2.0 * np.pi, PHASE_BINS + 1)
