@@ -246,6 +246,11 @@ def test_a_heart_rate_unrelated_to_the_breathing_scores_near_zero():
     p = bh.phase_locking(*_locked(coupled=False), fs=FS)
     assert p["n_cycles"] > 200
     assert p["plv"] < 0.2
+    # the cycles peak every which way: their mean points nowhere, so no
+    # phase is given (and the score keeps PLV_DECIMALS digits, no more:
+    # what is left of cancelling cycles differs from machine to machine)
+    assert not np.isfinite(p["phase_pct"])
+    assert p["plv"] == round(p["plv"], bh.PLV_DECIMALS)
 
 
 def test_the_score_needs_enough_cycles():
