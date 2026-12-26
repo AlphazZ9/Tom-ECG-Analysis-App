@@ -653,3 +653,18 @@ def test_a_window_view_keeps_the_bands_it_used(app):
     app.analysis_ctrl.on_freq_band_change("LF 0.4–1.5 Hz")
     assert _states(app)["epochs"] == OUT_OF_DATE
     assert _states(app)["rolling"] == UP_TO_DATE
+
+
+def test_a_window_view_saved_before_the_bands_were_kept_used_lf_from_04(app):
+    app.cb_freq_band = None
+    _compute_all(app)
+    epochs, rolling = app.analysis.epoch_df, app.analysis.rolling_hrv_df
+    for col in ("LF_nu", "HF_nu", "LF_HF"):
+        epochs[col], rolling[col] = 1.0, np.nan                  # LF / HF in epochs only
+    for view in ("epochs", "rolling"):
+        app.analysis.windowed_view.setdefault(view, {}).pop("bands", None)
+    assert _states(app)["epochs"] == OUT_OF_DATE
+    assert "0.4–1.5" in app.freshness.status("epochs").reasons[0]
+    assert _states(app)["rolling"] == UP_TO_DATE
+    app.analysis_ctrl.on_freq_band_change("LF 0.4–1.5 Hz")
+    assert _states(app)["epochs"] == UP_TO_DATE

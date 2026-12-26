@@ -74,6 +74,7 @@ def work_state(app: Any) -> "Optional[dict]":
         "recording_fields": _call(getattr(sc, "recording_fields", None), {}),
         "compare_segments": _compare_work(_call(getattr(app, "_compare_setup_snapshot", None))),
         "analysis_window": [an.t_start, an.t_end],
+        "freq_band_preset": getattr(an, "freq_band_preset", None),
         "has_results": an.results is not None,
     }
 

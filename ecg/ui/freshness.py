@@ -316,9 +316,16 @@ class FreshnessService:
         return [f"LF band changed (computed with {used[0][0]:g}–{used[0][1]:g} Hz, "
                 f"now {now[0][0]:g}–{now[0][1]:g} Hz)"]
 
-    def _windowed_bands_moved(self, view: str) -> "list[str]":
-        bands = ((self.app.analysis.windowed_view or {}).get(view) or {}).get("bands")
-        return self._bands_moved(*bands[1:3]) if bands else []
+    def _windowed_bands_moved(self, view: str, df: Any) -> "list[str]":
+        shown = (self.app.analysis.windowed_view or {}).get(view) or {}
+        bands = shown.get("bands")
+        if bands:
+            return self._bands_moved(*bands[1:3])
+        # A view saved before its bands were kept: LF was from 0.4 Hz then.
+        if "bands" not in shown and df is not None and any(
+                c in df and df[c].notna().any() for c in ("LF_nu", "HF_nu", "LF_HF")):
+            return self._bands_moved((0.4, 1.5), (1.5, 5.0))
+        return []
 
     # ── per module ───────────────────────────────────────────────────────
 
@@ -367,12 +374,12 @@ class FreshnessService:
     def _status_epochs(self) -> ModuleFreshness:
         df = self.app.analysis.epoch_df
         return self._from_basis("epochs", df is not None and not df.empty,
-                                self._windowed_bands_moved("epochs"))
+                                self._windowed_bands_moved("epochs", df))
 
     def _status_rolling(self) -> ModuleFreshness:
         df = self.app.analysis.rolling_hrv_df
         return self._from_basis("rolling", df is not None and not df.empty,
-                                self._windowed_bands_moved("rolling"))
+                                self._windowed_bands_moved("rolling", df))
 
     def _status_autonomic(self) -> ModuleFreshness:
         a = self.app.analysis
