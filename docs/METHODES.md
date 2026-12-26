@@ -141,8 +141,13 @@ est devenu Sliding, *Beat Template* et *Intervals* sont Morphology & Intervals,
   suit.
 - **Fréquentiel** — PSD de Welch avec bandes VRC VLF/LF/HF spécifiques à la
   souris (pas la convention humaine 0,04–0,15/0,15–0,4 Hz). LF commence à
-  0,15 Hz par défaut (0,4 Hz jusqu'à la 6.5), ou à 0,4 Hz (sélecteur **LF band** :
-  les articles chez la souris utilisent les deux) ; HF reste à 1,5–5 Hz. Un seul spectre
+  0,15 Hz par défaut (0,4 Hz jusqu'à la 6.5), ou à 0,4 Hz (sélecteur **Bands** :
+  les articles chez la souris utilisent les deux) ; HF reste à 1,5–5 Hz. Un
+  troisième préréglage, *Behar 2018 mouse (measured)*, utilise VLF 0–0,152,
+  LF 0,152–1,240 et HF 1,240–3,471 Hz : des bornes ajustées sur les spectres
+  RR de 8 souris C57BL/6 éveillées (Behar et al. 2018, Front Physiol 9:1001)
+  au lieu d'être reprises d'articles. Il déplace aussi HF, donc ses
+  puissances ne se comparent pas à celles des deux autres. Un seul spectre
   pour tout : les intervalles RR valides sont rééchantillonnés à 20 Hz
   (spline cubique sur leurs vrais instants) puis la méthode de Welch est
   appliquée (fenêtre de Hann, recouvrement 75 %, résolution ≈ 0,02 Hz) ; le

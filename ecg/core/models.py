@@ -176,10 +176,21 @@ class MouseECG:
         ("LF 0.15–1.5 Hz (default)", (0.00, 0.15), (0.15, 1.50), (1.50, 5.00)),
         ("LF 0.4–1.5 Hz", (0.00, 0.40), (0.40, 1.50), (1.50, 5.00)),
         ("Mouse LF/HF custom", (0.00, 0.40), (0.40, 2.00), (2.00, 5.00)),
+        # Behar et al. 2018 (Front Physiol 9:1001, PMC6083004) fit the band
+        # limits to the RR spectra of 8 conscious C57BL/6 mice instead of
+        # taking them from articles: VLF/LF at 0.152 Hz, LF/HF at 1.240 Hz
+        # and the top of HF at 3.471 Hz (their HF mean sits at ~2.5 Hz, in
+        # the 60-220 breaths/min range). Their VLF also starts at 0.0056 Hz,
+        # but only because they used 3-min windows -- a window length, not a
+        # physiological limit -- so VLF starts at 0 here like the others.
+        # The only preset whose numbers were measured rather than cited.
+        ("Behar 2018 mouse (measured)", (0.00, 0.152), (0.152, 1.240), (1.240, 3.471)),
     ]
-    # The presets offered on the Rhythm & HRV page: where LF starts (articles
-    # use both, see LF above); HF does not move.
-    FREQ_BAND_CHOICES: "tuple[str, ...]" = ("LF 0.15–1.5 Hz (default)", "LF 0.4–1.5 Hz")
+    # The presets offered on the Rhythm & HRV page. The first two differ only
+    # in where LF starts (articles use both, see LF above); the Behar preset
+    # moves HF as well, so values from it are not comparable with the others.
+    FREQ_BAND_CHOICES: "tuple[str, ...]" = ("LF 0.15–1.5 Hz (default)", "LF 0.4–1.5 Hz",
+                                            "Behar 2018 mouse (measured)")
 
     # ── ECG interval reference ranges (adult mouse, ms) ─────
     # Normal ranges: typical values in healthy adult mice

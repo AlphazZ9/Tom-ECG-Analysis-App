@@ -115,8 +115,10 @@ recalculées sur les seules paires successives valides.
 
 La courbe de la PSD affichée est exactement ce spectre.
 
-**Bandes souris** (par défaut) : VLF 0–0,15 Hz · LF 0,15–1,5 Hz · HF 1,5–5 Hz. Le sélecteur **LF band** fait
-commencer LF à 0,4 Hz, comme jusqu'à la 6.5. Les articles ne
+**Bandes souris** (par défaut) : VLF 0–0,15 Hz · LF 0,15–1,5 Hz · HF 1,5–5 Hz. Le sélecteur **Bands** fait
+commencer LF à 0,4 Hz, comme jusqu'à la 6.5, ou passe aux bandes de Behar
+et al. 2018 (VLF 0–0,152 · LF 0,152–1,240 · HF 1,240–3,471 Hz), les seules
+mesurées sur des spectres RR de souris et non reprises d'articles. Les articles ne
 commencent pas tous LF à la même fréquence : 0,15 Hz dans ceux qui citent Thireau
 et al. 2008 (Exp Physiol 93(1):83-94), 0,4 Hz dans d'autres. Indiquez vos bornes
 quand vous publiez LF, HF ou LF/HF.
