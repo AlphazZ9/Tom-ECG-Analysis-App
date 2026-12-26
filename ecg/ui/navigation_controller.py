@@ -133,6 +133,22 @@ class NavigationController:
         self.sync_nav_pos_entry()
         app._draw_detail()
 
+    def show_time(self, t: float) -> None:
+        """Centre the detail view on *t* (s), the window's length unchanged."""
+        app = self.app
+        if app.signal.time is None or len(app.signal.time) == 0:
+            return
+        try:
+            win = float(app.ent_window.get())
+            if not (0 < win < 1e6):
+                win = 10.0
+        except (ValueError, TypeError):
+            win = 10.0
+        max_start = max(0.0, float(app.signal.time[-1]) - win)
+        app.ui.nav_pos = max(0.0, min(max_start, float(t) - win / 2))
+        self.sync_nav_pos_entry()
+        app._draw_detail()
+
     def step_spike(self, direction: int) -> None:
         """Jump to the next/previous suspicious RR beat (HRV tab's spike list).
 

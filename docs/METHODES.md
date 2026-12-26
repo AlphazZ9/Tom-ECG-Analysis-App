@@ -88,34 +88,24 @@ expérimentales de votre étude.
   battements sont détectés, que le seul pourcentage par battements
   sous-estimerait).
 
-#### Score de qualité du signal
+#### Qualité du signal
 
-Depuis 6.3.0, le score ne dépend plus de la fréquence cardiaque
-(`ecg/core/quality.py`). Sur le tracé de durée *D*, zones de bruit et trous
-d'échantillons de durée totale *N* :
+`ecg/core/quality.py`, sur le tracé filtré et ses pics R acceptés, hors zones
+de bruit et trous d'échantillons. La *hauteur du R* est l'écart entre le R et
+la médiane du tracé jusqu'au battement suivant ; la hauteur « habituelle » est
+sa médiane glissante sur 51 battements.
 
-| Terme | Définition |
+| Valeur | Définition |
 |---|---|
-| *M*, forme | moyenne des r de Pearson (bornés à 0–1) de ≤ 300 battements répartis sur le tracé, hors zones de bruit, avec le gabarit en deux passes |
-| *K*, complétude | 1 − T_manq / (D − N) ; T_manq = Σ (RR − m) sur les RR > 1,6 m, m = médiane glissante de 15 RR ; RR chevauchant une zone de bruit exclus |
-| *E*, extras | part des RR < 0,5 m |
+| Background noise (bruit de fond) | ce qui change d'un battement au suivant : le tracé de 50 à 30 % du RR avant le R, moins le même passage avant le R suivant, tendance linéaire retirée ; écart-type / √2, en % de la hauteur habituelle du R. Les ondes P et T s'annulent, donc la valeur ne dépend pas de la fréquence cardiaque. Médiane sur ≤ 500 paires d'intervalles réparties sur le tracé |
+| Artifacts (artéfacts) | entre deux R (12 ms autour de chacun exclus), une déflexion au-dessus de **50 %** de la hauteur habituelle du R ; ou un R de moins de la moitié ou plus du double de cette hauteur. Un artéfact dure jusqu'au retour au calme (pas de 10 ms dont l'amplitude crête à crête est sous 10 % de la hauteur du R) ; à moins de 1 s d'écart ils n'en font qu'un. La durée affichée est celle des intervalles RR touchés |
+| Possible missed beats (battements peut-être manqués) | RR plus long que 1,6 × la médiane glissante de 15 RR. Concerne la détection, pas le signal ; une vraie pause donne la même chose. Un intervalle qui contient plus de déflexions que de battements manquants, ou une plus longue qu'un QRS, est un artéfact |
+| Analysable time | part du tracé hors zones de bruit et trous (`quality.coverage`) |
 
-**score = round(100 × M × K × (1 − 2E))** (un pic en trop fausse deux
-intervalles), affiché avec le temps analysable *(D − N) / D* à côté, pas
-dedans (« 100 / 100 · good · 99 % analysable » ; exporté en
-`quality.coverage`). Mots : good ≥ 80, fair ≥ 50, poor en dessous. Pas de
-score avec moins de 5 RR. Simple indicateur : aucun résultat n'en dépend.
-Même score avant et après Analyze sur les mêmes pics.
-
-L'ancien score multipliait la corrélation moyenne par le nombre de pics sur
-le nombre attendu à 500 bpm (borné 0,5–1,5) : un tracé propre à 324 bpm
-donnait 64, et avant Analyze il utilisait 1 − CV des RR, qui prend
-l'arythmie sinusale pour du bruit. La moyenne (et non la médiane) des r est
-utilisée car si le détecteur prend une bosse de bruit entre deux battements,
-la moitié des « battements » ne ressemblent pas au gabarit et une médiane
-tombe alors d'un côté ou de l'autre au hasard. Tableau de calibration :
-[METHODS.md](METHODS.md#signal-quality-score)
-(`python -m tools.quality_calibration`).
+Simple affichage : aucun résultat n'en dépend. Ces valeurs remplacent un score
+sur 100 fondé surtout sur la ressemblance au battement moyen, qui restait
+« good » quand des battements étaient manqués. Comparaison sur deux
+enregistrements : [METHODS.md](METHODS.md#signal-quality).
 
 ### Onglets
 

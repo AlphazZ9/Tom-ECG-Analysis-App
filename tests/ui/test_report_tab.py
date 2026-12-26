@@ -27,6 +27,8 @@ from ecg.ui.session_controller import _TAB_KEY_MAP
 from ecg.ui.state import AnalysisState, DetectionState, SignalState, UIState
 from ecg.ui.tab_keys import TAB_MODULES, TAB_ORDER, TAB_REPORT
 
+from tests.helpers import make_quality
+
 
 def _results(n: int = 400) -> dict:
     rr = 120.0 + np.sin(np.arange(n)) * 3.0
@@ -88,7 +90,7 @@ def _app(states=None, include=None, results=None):
     t = np.arange(0, 60, 0.01)
     sig = np.sin(t)
     app = SimpleNamespace(
-        analysis=a, detection=DetectionState(rpeaks_ok=np.arange(10, 5000, 50), sig_quality=88),
+        analysis=a, detection=DetectionState(rpeaks_ok=np.arange(10, 5000, 50), sig_quality=make_quality()),
         signal=SignalState(fs=100, filtered=sig, raw_norm=sig, time=t, filepath="C:/data/m1.mat"),
         ui=UIState(report_include=include or {}),
         ent_subject=SimpleNamespace(get=lambda: "m1"), _qtc_formula=lambda: "mitchell",
@@ -156,7 +158,7 @@ def test_left_out_lists_only_what_was_computed():
 
 def test_every_value_on_report_matches_its_screen_and_its_metrics_row():
     r = _results()
-    t = build_metric_table(r, sig_quality=88, epoch_df=_epochs(), rolling_df=_rolling())
+    t = build_metric_table(r, sig_quality=make_quality(), epoch_df=_epochs(), rolling_df=_rolling())
     keys = report_key_results(t)
     cards = {c.key: c for c in rhythm_cards(t)}
     frame = t.to_frame().set_index("Key")
@@ -166,8 +168,7 @@ def test_every_value_on_report_matches_its_screen_and_its_metrics_row():
     for text_key, card in (("hr.mean", "hr"), ("hrv_time.HRV_SDNN", "sdnn"), ("hrv_freq.HRV_LFHF", "lf_hf")):
         # The Metrics sheet keeps the raw value; the screens round it the same way.
         assert format_metric(text_key, frame.loc[text_key, "Value"], t.row(text_key)) == cards[card].value
-    assert keys[REPORT_QUALITY] == (f"score {frame.loc['quality.score', 'Value']:.0f} · "
-                                    f"corr {frame.loc['quality.mean_corr', 'Value']:.3f}")
+    assert keys[REPORT_QUALITY] == "noise 1.4 % · 1 artifact · 0 possible missed beats"
     assert keys[REPORT_TIME_COURSE] == (f"{frame.loc['epochs.status', 'Basis_n']} epochs · "
                                         f"{frame.loc['rolling.status', 'Basis_n']} sliding windows")
     for col, name in (("PR_ms", "PR"), ("QRS_ms", "QRS"), ("QT_ms", "QT"), ("QTc_ms", "QTc")):
@@ -228,14 +229,14 @@ def test_filter_results_is_the_same_dict_with_everything_in():
 
 
 def test_every_table_row_belongs_to_a_line_or_to_the_provenance():
-    t = build_metric_table(_results(), sig_quality=88, epoch_df=_epochs(), rolling_df=_rolling(),
+    t = build_metric_table(_results(), sig_quality=make_quality(), epoch_df=_epochs(), rolling_df=_rolling(),
                            artifact_report={"n_in": 3, "n_out": 2})
     keys = {m.key for m in REPORT_MODULES}
     for row in t.rows:
         line = report_module_of(row)
         assert line in keys or row.key.startswith("artifact.") or row.key == "core.duration_s"
     off = filter_table(t, {REPORT_QUALITY: False, REPORT_INTERVALS: False})
-    assert not off.has("quality.score") and not off.has("intervals.QT_ms")
+    assert not off.has("quality.noise_pct") and not off.has("intervals.QT_ms")
     assert off.has("artifact.removed") and off.has("hr.mean")
 
 

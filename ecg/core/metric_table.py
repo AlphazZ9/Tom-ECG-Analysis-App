@@ -36,6 +36,7 @@ from ecg.core.analysis import (
     rr_asymmetry_indices, rr_exclusion_report, rr_valid_mask,
     successive_valid_pairs, LEGACY_SPECTRAL_TEXT,
 )
+from ecg.core.quality import Quality, plural
 from ecg.core.models import MouseECG, QT_REPORTED, reported_interval_columns
 
 log = logging.getLogger("ecg")
@@ -460,15 +461,24 @@ def interval_rows(ivl: "Optional[pd.DataFrame]") -> "list[MetricRow]":
     return rows
 
 
-def _quality_rows(r: dict, sig_quality: "Optional[int]",
-                  coverage: "Optional[float]" = None) -> "list[MetricRow]":
-    rows = [MetricRow("quality.score", "core", "Signal quality", "Signal quality score",
-                      sig_quality if sig_quality is not None else float("nan"), "%", decimals=0)]
-    if coverage is not None:
-        # Beside the score, not in it (ecg.core.quality): the part of the
-        # trace outside the noisy regions and the gaps of missing samples.
-        rows.append(MetricRow("quality.coverage", "core", "Signal quality", "Analysable time",
-                              100.0 * coverage, "%", decimals=1))
+def _quality_rows(r: dict, q: "Optional[Quality]") -> "list[MetricRow]":
+    rows = []
+    if q is not None:
+        rows = [
+            MetricRow("quality.noise_pct", "core", "Signal quality", "Background noise",
+                      q.noise_pct, "% of R height"),
+            MetricRow("quality.n_artifacts", "core", "Signal quality", "Artifacts",
+                      q.n_artifacts, "", decimals=0),
+            MetricRow("quality.artifact_time_s", "core", "Signal quality", "Artifact time",
+                      q.artifact_s, "s", decimals=1),
+            MetricRow("quality.n_missed", "core", "Signal quality", "Possible missed beats",
+                      q.n_missed, "", decimals=0),
+            # The part of the trace outside the noisy regions and the gaps of
+            # missing samples: what the rows above are about.
+            MetricRow("quality.coverage", "core", "Signal quality", "Analysable time",
+                      100.0 * q.coverage, "%", decimals=1),
+        ]
+    # Each beat against the mean beat: in the full tables only.
     bc = r.get("beat_corr")
     n = len(bc) if bc is not None else 0
     if n:
@@ -477,14 +487,15 @@ def _quality_rows(r: dict, sig_quality: "Optional[int]",
         text = f"{n} scored beats"
         rows += [
             MetricRow("quality.mean_corr", "core", "Signal quality", "Mean beat correlation",
-                      float(np.nanmean(bc)), "", n, None, text, decimals=3),
+                      float(np.nanmean(bc)), "", n, None, text, tier=TIER_ALL, decimals=3),
             MetricRow("quality.n_bad", "core", "Signal quality", "Beats below 0.90",
                       n_bad, "beats", n, None, text, tier=TIER_ALL, decimals=0),
             MetricRow("quality.bad_pct", "core", "Signal quality", "Beats below 0.90",
-                      100.0 * n_bad / n, "%", n, None, text, decimals=1),
+                      100.0 * n_bad / n, "%", n, None, text, tier=TIER_ALL, decimals=1),
         ]
     rows.append(MetricRow("quality.noisy_time_pct", "core", "Signal quality",
-                          "Poor-shape-match time", noisy_time_pct(r), "%", decimals=1))
+                          "Poor-shape-match time", noisy_time_pct(r), "%", tier=TIER_ALL,
+                          decimals=1))
     return rows
 
 
@@ -663,7 +674,7 @@ def _status_rows(r: dict, rep: dict, epoch_df: Any, rolling_df: Any, autonomic: 
 def build_metric_table(
     results:         "Optional[dict]" = None,
     states:          "Optional[Mapping[str, str]]" = None,
-    sig_quality:     "Optional[int]" = None,
+    sig_quality:     "Optional[Quality]" = None,
     artifact_report: "Optional[dict]" = None,
     window:          "Optional[tuple]" = None,
     signal_end_s:    "Optional[float]" = None,
@@ -674,7 +685,6 @@ def build_metric_table(
     event_params:    "Optional[dict]" = None,
     events:          "Optional[list]" = None,
     premature:       "Optional[dict]" = None,
-    quality_coverage: "Optional[float]" = None,
     breathing:       Any = None,
 ) -> MetricTable:
     """Every metric row of the current results. *states* maps a module (MODULES)
@@ -694,7 +704,7 @@ def build_metric_table(
         if dur is not None:
             rows.append(MetricRow("core.duration_s", "core", "Heart rate", "Analysed duration",
                                   dur, "s", decimals=0))
-        rows += _quality_rows(r, sig_quality, quality_coverage)
+        rows += _quality_rows(r, sig_quality)
         n_pairs = _pairs_n(r)
         n_rr = rep["n_valid"]
         rr_text = _rr_basis(n_rr, rep["n_intervals"])
@@ -806,8 +816,10 @@ def report_key_results(t: MetricTable, autonomic_method: str = "",
     """The Key result of each Report line, in the text of the tab it comes from;
     *autonomic_method* and *events_baseline* are what those tabs state of how
     the values were obtained. A dash when the line has no value."""
-    quality = (f"score {t.text('quality.score', 0)} · corr {t.text('quality.mean_corr', 3)}"
-               if t.has("quality.score") else MISSING)
+    quality = (" · ".join((f"noise {t.text('quality.noise_pct', 1)} %",
+                           plural(t.value("quality.n_artifacts"), "artifact"),
+                           plural(t.value("quality.n_missed"), "possible missed beat")))
+               if t.has("quality.noise_pct") else MISSING)
     rhythm = (f"HR {metric_text(t, 'hr.mean')} bpm · SDNN {metric_text(t, 'hrv_time.HRV_SDNN')} ms · "
               f"LF/HF {metric_text(t, 'hrv_freq.HRV_LFHF')}" if t.has("hr.mean") else MISSING)
 
@@ -840,23 +852,6 @@ def report_key_results(t: MetricTable, autonomic_method: str = "",
 
 
 # ── texts shared by several views ────────────────────────────────────────
-
-def quality_tile_texts(t: MetricTable) -> "dict[str, str]":
-    """The Signal Quality values shown identically by the KPI tiles and the
-    Signal & Detection panel."""
-    n_row = t.row("quality.n_bad")
-    bad = MISSING
-    if n_row is not None and n_row.basis_n:
-        bad = (f"{t.value('quality.bad_pct'):.1f}%  "
-               f"({n_row.value}/{n_row.basis_n})")
-    noisy = t.finite("quality.noisy_time_pct")
-    return {
-        "sq_corr": t.text("quality.mean_corr", 3),
-        "sq_badbeats": bad,
-        "sq_noisy_time": f"{noisy:.1f}%" if noisy is not None else MISSING,
-        "sq_artifact": artifact_text(t),
-    }
-
 
 def artifact_text(t: MetricTable) -> str:
     if not t.has("artifact.removed"):

@@ -26,6 +26,7 @@ from ecg.core.models import (
 )
 from ecg.core.models import QT_REPORTED, reported_interval_columns, reported_intervals
 from ecg.core.detection import premature_summary_rows
+from ecg.core.quality import Quality, quality_text
 from ecg.core.analysis import (
     HR_RANGE_TEXT, LEGACY_SPECTRAL_TEXT, SPECTRAL_METHOD_TEXT, spectrum_segments_text,
     hf_limit_text,
@@ -499,7 +500,7 @@ class ExcelExporter:
         fs:          int,
         filepath:    "Optional[str]",
         subject:     str,
-        sig_quality: "Optional[int]",
+        sig_quality: "Optional[Quality]",
         epoch_df:    "Optional[pd.DataFrame]",
         qtc_formula: "Optional[str]" = None,
         analysis_window: "Optional[tuple]" = None,
@@ -580,7 +581,7 @@ class ExcelExporter:
             *provenance,
             ("HR mean",        f"{hr['mean']:.1f} bpm  (60000 / mean NN)"),
             ("HR range",       f"{hr['min']:.0f} – {hr['max']:.0f} bpm  ({HR_RANGE_TEXT})"),
-            ("Signal quality", f"{sig_quality}%" if sig_quality is not None else "—"),
+            ("Signal quality", quality_text(sig_quality)),
         ]
         # A withheld spectrum leaves no HRV_Frequency sheet: say why here.
         freq_withheld = hrv_freq_withheld_reason(cast(dict, results))

@@ -19,7 +19,6 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 import pytest
-from matplotlib.figure import Figure
 from openpyxl import load_workbook
 
 from ecg.core import analysis
@@ -32,7 +31,7 @@ from ecg.core.metric_table import results_asymmetry
 from ecg.ui.report_view import report_text
 from ecg.ui.state import AnalysisState, DetectionState, SignalState
 
-from tests.helpers import make_synth_ecg
+from tests.helpers import make_quality, make_synth_ecg
 
 pytestmark = pytest.mark.skipif(not analysis.NK_AVAILABLE, reason="neurokit2 not installed")
 
@@ -104,10 +103,10 @@ def _stub_app(sig, fs, rp, r):
     statuses: list = []
     texts: dict = {}
     slots = {k: _Slot() for k in ("arr_detail", "arr_ribbon",
-                                  "asymmetry", "quality_time", "quality_hist")}
+                                  "asymmetry")}
     app = SimpleNamespace(
         analysis=AnalysisState(results=r, analysed_window=(0.0, 0.0)),
-        detection=DetectionState(rpeaks_ok=rp, sig_quality=90),
+        detection=DetectionState(rpeaks_ok=rp, sig_quality=make_quality()),
         signal=SignalState(fs=fs, filtered=sig, time=np.arange(len(sig)) / fs,
                            filepath="C:/data/m1.mat"),
         after=lambda ms, fn=None: None,
@@ -120,7 +119,7 @@ def _stub_app(sig, fs, rp, r):
         tabs=SimpleNamespace(set=lambda name: None),
         btn_run_arrhythmia=object(),
         _start_async_result=lambda btn, text, worker, done: done(worker()),
-        _quality_vals={k: _Label() for k in ("sq_noisy_time", "sq_badbeats")},
+        _quality_vals={"sq_artifact": _Label()},
         _set_textbox=lambda widget, text, tsv=None: texts.__setitem__(widget, text),
         _qtc_formula=lambda: "mitchell",
     )
@@ -191,17 +190,7 @@ def test_report_and_table_views_generation(recording):
                     if re.match(rf"\s*{label}\s+\d", ln))
         assert f"{med:.1f} ±" in line
     assert "Porta index (PI)" in report and "Guzik index (GI)" in report
-    assert app._quality_vals["sq_noisy_time"].text.endswith("%")
-
-    # Quality-over-time scatter: one point per scored beat, at its time.
-    fig = Figure()
-    app._slots["quality_time"].draw_fn(fig)
-    offsets = fig.axes[0].collections[0].get_offsets()
-    np.testing.assert_allclose(np.asarray(offsets)[:, 0], r["beat_corr_t_s"])
-    np.testing.assert_allclose(np.asarray(offsets)[:, 0], rp[1:] / fs)
-    # The point colours have their scale.
-    assert fig.axes[1].get_ylabel() == "correlation"
-    assert fig.axes[0].collections[0].get_clim() == (0.7, 1.0)
+    assert app._quality_vals["sq_artifact"].text == "not applied"
 
 
 # ── Excel export of intervals / events ─────────────────────────────────────

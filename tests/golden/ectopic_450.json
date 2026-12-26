@@ -1004,6 +1004,12 @@
    "state": "up to date",
    "value": "nan"
   },
+  "quality.artifact_time_s": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.0
+  },
   "quality.bad_pct": {
    "basis_n": 894,
    "basis_total": "None",
@@ -1022,23 +1028,35 @@
    "state": "up to date",
    "value": 0.999307578188569
   },
+  "quality.n_artifacts": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0
+  },
   "quality.n_bad": {
    "basis_n": 894,
    "basis_total": "None",
    "state": "up to date",
    "value": 0
   },
+  "quality.n_missed": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 5
+  },
+  "quality.noise_pct": {
+   "basis_n": "None",
+   "basis_total": "None",
+   "state": "up to date",
+   "value": 0.5925087877427953
+  },
   "quality.noisy_time_pct": {
    "basis_n": "None",
    "basis_total": "None",
    "state": "up to date",
    "value": 0.0
-  },
-  "quality.score": {
-   "basis_n": "None",
-   "basis_total": "None",
-   "state": "up to date",
-   "value": 100
   },
   "rolling.status": {
    "basis_n": "None",

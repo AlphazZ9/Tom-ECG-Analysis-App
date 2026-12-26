@@ -1043,7 +1043,6 @@ _FONT_SPECS: "dict[str, tuple[int, bool | str]]" = {
     "FONT_KPI_VALUE":    (18, "semibold"),  # stat-cell values
     "FONT_KPI_LABEL":    (11, False),       # stat-cell / KPI labels
     "FONT_KPI_HERO":     (24, True),        # KPI tile values
-    "FONT_SCORE":        (40, True),        # the signal-quality score
     "FONT_BTN_PRIMARY":  (13, "semibold"),  # buttons (all weight 600)
     "FONT_BTN_SEC":      (13, "semibold"),
     "FONT_SIDEBAR_HDR":  (12, True),        # panel titles (uppercase, muted)
@@ -1067,7 +1066,7 @@ FONT_TITLE: "tuple[str, int, str]"; FONT_SECTION_HDR: "tuple[str, int, str]"
 FONT_LABEL: "tuple[str, int, str]"; FONT_SMALL: "tuple[str, int, str]"
 FONT_BODY: "tuple[str, int, str]"; FONT_MONO: "tuple[str, int, str]"
 FONT_KPI_VALUE: "tuple[str, int, str]"; FONT_KPI_LABEL: "tuple[str, int, str]"
-FONT_KPI_HERO: "tuple[str, int, str]"; FONT_SCORE: "tuple[str, int, str]"
+FONT_KPI_HERO: "tuple[str, int, str]";
 FONT_BTN_PRIMARY: "tuple[str, int, str]"; FONT_BTN_SEC: "tuple[str, int, str]"
 FONT_SIDEBAR_HDR: "tuple[str, int, str]"; FONT_MICRO: "tuple[str, int, str]"
 FONT_HINT: "tuple[str, int, str]"; FONT_BADGE: "tuple[str, int, str]"
@@ -1076,7 +1075,7 @@ FONT_DIALOG_TITLE: "tuple[str, int, str]"
 def _set_fonts(fonts: "dict") -> None:
     """The FONT_* names, one assignment each (was globals().update)."""
     global FONT_TITLE, FONT_SECTION_HDR, FONT_LABEL, FONT_SMALL, FONT_BODY, FONT_KPI_VALUE
-    global FONT_KPI_LABEL, FONT_KPI_HERO, FONT_SCORE, FONT_BTN_PRIMARY, FONT_BTN_SEC
+    global FONT_KPI_LABEL, FONT_KPI_HERO, FONT_BTN_PRIMARY, FONT_BTN_SEC
     global FONT_SIDEBAR_HDR, FONT_MICRO, FONT_HINT, FONT_BADGE, FONT_SUBSECTION
     global FONT_CARD_TITLE, FONT_DIALOG_TITLE, FONT_MONO
     FONT_TITLE = fonts["FONT_TITLE"]
@@ -1087,7 +1086,6 @@ def _set_fonts(fonts: "dict") -> None:
     FONT_KPI_VALUE = fonts["FONT_KPI_VALUE"]
     FONT_KPI_LABEL = fonts["FONT_KPI_LABEL"]
     FONT_KPI_HERO = fonts["FONT_KPI_HERO"]
-    FONT_SCORE = fonts["FONT_SCORE"]
     FONT_BTN_PRIMARY = fonts["FONT_BTN_PRIMARY"]
     FONT_BTN_SEC = fonts["FONT_BTN_SEC"]
     FONT_SIDEBAR_HDR = fonts["FONT_SIDEBAR_HDR"]
@@ -1122,7 +1120,7 @@ _SYNC_FONT_NAMES = (
     "FONT_BODY", "FONT_MONO", "FONT_KPI_VALUE", "FONT_KPI_LABEL", "FONT_KPI_HERO",
     "FONT_BTN_PRIMARY", "FONT_BTN_SEC", "FONT_SIDEBAR_HDR",
     "FONT_MICRO", "FONT_HINT", "FONT_BADGE", "FONT_SUBSECTION", "FONT_CARD_TITLE",
-    "FONT_DIALOG_TITLE", "FONT_SCORE",
+    "FONT_DIALOG_TITLE",
 )
 # Every module below does `from ecg.ui.theme import BG, PANEL, ...` at
 # import time, which copies the value once -- when apply_theme_config()

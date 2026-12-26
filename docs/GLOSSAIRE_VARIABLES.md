@@ -201,14 +201,15 @@ utilisés sont indiqués à l'écran et dans les exports.
 
 | Variable | `Key` | Définition | Unité |
 |---|---|---|---|
+| **Background noise** | `quality.noise_pct` | Bruit de fond : ce qui change d'un battement au suivant, entre les ondes, en % de la hauteur du R. Voir METHODES, *Qualité du signal*. | % |
+| **Artifacts** | `quality.n_artifacts`, `quality.artifact_time_s` | Déflexions de plus de 50 % de la hauteur du R entre deux battements, ou R de hauteur anormale : nombre et durée touchée. | —, s |
+| **Possible missed beats** | `quality.n_missed` | RR > 1,6 × la médiane glissante : battement non détecté, ou vraie pause. | — |
 | **Beat correlation (par battement)** | (`beat_corr`) | Corrélation de Pearson entre chaque battement (fenêtre de ± 100 ms autour du pic R, réduite à 45 % du plus court RR valide à fréquence élevée) et le **gabarit** de battement. Le gabarit est construit en deux passes : 1) moyenne de tous les battements ; 2) moyenne des seuls battements corrélés ≥ 0,75 à la première. | — (−1 à 1) |
-| **Template correlation** | `quality.mean_corr` | Moyenne des corrélations par battement. | — |
-| **Beats below 0.90** | `quality.n_bad`, `quality.bad_pct` | Nombre et % de battements dont la corrélation au gabarit est < 0,90 (forme anormale : artefact, extrasystole, bruit). | battements, % |
-| **Time below 0.90** (« Poor-shape-match time ») | `quality.noisy_time_pct` | % du **temps** (somme des RR) dont le battement de **début** d'intervalle a une corrélation < 0,90. | % |
-| **Signal quality score** | `quality.score` | `round(100 × M × K × (1 − 2E))`, indépendant de la FC : *M* = corrélation moyenne au gabarit (≤ 300 battements, hors zones de bruit), *K* = 1 − temps de battements manqués (RR > 1,6 × médiane glissante) / temps analysable, *E* = part des RR < 0,5 × médiane glissante. Good ≥ 80, fair ≥ 50. **Indicatif** : aucun résultat n'en dépend. Voir METHODES, *Score de qualité du signal*. | /100 |
-| **Analysable time** | `quality.coverage` | % du tracé hors zones de bruit et trous d'échantillons ; affiché à côté du score, pas dedans. | % |
+| **Mean beat correlation** (exports complets) | `quality.mean_corr` | Moyenne des corrélations par battement. | — |
+| **Beats below 0.90** (exports complets) | `quality.n_bad`, `quality.bad_pct` | Nombre et % de battements dont la corrélation au gabarit est < 0,90 (forme anormale : artefact, extrasystole, bruit). | battements, % |
+| **Poor-shape-match time** (exports complets) | `quality.noisy_time_pct` | % du **temps** (somme des RR) dont le battement de **début** d'intervalle a une corrélation < 0,90. | % |
+| **Analysable time** | `quality.coverage` | % du tracé hors zones de bruit et trous d'échantillons. | % |
 | Auto-corrected (artefacts) | `artifact.removed`, `artifact.n_duplicate`, `artifact.n_nonphysio`, `artifact.n_ectopic` | Battements retirés par la correction automatique d'artefacts, et le motif : doublon, non physiologique, ectopique. | battements |
-| Template correlation over time / histogram | (figures) | Corrélation de chaque battement au cours du temps (avec moyenne glissante sur 50 battements), et sa distribution. | |
 
 ---
 

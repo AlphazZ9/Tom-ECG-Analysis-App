@@ -80,7 +80,7 @@ _RULES = (
     # Abnormal events or Data analysed.
     (BREATHING, re.compile(r"\bbreath", _I)),
     (QUALITY, re.compile(r"quality|correlation|exclud|artifact|artefact|removed|coverage|"
-                         r"poor-shape|below 0\.9|\bbound\b|duplicate|non-physio|ectopic", _I)),
+                         r"poor-shape|background noise|missed beat|analysable|below 0\.9|\bbound\b|duplicate|non-physio|ectopic", _I)),
     (AUTONOMIC, re.compile(r"\br?c[sp]i\b|\bsd0[12]\b|\bd0\b|^d$|\bccd\b|autonomic", _I)),
     (ASYMMETRY, re.compile(r"porta|guzik|asymmetr|decelerations|accelerations|^pairs\b|"
                            r"no change", _I)),

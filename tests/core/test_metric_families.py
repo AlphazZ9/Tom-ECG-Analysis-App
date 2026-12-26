@@ -16,7 +16,7 @@ from ecg.core.analysis import analyse_core, analyse_hrv_freq, analyse_hrv_nonlin
 from ecg.core.metric_table import build_metric_table
 from ecg.io import group_data as gd
 
-from tests.helpers import make_synth_ecg
+from tests.helpers import make_quality, make_synth_ecg
 
 # The Whole sheet columns of the group table made from Baseline_STIM_BNST_206
 # (mouse, Analyze on the whole recording): the names as the app writes them.
@@ -148,7 +148,7 @@ def test_a_name_gets_the_family_of_its_metric_table_row():
                                    (("PR_ms", 40.0), ("QRS_ms", 10.0), ("QT_ms", 50.0),
                                     ("QTc_ms", 52.0))})
     t = build_metric_table(
-        r, sig_quality=90,
+        r, sig_quality=make_quality(),
         artifact_report={"n_in": 10, "n_out": 8, "n_duplicate": 1, "n_nonphysio": 1,
                          "n_ectopic": 0},
         events=[SimpleNamespace(kind="bradycardia"), SimpleNamespace(kind="premature_beat")],

@@ -11,6 +11,7 @@ from typing import Optional, TYPE_CHECKING
 import customtkinter as ctk  # type: ignore[import-untyped]
 import numpy as np
 import pandas as pd
+from ecg.core.quality import Quality
 from ecg.core.wave_template import WaveTemplate
 from ecg.ui.state import (
     SignalState, DetectionState, AnalysisState, UIState, SessionState,
@@ -323,10 +324,10 @@ class StateProps:
         self.detection.thresh_amp = value
 
     @property
-    def _sig_quality(self: ECGApp) -> "Optional[int]":
+    def _sig_quality(self: ECGApp) -> "Optional[Quality]":
         return self.detection.sig_quality
     @_sig_quality.setter
-    def _sig_quality(self: ECGApp, value: "Optional[int]") -> None:
+    def _sig_quality(self: ECGApp, value: "Optional[Quality]") -> None:
         self.detection.sig_quality = value
 
     @property

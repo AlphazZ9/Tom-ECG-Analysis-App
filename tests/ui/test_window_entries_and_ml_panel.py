@@ -3,7 +3,7 @@
 must say the applied window after it is reset (new file, Detect Peaks), and
 the strip says when typed entries are not applied. The quality panel's ML
 DETECTOR section is there whatever the Method, collapsed to one row by default
-so the correlation plot keeps a readable height on a 768-px screen."""
+so the list of places keeps a readable height on a 768-px screen."""
 from __future__ import annotations
 
 import ast
@@ -17,8 +17,9 @@ import pytest
 import ecg
 from ecg.ui.app_helpers import HelpersMixin
 from ecg.ui.context_strip import ContextStripMixin, unapplied_window_field
-from ecg.ui.tab_detection import QUALITY_PANEL_W, QUALITY_PLOT_MIN_H, TabDetectionMixin
+from ecg.ui.tab_detection import QUALITY_PANEL_W, QUALITY_LIST_MIN_H, TabDetectionMixin
 from ecg.ui.theme import THEME
+from tests.helpers import make_quality
 
 UI_DIR = Path(ecg.__file__).parent / "ui"
 
@@ -123,7 +124,7 @@ def _settle(root) -> None:
         root.update()
 
 
-def test_ml_section_keeps_the_correlation_plot_readable():
+def test_ml_section_keeps_the_list_of_places_readable():
     root = _tk_root()
     try:
         # The panel's height on a 1366x768 screen (Signal & Detection tab).
@@ -131,28 +132,28 @@ def test_ml_section_keeps_the_correlation_plot_readable():
         p = _Panel()
         p._build_quality_panel(host)
         _settle(root)
-        head, curve = p._quality_time_rows
+        head, curve = p.lbl_places, p._quality_list_box
         # Whatever the Method, the section is there, collapsed by default to
-        # its header: the curve stays readable at this height.
+        # its header: the list stays readable at this height.
         assert p._ml_frame.winfo_ismapped() and p.lbl_ml_title.winfo_ismapped()
         assert "▸" in p.lbl_ml_title.cget("text")
         assert not p.btn_ml_example.winfo_ismapped()
         assert curve.winfo_ismapped()
-        collapsed_h = p._slots["quality_time"].frame.winfo_height()
-        assert collapsed_h >= QUALITY_PLOT_MIN_H, collapsed_h
-        # Open: the training controls take the room; the curve is either
+        collapsed_h = curve.winfo_height()
+        assert collapsed_h >= QUALITY_LIST_MIN_H, collapsed_h
+        # Open: the training controls take the room; the list is either
         # still readable or replaced by its title saying why, never a sliver.
         p._toggle_ml_section()
         _settle(root)
         assert "▾" in p.lbl_ml_title.cget("text") and p.ui.ml_section_open is True
         if curve.winfo_ismapped():
-            assert p._slots["quality_time"].frame.winfo_height() >= QUALITY_PLOT_MIN_H
+            assert curve.winfo_height() >= QUALITY_LIST_MIN_H
         else:
             assert "taller window" in head.cget("text")
-        # Either way the curve's title stays on screen, above the ML section.
+        # Either way the list's title stays on screen, above the ML section.
         assert head.winfo_ismapped()
         assert head.winfo_rooty() + head.winfo_height() <= p._ml_frame.winfo_rooty()
-        # Every ML control is on screen, under the plot.
+        # Every ML control is on screen, under the list.
         bottom = host.winfo_rooty() + host.winfo_height()
         for w in (p.lbl_ml_status, p.btn_ml_example, p.btn_train_ml):
             assert w.winfo_ismapped() and w.winfo_rooty() + w.winfo_height() <= bottom
@@ -162,7 +163,7 @@ def test_ml_section_keeps_the_correlation_plot_readable():
         _settle(root)
         assert p.ui.ml_section_open is False
         assert curve.winfo_ismapped()
-        assert p._slots["quality_time"].frame.winfo_height() == collapsed_h
+        assert curve.winfo_height() == collapsed_h
     finally:
         root.destroy()
 
@@ -177,17 +178,13 @@ def test_ml_section_open_state_is_kept_by_a_rebuild():
         _settle(root)
         assert "▾" in p.lbl_ml_title.cget("text")
         assert p.btn_ml_example.winfo_ismapped() and p.btn_train_ml.winfo_ismapped()
-        assert not p._quality_hist_rows[1].winfo_ismapped()
     finally:
         root.destroy()
 
 
-@pytest.mark.parametrize("height, curve_shown, hist_shown",
-                         [(330, False, False), (440, True, False), (900, True, True)])
-def test_short_panel_drops_plots_that_cannot_be_read(height, curve_shown, hist_shown):
-    """On a 768-px screen both plots were squeezed until their ticks
-    overlapped: the histogram steps aside first, then the curve (its title
-    says why), and both come back when the window is tall enough. The ML
+@pytest.mark.parametrize("height, shown", [(300, False), (440, True), (900, True)])
+def test_short_panel_drops_a_list_that_cannot_be_read(height, shown):
+    """On a short window the list steps aside and its title says why; the ML
     section, collapsed, is part of the panel in all three."""
     root = _tk_root()
     try:
@@ -195,23 +192,50 @@ def test_short_panel_drops_plots_that_cannot_be_read(height, curve_shown, hist_s
         p = _Panel()
         p._build_quality_panel(host)
         _settle(root)
-        head, curve = p._quality_time_rows
-        hist = p._quality_hist_rows[1]
-        assert bool(curve.winfo_ismapped()) is curve_shown
-        assert bool(hist.winfo_ismapped()) is hist_shown
-        assert ("taller window" in head.cget("text")) is not curve_shown
-        for box, shown in ((curve, curve_shown), (hist, hist_shown)):
-            if shown:
-                assert box.winfo_height() >= QUALITY_PLOT_MIN_H
-        # The section open never shows the histogram; closing it follows the
-        # height again.
+        assert bool(p._quality_list_box.winfo_ismapped()) is shown
+        assert ("taller window" in p.lbl_places.cget("text")) is not shown
+        if shown:
+            assert p._quality_list_box.winfo_height() >= QUALITY_LIST_MIN_H
         p._set_ml_expanded(True)
         root.update()
-        assert not hist.winfo_ismapped()
         p._set_ml_expanded(False)
         _settle(root)
-        assert bool(hist.winfo_ismapped()) is hist_shown
-        assert bool(curve.winfo_ismapped()) is curve_shown
+        assert bool(p._quality_list_box.winfo_ismapped()) is shown
+    finally:
+        root.destroy()
+
+
+def test_the_panel_lists_the_places_and_a_click_shows_one():
+    root = _tk_root()
+    try:
+        p = _Panel()
+        p._build_quality_panel(_host(root, 900))
+        shown = []
+        p.nav_ctrl = SimpleNamespace(show_time=shown.append)
+        p.analysis_ctrl = SimpleNamespace(_same_peaks=lambda a, b: False)
+        p._signal_flt = None
+        p.detection.agreement_pct = None
+        p.detection.sig_quality = make_quality(artifacts=(12.0, 40.0), missed=(20.0,))
+        p._refresh_quality_live()
+        _settle(root)
+        vals = {k: v.cget("text") for k, v in p._quality_vals.items()}
+        assert (vals["sq_noise"], vals["sq_n_artifacts"], vals["sq_missed"]) == ("1.4 %", "2", "1")
+        assert p.list_places.get(0, "end") == (
+            "12.0 s   artifact", "20.0 s   missed beat?", "40.0 s   artifact")
+        assert p.lbl_places.cget("text") == "Places to check (3)"
+        p.list_places.selection_set(1)
+        p.list_places.event_generate("<<ListboxSelect>>")
+        root.update()
+        assert shown == [pytest.approx(20.1)]
+        # Same quality, next tick: the selection stays.
+        p._refresh_quality_live()
+        assert p.list_places.curselection() == (1,)
+        p.detection.sig_quality = make_quality(artifacts=())
+        p._refresh_quality_live()
+        assert p.list_places.size() == 0 and p.lbl_places.cget("text") == "Places to check: none"
+        p.detection.sig_quality = None
+        p._refresh_quality_live()
+        assert p._quality_vals["sq_noise"].cget("text") == "—"
     finally:
         root.destroy()
 

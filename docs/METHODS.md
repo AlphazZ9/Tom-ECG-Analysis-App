@@ -71,54 +71,42 @@ strain and experimental conditions.
   precision, F1 and a confusion matrix), then refit on all examples.
 - **RR artifact handling** — duplicate/non-physiological/ectopic-beat
   detection with a reviewable candidate list before anything is removed.
-- **Signal quality** — a 0–100 composite quality score and gauge (see
-  [Signal quality score](#signal-quality-score) below), plus both a
-  beat-count and a duration-weighted "% time below correlation threshold"
-  KPI (the latter catches noisy stretches with very few detected beats that
-  a pure beat-count percentage would understate).
+- **Signal quality** — the background noise, the artifacts that hinder reading
+  the R peaks and the beats possibly missed, each listed with its time and
+  shown on the trace with a click (see [below](#signal-quality)).
 
-#### Signal quality score
+#### Signal quality
 
-Since 6.3.0 the score is independent of the heart rate (`ecg/core/quality.py`).
-On the trace of duration *D*, with noisy regions and gaps of missing samples
-of total length *N*:
+`ecg/core/quality.py`, on the filtered trace and its accepted R peaks, noisy
+regions and gaps of missing samples left out. The *R height* is the distance
+from the R to the median of the trace up to the next beat; "usual" is its
+running median over 51 beats.
 
-| Term | Definition |
+| Value | Definition |
 |---|---|
-| *M*, shape | mean Pearson r (clipped to 0–1) of ≤ 300 beats spread over the trace, outside the noisy regions, with the two-pass beat template |
-| *K*, completeness | 1 − T_missed / (D − N); T_missed = Σ (RR − m) over the RR > 1.6 m, m = running median of 15 RR; RR overlapping a noisy region left out |
-| *E*, extras | fraction of RR < 0.5 m |
+| Background noise | what changes from one beat to the next: the trace 50 to 30 % of an RR before the R, minus the same stretch before the next R, linear trend removed; SD / √2, in % of the usual R height. The P and T waves cancel out, so the value does not depend on the heart rate (checked on synthetic traces, 300–700 bpm). Median over ≤ 500 pairs of intervals spread over the trace |
+| Artifacts | between two R peaks (12 ms around each left out), a deflection above **50 %** of the usual R height; or an R less than half or more than twice that height. An artifact lasts until the trace is calm again (10 ms steps with a peak-to-peak under 10 % of the R height); those less than 1 s apart are one. The time shown is that of the RR intervals touched |
+| Possible missed beats | RR longer than 1.6 × the running median of 15 RR. About the detection, not the signal, and a true pause looks the same. An interval holding more deflections than beats missing, or one longer than a QRS, is an artifact instead |
+| Analysable time | part of the trace outside the noisy regions and gaps (`quality.coverage`) |
 
-**score = round(100 × M × K × (1 − 2E))** (an extra peak spoils two
-intervals), shown with the analysable time *(D − N) / D* beside it, not in
-it ("100 / 100 · good · 99 % analysable"; exported as `quality.coverage`).
-Words: good ≥ 80, fair ≥ 50, poor below. No score with fewer than 5 RR.
-It is an indicator only: no result depends on it. The score is the same
-before and after Analyze on the same peaks.
+The 50 % limit was chosen on two recordings of the lab and checked by eye.
+The small bursts of each breath (EMG, about 15 % of the R) are not artifacts
+unless they continue one. Displayed and exported only: no result depends on
+these values. Nothing is said with fewer than 5 RR.
 
-The score it replaces multiplied the mean correlation by the number of beats
-over the number expected at 500 bpm (clipped 0.5–1.5): a clean recording at
-324 bpm read 64, and before Analyze it used 1 − CV of RR, which reads sinus
-arrhythmia as noise. The mean (not the median) of r is used because when the
-detector takes a noise bump between every two beats, half the "beats" do not
-match the template, and a median then falls on either side by chance.
+They replace a 0–100 score made mostly of the correlation of each beat with
+the mean beat. That score stayed "good" when beats were missed:
 
-Calibration (`python -m tools.quality_calibration`; default filters,
-threshold 0.50; old → new score):
+| Recording | Detector | Old score | RMSSD (ms) | Noise | Artifacts | Possible missed beats |
+|---|---|---|---|---|---|---|
+| 15 – STIM OPTO DMX | Auto | 97 | 2.6 | 0.7 % | 9 | 0 |
+| | SG + Derivative | 96 | 17.1 | 0.7 % | 9 | 79 |
+| 15 – STIM OPTO NA | Auto | 96 | 9.7 | 0.7 % | 39 | 2 |
+| | SG + Derivative | 95 | 78.9 | 0.6 % | 45 | 292 |
 
-| Recording | As detected | 1 % missed | 5 % missed | 2 % extra |
-|---|---|---|---|---|
-| 450 bpm, clean / noisy / very noisy | 100 / 98 / 88 | 99 / 97 / 87 | 95 / 93 / 84 | 94 / 92 / 85 |
-| 600 bpm, clean / noisy / very noisy | 100 / 98 / 90 | 99 / 97 / 89 | 95 / 94 / 85 | 93 / 93 / 87 |
-| 700 bpm, clean / noisy / very noisy | 100 / 98 / 91 | 99 / 97 / 90 | 95 / 93 / 87 | 94 / 93 / 86 |
-| 300 bpm, clean / noisy / very noisy | 100 / 97 / 84 | 99 / 96 / 83 | 95 / 92 / 79 | 95 / 93 / 81 |
-| Real recording, 600 bpm | 99 (old 97) | | | |
-| Real recording, 300 bpm | 95 (old 56) | | | |
-| Real recording, 327 bpm | 98 (old 64) | | | |
-
-(300 bpm rows and the real 300 / 327 bpm recordings with the detection
-threshold of 6.3.0, see *Detection threshold* above; with the previous
-detector, which took a noise bump in most RR intervals, they read 45–65.)
+The correlation of each beat with the mean beat is still in the full export
+tables and in the RR CSV. `python -m tools.quality_calibration` prints the
+values on synthetic traces of known noise.
 
 ### Tabs
 

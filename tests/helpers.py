@@ -88,3 +88,11 @@ def match_recall(detected: np.ndarray, true_peaks: np.ndarray, tol_samples: int)
         if np.min(np.abs(detected - tp)) <= tol_samples:
             matched += 1
     return matched
+
+
+def make_quality(noise_pct=1.4, artifacts=(12.0,), missed=()):
+    """A Quality (ecg.core.quality) with artifacts and missed beats at these times (s)."""
+    from ecg.core.quality import ARTIFACT, MISSED, Place, Quality
+    places = [Place(t, t, ARTIFACT) for t in artifacts] + [Place(t, t + 0.2, MISSED) for t in missed]
+    return Quality(noise_pct=noise_pct, artifact_s=0.1 * len(artifacts), coverage=1.0,
+                   places=tuple(sorted(places, key=lambda p: p.t_start)))

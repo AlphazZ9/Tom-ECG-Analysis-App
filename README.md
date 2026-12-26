@@ -73,7 +73,7 @@ Security > Open Anyway*. Step-by-step help:
 
 - **Signal & R-peak detection** — loads Spike2 `.smr` files and MATLAB `.mat`
   files (v5/v6 and v7.3, Spike2 exports), filters, detects R peaks with five methods (including a
-  trainable ML detector), reviews artifacts and scores signal quality.
+  trainable ML detector), reviews artifacts and measures signal quality (noise, artifacts).
   [Details](docs/METHODS.md#signal--r-peak-detection)
 - **Tabs** — Signal & Detection, Rhythm & HRV, Time course, Compare segments, Morphology &
   Intervals, Events, Group (all the animals of an experiment) and Report. [Details](docs/METHODS.md#tabs)

@@ -24,6 +24,7 @@ import pandas as pd
 
 from ecg.core.analysis import ENSEMBLE_BEATS_DEFAULT
 from ecg.core.models import MouseECG
+from ecg.core.quality import Quality
 from ecg.core.wave_template import WaveTemplate
 
 # Narrowest time window (s) the ECG views can be zoomed to, by scroll wheel
@@ -91,24 +92,11 @@ class DetectionState:
     all_candidates: Optional[np.ndarray] = None  # all candidates (post-polarity fix)
     all_prominences: Optional[np.ndarray] = None  # corresponding prominences
     thresh_amp: float = 0.0
-    sig_quality: Optional[int] = None
-    # Its parts and the analysable fraction (ecg.core.quality.Quality).
-    sig_quality_parts: Optional[Any] = None
+    sig_quality: Optional[Quality] = None       # noise, artifacts, possible missed beats
 
-    # Live per-beat correlation cache for the Detection tab's Quality
-    # mini-plot (plot_controller.py's _ensure_beat_corr_cache()) -- computed
-    # once per distinct rpeaks_ok via compute_beat_correlation(), not on
-    # every redraw. _beat_corr_for holds the exact rpeaks_ok array reference
-    # the cache was built from; since rpeaks_ok is always reassigned (never
-    # mutated in place) whenever peaks change, an `is` check against it is a
-    # correct, self-invalidating cache-validity test.
-    beat_corr: Optional[np.ndarray] = None
-    beat_corr_peaks: Optional[np.ndarray] = None
-    _beat_corr_for: Optional[np.ndarray] = None
-    corr_debounce_id: "str | None" = None       # beat-correlation recompute debounce handle
-
-    # Same identity-cache pattern for draw_detail()'s per-peak confidence
-    # alpha (plot_controller.py's _ensure_alpha_cache()) -- this used to be
+    # Cache of draw_detail()'s per-peak confidence alpha (plot_controller.py's
+    # _ensure_alpha_cache()): rpeaks_ok is always reassigned, never mutated in
+    # place, so an `is` check against it says whether it still holds. This used to be
     # rebuilt from all_candidates/all_prominences (whole-recording arrays)
     # with pure-Python dict/list work on every single redraw, including
     # every 30ms mouse-hover tick in Edit mode.
@@ -136,11 +124,6 @@ class DetectionState:
     agreement_summary: str = ""                  # last run's human-readable summary line
     agreement_pct: Optional[float] = None        # last run's % of beats confirmed by >=1 other method
     agreement_peaks: Optional[np.ndarray] = None  # the peaks that run was on; other peaks = no value
-
-    def quality_coverage(self) -> Optional[float]:
-        """The analysable fraction shown beside the score, None if unscored."""
-        parts = self.sig_quality_parts
-        return float(parts.coverage) if parts is not None else None
 
 
 @dataclass
@@ -286,7 +269,7 @@ class UIState:
     """Transient view/render state: navigation position, caches, mpl event ids."""
     nav_pos: float = 0.0
     show_raw: bool = True                       # raw/filtered toggle
-    rrhr_strip_visible: bool = False             # RR/HR/Quality sub-plot strip toggle
+    rrhr_strip_visible: bool = False             # RR/HR sub-plot strip toggle
     show_spike_markers: bool = True              # RR/HR tachogram spike-marker toggle
     # (No sidebar / right-panel collapse flags: both panels are gone. A UI
     # snapshot taken before still holds them; restore_ui_state ignores them.)

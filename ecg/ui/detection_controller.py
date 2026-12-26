@@ -26,7 +26,7 @@ from ecg.core.detection import (
     detect_peaks_wavelet, detect_peaks_sg_derivative, detect_peaks_envelope_max,
 )
 from ecg.core.ml_detector import detect_peaks_ml, MLPeakModel, NoModelError
-from ecg.core.quality import sample_beat_corr, signal_quality
+from ecg.core.quality import signal_quality
 from ecg.ui.mac_input import keys
 from ecg.ui.ml_examples import NO_MODEL_STATUS
 from ecg.ui.theme import (
@@ -188,7 +188,7 @@ class DetectionController:
         if self.app.btn_check_agreement is not None:
             self.app.after(0, lambda: self.app._set_check_agreement_enabled(n > 4))  # type: ignore[union-attr]
         # Keep the HRV tab's RR/HR tachogram live -- same "no Core Analysis
-        # dependency" idea as the Detection tab's own RR/HR/Quality mini-
+        # dependency" idea as the Detection tab's own RR/HR mini-
         # strip, so adding/removing a peak (or a threshold change) doesn't
         # blank it until the next Analyze click.
         self.app.after(0, self.app.plot_ctrl.refresh_live_rr)
@@ -196,23 +196,12 @@ class DetectionController:
         return n
 
     def update_signal_quality(self, accepted: "Optional[np.ndarray]") -> None:
-        """The 0-100 signal quality score of the current peaks
-        (ecg.core.quality: beat shape x completeness x (1 - 2 x extras),
-        whatever the heart rate) and the analysable fraction beside it.
-        Computed on at most 300 beats, so the same before and after Analyze
-        and cheap on every threshold change; None with too few beats."""
+        """Background noise, artifacts and possible missed beats of the trace
+        with its current peaks (ecg.core.quality), noisy regions left out;
+        None with too few beats. Well under 0.1 s for an hour of recording."""
         sig = self.app.signal
-        det = self.app.detection
-        if accepted is None or len(accepted) <= 5 or sig.filtered is None or not sig.fs:
-            det.sig_quality = None
-            det.sig_quality_parts = None
-            return
-        rr_lo, rr_hi = self.app.analysis_ctrl.hrv_rr_bounds(quiet=True)
-        regions = self.app.analysis.noise_regions
-        corr = sample_beat_corr(sig.filtered, accepted, sig.fs, rr_lo, rr_hi, regions)
-        q = signal_quality(accepted, sig.fs, len(sig.filtered), corr, regions)
-        det.sig_quality = q.score if q is not None else None
-        det.sig_quality_parts = q
+        self.app.detection.sig_quality = signal_quality(
+            sig.filtered, accepted, sig.fs, self.app.analysis.noise_regions)
 
     def on_det_method_change(self, choice: str) -> None:
         """Show/hide SG options frame based on selected detection method."""
