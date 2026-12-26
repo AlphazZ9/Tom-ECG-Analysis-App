@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import time
+import tkinter as tk
 from types import SimpleNamespace
 
 import numpy as np
@@ -254,3 +255,42 @@ def test_another_lf_band_is_unsaved_work_only_once_a_session_is_saved():
     assert not unsaved.has_unsaved_work(app)
     app.analysis.freq_band_preset = "LF 0.15–1.5 Hz (default)"
     assert unsaved.has_unsaved_work(app)
+
+
+def test_a_question_macos_closes_is_asked_again_and_never_loses_the_work(monkeypatch):
+    app = _app(results={"mean_hr": 600.0})
+    asked = []
+
+    def _fails(times, then=None):
+        def _ask(*_a, **kw):
+            asked.append("parent" in kw)
+            if len(asked) <= times:
+                raise tk.TclError("")
+            return then
+        asked.clear()
+        monkeypatch.setattr(unsaved.messagebox, "askyesnocancel", _ask)
+
+    _fails(1, then=True)
+    unsaved.leave(app, "closing the app", lambda: app.ran.append("go"))
+    assert asked == [True, False] and len(app.session_ctrl.saves) == 1
+    _fails(2)
+    unsaved.leave(app, "closing the app", lambda: app.ran.append("go"))
+    assert app.ran == [] and "Kept open" in app.status[-1]
+
+
+def test_quitting_twice_asks_once_and_outside_the_quit_command(monkeypatch):
+    from ecg.ui.app import ECGApp
+    calls, later = [], []
+    app = SimpleNamespace(destroy=lambda: None, after=lambda ms, fn: later.append(fn))
+    app._on_close_request = lambda: ECGApp._on_close_request(app)
+
+    def _leave(a, _action, _proceed):
+        calls.append("asked")
+        a._on_close_request()                      # ⌘Q again, question on screen
+    monkeypatch.setattr(unsaved, "leave", _leave)
+    ECGApp._on_mac_quit(app)
+    assert calls == []
+    later.pop()()
+    assert calls == ["asked"]
+    app._on_close_request()                        # answered Cancel: can ask again
+    assert calls == ["asked", "asked"]

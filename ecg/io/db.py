@@ -526,6 +526,22 @@ def rename_project(old: str, new: str) -> "list[str]":
         return []
 
 
+def saved_sessions() -> "list[dict]":
+    """filepath, fingerprint, session_path and saved_at of every recording
+    with a saved session ([] without a registry, which is not created)."""
+    if not _DB_PATH.exists():
+        return []
+    try:
+        with _open() as con:
+            rows = con.execute(
+                "SELECT filepath, fingerprint, session_path, saved_at FROM recordings "
+                "WHERE session_path <> ''").fetchall()
+        return [{k: str(r[k] or "") for k in r.keys()} for r in rows]
+    except Exception as exc:
+        log.warning("db.saved_sessions failed: %s", exc)
+        return []
+
+
 def project_recordings(project_name: str) -> "list[dict]":
     """The saved recordings of *project_name* (exact name), by file name."""
     try:

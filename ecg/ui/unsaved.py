@@ -27,6 +27,7 @@ import hashlib
 import json
 import logging
 import os
+import tkinter as tk
 from tkinter import messagebox
 from typing import Any, Callable, Optional
 
@@ -131,6 +132,19 @@ def has_unsaved_work(app: Any) -> bool:
     return fingerprint(state) != saved
 
 
+def _ask(app: Any, title: str, message: str) -> "Optional[bool]":
+    """True (save), False (don't) or None (stay). A question macOS closes
+    without an answer raises TclError: it is asked once more on its own, not
+    attached to the window; failing again counts as staying, for no answer
+    must never lose the work."""
+    for where in ({"parent": app}, {}):
+        try:
+            return messagebox.askyesnocancel(title, message, icon="warning", **where)
+        except tk.TclError as exc:
+            log.warning("Save the session? not answered (%s)", exc or "dialog closed")
+    return None
+
+
 def leave(app: Any, action: str, proceed: Callable[[], None]) -> None:
     """Run *proceed* (open another file, close the window) once the work of
     the recording open is safe: at once when nothing is unsaved; else ask.
@@ -141,13 +155,12 @@ def leave(app: Any, action: str, proceed: Callable[[], None]) -> None:
         proceed()
         return
     name = os.path.basename(app.signal.filepath or "") or "this recording"
-    answer = messagebox.askyesnocancel(
-        "Unsaved changes",
+    answer = _ask(
+        app, "Unsaved changes",
         f"{name} has changes that are not in its saved session "
         f"(peak edits, annotations, noisy regions, segments or results).\n\n"
         f"Save the session before {action}?\n\n"
-        "Yes: save, then go on.   No: go on without saving.   Cancel: stay.",
-        icon="warning", parent=app)
+        "Yes: save, then go on.   No: go on without saving.   Cancel: stay.")
     if answer is None:
         app._set_status("Kept open — nothing lost", theme.MUTED)
         return

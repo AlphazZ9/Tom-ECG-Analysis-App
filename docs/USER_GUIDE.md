@@ -120,7 +120,9 @@ duration; the others are greyed out with the reason: an empty input that
 only shows a few ADC steps of noise, a flat channel, under 5 s) and loads
 the one you pick. The list is shown at opening only when no channel looks
 like an ECG; a file with a single analysable channel takes it, and a
-restored session keeps its own channel. The window that lists the channels
+restored session keeps its own channel. A recording moved, renamed or copied
+is still offered its session, with the place it was saved from; **Save
+Session** then keeps one for the new place. The window that lists the channels
 also asks for the recording's experiment; when the channel opens by itself,
 the experiment is asked alone. The
 **Recording sheet** (click the file chip in the header) shows the channel
