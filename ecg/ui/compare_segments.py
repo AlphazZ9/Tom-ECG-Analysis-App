@@ -21,6 +21,7 @@ from matplotlib.figure import Figure
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from ecg.core.analysis import lf_min_duration_s, short_window_text
 from ecg.core.metric_families import by_family, family_of
 from ecg.core.models import MouseECG
 from ecg.ui.widgets import PillGroup, autohide_scrollbar
@@ -2047,11 +2048,15 @@ class CompareSegmentsMixin:
                 lbl_status.configure(text=f"⚠  {errs[0]}", text_color=RED)
             else:
                 withheld = [s["label"] for s in segs if s.get("freq_withheld_reason")]
+                short = [s["label"] for s in segs if np.isfinite(s.get("lf_hf", np.nan))
+                         and short_window_text(None, lf, s.get("duration_s"))]
                 lbl_status.configure(
                     text="✓  " + "  ·  ".join(f"{s['label']}: {s['n_beats']} beats" for s in segs)
                          + (f"  ·  LF/HF withheld for {', '.join(withheld)}" if withheld else "")
+                         + (f"  ·  ⚠ LF/HF uncertain for {', '.join(short)} "
+                            f"(under {lf_min_duration_s(lf):.0f} s)" if short else "")
                          + (f"  ·  ⚠ {n_flag} segment(s) to check" if n_flag else ""),
-                    text_color=ORANGE if (withheld or n_flag) else GREEN)
+                    text_color=ORANGE if (withheld or short or n_flag) else GREEN)
             _render_comparison()
             _redraw_plot()
 

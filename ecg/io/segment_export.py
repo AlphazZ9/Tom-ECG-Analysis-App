@@ -214,7 +214,7 @@ def summary_rows(res: ComparisonResult, exported_at: str = "") -> "list[tuple[st
     summary, and the descriptive caveat."""
     from ecg.core.analysis import segment_comparison_text
     tags = res.tags
-    from ecg.core.analysis import delta_hr, hf_limit_text
+    from ecg.core.analysis import delta_hr, hf_limit_text, lf_min_duration_s, short_window_text
     rows = [("Subject", res.subject or "—"),
             ("File", os.path.basename(res.filepath or "") or "—")]
     # The main measure first: the change of mean HR (60000 / mean NN).
@@ -245,6 +245,13 @@ def summary_rows(res: ComparisonResult, exported_at: str = "") -> "list[tuple[st
         rows.append(("Δ %", res.caption))
     if res.lf_band:
         rows.append(("LF band (Hz)", f"{res.lf_band[0]:.2f}–{res.lf_band[1]:.2f}"))
+        # LF needs 10 periods of its lower bound (values kept, only said).
+        short = [f"{tag}: {_num(s.get('duration_s')):.0f}" for tag, s in zip(tags, res.segs)
+                 if np.isfinite(_num(s.get("lf_hf")))
+                 and short_window_text(None, res.lf_band, _num(s.get("duration_s")))]
+        if short:
+            rows.append((f"LF/HF uncertain, segment under {lf_min_duration_s(res.lf_band):.0f} s (s)",
+                         "  ·  ".join(short)))
     if res.hf_band:
         rows.append(("HF band (Hz)", f"{res.hf_band[0]:.2f}–{res.hf_band[1]:.2f}"))
         # HF is only measurable up to half the heart rate of each segment.

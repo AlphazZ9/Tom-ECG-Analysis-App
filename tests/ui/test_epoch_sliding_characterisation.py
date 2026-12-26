@@ -155,3 +155,15 @@ def test_verdict_rmssd_differs_with_a_single_successive_pair():
     assert np.isnan(ro["RMSSD"].iloc[i])
     # Only that: every other quantity of that recording agrees.
     _assert_same(ep, ro, skip=("RMSSD",))
+
+
+def test_lf_hf_of_too_short_epochs_is_said_under_the_table():
+    from ecg.ui.analysis_controller import AnalysisController
+    note = AnalysisController._short_window_note
+    df = pd.DataFrame({"HR": [500.0], "LF_HF": [1.0]})
+    bands = {"bands": [[0.0, 0.15], [0.15, 1.5], [1.5, 5.0]]}
+    assert "needs ≥ 67 s" in note(bands, df, 30.0, "Each epoch")
+    assert note(bands, df, 120.0, "Each epoch") == ""
+    assert "needs ≥ 25 s" in note({}, df, 10.0, "Each epoch")      # saved before the band choice
+    assert note(bands, df[["HR"]], 30.0, "Each epoch") == ""       # no LF / HF shown
+    assert note(bands, df, None, "Each window") == ""

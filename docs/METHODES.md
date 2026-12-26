@@ -145,6 +145,12 @@ est devenu Sliding, *Beat Template* et *Intervals* sont Morphology & Intervals,
   **LFn / HFn** sont les unités normalisées de la Task Force, LF ou HF /
   (LF + HF) ; LF/HF = LF / HF. Le même estimateur sert à la VRC glissante et
   à la comparaison de segments.
+  **Fenêtres courtes :** LF demande une fenêtre d'au moins 10 périodes de sa
+  borne basse (Task Force 1996) : 67 s dès 0,15 Hz, 25 s dès 0,4 Hz. En dessous,
+  les valeurs sont gardées et l'app indique **LF/HF uncertain** à côté, dans le
+  rapport et les exports, sous les tableaux Epochs et Sliding et dans Compare
+  segments. Sur des battements simulés à LF/HF constant, la valeur se disperse
+  d'environ 50 % sur 10 s, 25 % sur 30 s, 17 % sur 67 s et 6 % sur 5 min.
   **Limite de HF :** il n'y a qu'un intervalle RR par battement, donc une
   oscillation plus rapide que la moitié de la FC n'est pas mesurable (300 bpm :
   2,5 Hz). Elle est comptée à une fréquence plus basse, dans HF ou même LF.
