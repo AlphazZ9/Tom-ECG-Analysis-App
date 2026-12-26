@@ -52,6 +52,7 @@ from ecg.ui.theme import (
     THEME, apply_theme_config, APP_ICON_PATH, APP_ICON_DIR, APP_ICON_ICO, PANEL, BLUE, GREEN, BG, BORDER,
 )
 from ecg.ui.dialogs import ThemeDialog
+from ecg.ui.mac_input import bind_command
 
 from ecg.ui.app_state_props import StateProps
 from ecg.ui.app_toolbar import ToolbarMixin
@@ -235,6 +236,11 @@ class ECGApp(
         self.bind("<Control-Z>", lambda e: None if self._typing_in_entry() else self._undo_edit(e))
         self.bind("<Control-y>", lambda e: None if self._typing_in_entry() else self._redo_edit(e))
         self.bind("<Control-Y>", lambda e: None if self._typing_in_entry() else self._redo_edit(e))
+        def _undo(e): return None if self._typing_in_entry() else self._undo_edit(e)
+        def _redo(e): return None if self._typing_in_entry() else self._redo_edit(e)
+        bind_command(self, "z", _undo)
+        bind_command(self, "z", _redo, shift=True)
+        bind_command(self, "y", _redo)
 
     # ─── Tabs ─────────────────────────────────────────────────
 

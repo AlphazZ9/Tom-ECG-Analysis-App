@@ -223,7 +223,8 @@ then extract the whole ZIP), and double-click the launcher in that folder:
   once. If that is not enough, run in Terminal: `xattr -d com.apple.quarantine "/path/to/Lancer
   ECG.command"` (drag the file into the Terminal window to type its path),
   and `chmod +x` on the same path if macOS says the file is not executable.
-  The macOS launcher has not yet been tested on a real Mac.
+  The macOS launcher was tested from the Terminal on an Apple Silicon Mac
+  (macOS 26).
 
 **Internals.** The launchers install the libraries of `requirements.txt`
 pinned to the tested versions of

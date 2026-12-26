@@ -47,7 +47,7 @@ def _dispatch_wheel(event: Any) -> None:
         return
     ref = _CANVAS_BY_PATH.get(_canvas_key(under)) if under is not None else None
     canvas = ref() if ref is not None else None
-    if canvas is not None:
+    if canvas is not None and WHEEL.notch(event):
         canvas.scroll_event_windows(event)
 
 
@@ -111,6 +111,23 @@ class _ShownCanvas(FigureCanvasTkAgg):
         except tk.TclError as exc:
             log.debug("canvas handlers left as matplotlib set them: %s", exc)
 
+    # Ctrl+click is the right-click of a Mac's trackpad; matplotlib passes it
+    # on as a left click, which left the beat out instead of adding one.
+    _ctrl_click = False
+
+    def button_press_event(self, event: Any, dblclick: bool = False) -> None:
+        tb = getattr(self._slot, "_toolbar", None)
+        self._ctrl_click = is_ctrl_click(event) and not getattr(tb, "mode", "")
+        if self._ctrl_click:
+            event.num = 2           # Tk's right button there; matplotlib makes it 3
+        super().button_press_event(event, dblclick=dblclick)
+
+    def button_release_event(self, event: Any) -> None:
+        if self._ctrl_click and getattr(event, "num", None) == 1:
+            event.num = 2
+        self._ctrl_click = False
+        super().button_release_event(event)
+
     def draw_idle(self) -> None:
         if self._rendering:
             return              # the render under way shows it
@@ -138,12 +155,24 @@ class _ShownCanvas(FigureCanvasTkAgg):
             if slot is not None and slot._pending is not None:
                 slot.flush()    # the figure waiting for the tab, drawn now
             super().draw()
+            self._drop_idle_draw()
         finally:
             self._rendering = False
+
+    def _drop_idle_draw(self) -> None:
+        """A render asked for when idle, before the one just made, would show
+        the same figure again."""
+        idle, self._idle_draw_id = getattr(self, "_idle_draw_id", None), None
+        if idle:
+            try:
+                self.get_tk_widget().after_cancel(idle)
+            except (tk.TclError, ValueError):
+                log.debug("idle render already gone", exc_info=True)
 
 
 import tkinter as tk
 
+from ecg.ui.mac_input import WHEEL, is_ctrl_click, reset_click_sequences
 from ecg.ui.theme import PLOT, PANEL, SPACE_XS, SPACE_S, SPACE_M, THEME, make_font
 
 log = logging.getLogger("ecg")
@@ -154,7 +183,9 @@ log = logging.getLogger("ecg")
 # user-changeable (no picker) and apply_theme_config() never re-pushes
 # font.family (only colors), so this can't go stale.
 plt.rcParams.update({
-    "font.family":     THEME.font_family,
+    # DejaVu Sans (matplotlib's own) for the signs the font lacks: Helvetica
+    # Neue, on a Mac, has no arrows and drew an empty box for each.
+    "font.family":     [THEME.font_family, "DejaVu Sans"],
     "font.size":        10,
     "axes.titlesize":   11,
     "axes.titleweight": "bold",
@@ -927,7 +958,7 @@ class CanvasSlot:
         """Mouse wheel over a panel zooms its Y axis around the pointer (away
         from you: in, towards you: out) -- both axes of an equal-aspect panel
         (Poincaré), and with it every such panel sharing its ranges; the
-        middle button restores the limits as drawn. Bound on the canvas widget and ending the
+        middle button (Option+click on a Mac) restores the limits as drawn. Bound on the canvas widget and ending the
         event there, so the wheel does not also scroll an enclosing page
         (CTkScrollableFrame) or reach matplotlib's own wheel handler. While
         the page is being scrolled (a notch within SCROLL_LATCH_S that no
@@ -1001,6 +1032,9 @@ class CanvasSlot:
 
         def _on_wheel(e: Any) -> str:          # Windows / macOS
             # Outside a panel ("" = carry on) the page scrolls as before.
+            if _axes_at(e.x, e.y)[0] is not None and not _page_scrolling() \
+                    and not WHEEL.notch(e):
+                return "break"             # between two notches of a trackpad
             return _zoom(e.x, e.y, e.delta > 0)
 
         def _on_middle(e: Any) -> "Optional[str]":
@@ -1020,7 +1054,8 @@ class CanvasSlot:
         w.bind("<MouseWheel>", _on_wheel)
         w.bind("<Button-4>", lambda e: _zoom(e.x, e.y, True))    # X11
         w.bind("<Button-5>", lambda e: _zoom(e.x, e.y, False))
-        w.bind("<Button-2>", _on_middle)
+        for seq in reset_click_sequences():
+            w.bind(seq, _on_middle)
 
     def update(self, draw_fn: Any) -> None:
         """Store *draw_fn* and immediately render it.

@@ -31,6 +31,7 @@ from ecg.ui.theme import (
 from ecg.ui.theme import THEME, button_style
 from ecg.ui.app_toolbar import FILE_CHIP_TEXT_W
 from ecg.ui.theme import toggle_style
+from ecg.ui.mac_input import bind_command, keys
 from ecg.ui.widgets import make_sparkline
 from ecg.ui.tab_keys import TAB_REPORT
 from ecg.ui.dialogs import (
@@ -1404,9 +1405,15 @@ class DelegatesMixin:
                 self.bind(seq, cb)
             except Exception as exc:
                 log.debug("bind %s: %s", seq, exc)
+        # A Mac's ⌘ too. Not ⌘M (Compare segments): it minimises the window.
+        for letter, shift, cb in (("r", False, self._analyze_all), ("o", False, self._open_file),
+                                  ("s", False, self._save_session),
+                                  ("e", False, self._export_excel),
+                                  ("e", True, self._export_rr_csv)):
+            bind_command(self, letter, lambda _e, run=cb: run(), shift=shift)
 
     def _show_shortcuts_help(self: ECGApp) -> None:
-        shortcuts = (
+        shortcuts = keys(
             "Space          Detect Peaks\n"
             "Ctrl+R         Analyze all (again: stop)\n"
             "Ctrl+O         Open .mat file\n"
@@ -1414,7 +1421,8 @@ class DelegatesMixin:
             "Ctrl+E         Export Excel\n"
             "Ctrl+Shift+E   Export RR intervals CSV\n"
             "Ctrl+M         Compare segments\n"
-            "Ctrl+Z / Y     Undo / Redo peak edits\n"
+            "Ctrl+Z         Undo peak edits\n"
+            "Ctrl+Y         Redo peak edits\n"
             "←  / →         Move the ECG view (Signal & Detection tab)\n"
             "Esc            Close an open menu or popover\n"
             "F1             This help\n"

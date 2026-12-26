@@ -136,3 +136,24 @@ def test_the_wheel_still_reaches_matplotlib_on_the_canvas_under_it(shown_root):
     w.event_generate("<MouseWheel>", delta=120, x=5, y=5, rootx=x, rooty=y)
     shown_root.update()
     assert seen == [("slot", 1.0)]
+
+
+def test_a_render_asked_for_before_a_direct_one_is_not_made_twice(shown_root, monkeypatch):
+    """Seen on the slow macOS machine: the end of the settling asked for a render
+    when idle, the size check rendered at once, then the idle one ran as well."""
+    from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+    _page, slot = _slot_in(shown_root, shown=True)
+    end = time.monotonic() + 0.8
+    while time.monotonic() < end:
+        shown_root.update()
+        time.sleep(0.01)
+    renders = []
+    real = FigureCanvasTkAgg.draw
+    monkeypatch.setattr(FigureCanvasTkAgg, "draw", lambda c: renders.append(c) or real(c))
+    slot.canvas.draw_idle()
+    slot.canvas.draw()
+    shown_root.update()
+    assert renders == [slot.canvas]
+    slot.canvas.draw_idle()                   # a later request is still served
+    shown_root.update()
+    assert renders == [slot.canvas] * 2

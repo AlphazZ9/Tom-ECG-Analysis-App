@@ -16,6 +16,7 @@ import customtkinter as ctk  # type: ignore[import-untyped]
 
 from ecg.core.metric_table import REPORT_BREATHING, REPORT_BREATHING_LABEL, REPORT_MODULES
 from ecg.core.models import QT_REPORTED
+from ecg.ui.mac_input import keys
 from ecg.ui.freshness import NOT_COMPUTED
 from ecg.ui.popover import Popover, menu_button
 from ecg.ui.tab_keys import TAB_REPORT
@@ -206,7 +207,7 @@ class TabReportMixin:
                              "RR intervals CSV, figures (PNG), everything (ZIP), events PDF")
         self.report_more = Popover(self, title="More exports")
         for text, command in (
-                ("RR intervals CSV  (Ctrl+Shift+E)", self._export_rr_csv),
+                (keys("RR intervals CSV  (Ctrl+Shift+E)"), self._export_rr_csv),
                 ("Figures (PNG)", self._export_figures),
                 ("Everything (ZIP: Excel + figures)", self._export_zip),
                 ("Events PDF", self._export_arrhythmia_pdf)):

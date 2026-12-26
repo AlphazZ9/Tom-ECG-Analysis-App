@@ -14,6 +14,7 @@ import tkinter as tk
 import numpy as np
 import pandas as pd
 from ecg.core.models import MouseECG, FilterParams, max_rr_entry_text
+from ecg.ui.mac_input import IS_MAC, right_click_sequences
 from ecg.ui.theme import (
     THEME, BG, BORDER, BORDER2, TEXT, MUTED, BLUE, GREEN, SPACE_XS, SPACE_S, SPACE_M, FONT_LABEL, FONT_BODY, FONT_KPI_LABEL, CARD, button_style,
     input_style,
@@ -254,9 +255,10 @@ class HelpersMixin:
         # Bind to the underlying tk widget inside CTkTextbox
         try:
             inner = widget._textbox  # CTkTextbox wraps a tk.Text
-            inner.bind("<Button-3>", _show_menu, add=True)
         except AttributeError:
-            widget.bind("<Button-3>", _show_menu, add=True)
+            inner = widget
+        for seq in right_click_sequences():
+            inner.bind(seq, _show_menu, add=True)
 
     def _copy_tsv(self: ECGApp, widget) -> None:
         """Copy the TSV version of this widget's data to the clipboard."""
@@ -354,7 +356,8 @@ class HelpersMixin:
                     pass
                 tk.Label(win, text=shown, justify="left", wraplength=320,
                          bg="#FFFFE6", fg="#202020", relief="solid", bd=1,
-                         padx=6, pady=4, font=("Segoe UI", 9)).pack()
+                         padx=6, pady=4, font=((THEME.font_family, 12) if IS_MAC
+                                                   else ("Segoe UI", 9))).pack()
                 win.update_idletasks()
                 w, h = win.winfo_reqwidth(), win.winfo_reqheight()
                 x = widget.winfo_pointerx() + 12

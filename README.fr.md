@@ -74,8 +74,8 @@ sécurité > Ouvrir quand même*. Pas à pas complet :
   Sinon, dans le Terminal : `xattr -d com.apple.quarantine
   "/chemin/vers/Lancer ECG.command"` (glissez le fichier dans le Terminal
   pour écrire son chemin), et `chmod +x` sur le même chemin si macOS
-  indique que le fichier n'est pas exécutable. Le lanceur macOS n'a pas
-  encore été testé sur un vrai Mac.
+  indique que le fichier n'est pas exécutable. Le lanceur macOS a été
+  testé depuis le Terminal sur un Mac Apple Silicon (macOS 26).
 
 ## Ce que fait l'application
 

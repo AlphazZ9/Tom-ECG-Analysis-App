@@ -13,7 +13,6 @@ from __future__ import annotations
 import logging
 import os
 import re
-import sys
 from datetime import datetime
 from typing import Any, Optional, TYPE_CHECKING
 import customtkinter as ctk  # type: ignore[import-untyped]
@@ -53,6 +52,7 @@ from ecg.core.segment_plan import (
     find_stim, stim_choices, StimRule,
     quality_flags, reference_comparators, save_template, unique_tags, user_templates,
 )
+from ecg.ui.mac_input import RESET_CLICK, right_click_sequences
 from ecg.ui.plots import CanvasSlot, style_axes
 from ecg.ui.tab_keys import TAB_COMPARE
 
@@ -167,10 +167,7 @@ def bind_prism_menu(app: "Any", parent: "Any", button: "Any", new_cmd: "Any",
     def _menu(_e: "Any" = None) -> None:
         if str(button.cget("state")) != "disabled":
             prism_menu(parent, button, new_cmd, fill_cmd, app=app)
-    seqs = ["<Button-3>"]
-    if sys.platform == "darwin":
-        seqs += ["<Button-2>", "<Control-Button-1>"]
-    for seq in seqs:
+    for seq in right_click_sequences():
         button.bind(seq, _menu)
 
 
@@ -2301,7 +2298,7 @@ class CompareSegmentsMixin:
 
         ctk.CTkLabel(res,
                      text=f"Equal durations give a fair comparison  ·  LF {lf[0]:.2f}–{lf[1]:.2f} Hz  "
-                          f"HF {hf[0]:.2f}–{hf[1]:.2f} Hz  ·  wheel: zoom Y  ·  middle-click: reset Y",
+                          f"HF {hf[0]:.2f}–{hf[1]:.2f} Hz  ·  wheel: zoom Y  ·  {RESET_CLICK}: reset Y",
                      font=FONT_HINT, text_color=MUTED, anchor="w").pack(
             fill="x", pady=(SPACE_XS, 0))
 

@@ -14,12 +14,14 @@ import pytest
 
 import customtkinter as ctk  # type: ignore[import-untyped]
 
+from ecg.ui import ctk_compat
 from ecg.ui.app_async import fit_progress_text, freeze_button_width, release_button_width
 from ecg.ui.plots import CanvasSlot
 
 
 @pytest.fixture
 def root():
+    ctk_compat.apply()              # as the app does before any widget
     try:
         r = ctk.CTk()
     except tk.TclError:
@@ -135,6 +137,7 @@ def test_a_waiting_draw_is_made_when_its_scrolling_page_is_shown_again(root):
     holder.pack_propagate(False)
     slot = CanvasSlot(holder, 6, 2.5, toolbar=False)
     _pump(root)
+    shown_before = slot.frame.winfo_viewable()
     tab.pack_forget()
     _pump(root, 0.2)
     slot.update(lambda fig: fig.add_subplot(111).set_title("drawn"))
@@ -147,7 +150,7 @@ def test_a_waiting_draw_is_made_when_its_scrolling_page_is_shown_again(root):
         chain.append((w.winfo_class(), w.winfo_ismapped(), w.winfo_viewable(),
                       w.winfo_width(), w.winfo_height()))
         w = w.master
-    assert slot._pending is None, chain
+    assert slot._pending is None, f"on screen before its tab was hidden: {shown_before}; {chain}"
     assert slot.fig.axes[0].get_title() == "drawn"
 
 

@@ -6,6 +6,7 @@ one right-click open N modal menus in a row.  Pure fakes, no Tk display.
 from __future__ import annotations
 
 from ecg.ui.app_helpers import HelpersMixin
+from ecg.ui.mac_input import right_click_sequences
 
 
 class _Inner:
@@ -74,4 +75,4 @@ def test_copy_tsv_falls_back_to_plain_when_tsv_cleared():
     assert app.clip == "plain only"
     # Re-adding a TSV later still does not stack a second binding.
     app._set_textbox(tb, "again", tsv="z\tw")
-    assert len(tb._textbox.binds) == 1
+    assert [b[0] for b in tb._textbox.binds] == right_click_sequences()

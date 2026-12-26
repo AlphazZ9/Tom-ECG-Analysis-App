@@ -65,7 +65,7 @@ Security > Open Anyway*. Step-by-step help:
 - **macOS (Gatekeeper), once:** on macOS 15+, double-click, click **Done**,
   then *System Settings > Privacy & Security* > **Open Anyway** next to
   `Lancer ECG.command`. On macOS 14 or earlier: right-click > **Open**. The
-  macOS launcher has not yet been tested on a real Mac.
+  macOS launcher was tested from the Terminal on an Apple Silicon Mac (macOS 26).
 - Full details (caches, `xattr` / `chmod` fallback, internals):
   [Development](docs/DEVELOPMENT.md#one-click-launchers-full-details-and-internals).
 

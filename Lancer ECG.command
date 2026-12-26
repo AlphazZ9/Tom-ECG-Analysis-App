@@ -29,7 +29,7 @@
 #    UV_CACHE_DIR            autre dossier pour le cache de uv
 #  Mode diagnostic (Terminal) :  "./Lancer ECG.command" debug
 #
-#  NOTE : ce script n'a pas pu etre teste sur un Mac (ecrit sous Windows).
+#  Teste depuis le Terminal sur un Mac Apple Silicon, macOS 26 (dec. 2026).
 # ===========================================================================
 set -u
 
@@ -111,7 +111,10 @@ make_env() {
 }
 
 check_app() {
-    "$PY" -c "import tkinter, customtkinter, neurokit2, ecg.ui.app" \
+    # Comme au demarrage de l'app : dire a Tcl ou est sa bibliotheque, sinon
+    # "Can't find a usable init.tcl" s'affiche alors que tout va bien.
+    "$PY" -c "from ecg.__main__ import _point_tcl_at_its_library as p; p()
+import tkinter, customtkinter, neurokit2, ecg.ui.app" \
         || fail "les bibliotheques sont installees mais l'application ne se
   charge pas (voir le message Python ci-dessus). Envoyez une capture de
   cette fenetre au responsable de l'application."

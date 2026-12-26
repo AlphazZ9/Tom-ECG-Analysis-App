@@ -7,6 +7,8 @@ import tkinter as tk
 
 import pytest
 
+from ecg.ui import plots
+from ecg.ui.mac_input import reset_click_sequences
 from ecg.ui.plots import CanvasSlot
 
 
@@ -60,6 +62,7 @@ def _pixel(slot, ax, y_data):
 
 
 def _wheel(slot, x, y, delta):
+    plots.WHEEL.__init__()          # each call its own gesture (a Mac groups them)
     slot.canvas.get_tk_widget().event_generate("<MouseWheel>", x=x, y=y, delta=delta)
 
 
@@ -84,7 +87,7 @@ def test_middle_click_restores_the_drawn_limits(root):
     for _ in range(3):
         _wheel(slot, x, y, 120)
     assert bottom.get_ylim()[1] - bottom.get_ylim()[0] < 200
-    slot.canvas.get_tk_widget().event_generate("<Button-2>", x=x, y=y)
+    slot.canvas.get_tk_widget().event_generate(reset_click_sequences()[0], x=x, y=y)
     assert bottom.get_ylim() == pytest.approx((300, 600))
 
 
@@ -158,7 +161,7 @@ def test_square_poincare_panels_zoom_together_without_reshaping(root):
     assert a.get_xlim() == b.get_xlim() and a.get_ylim() == b.get_ylim()
     span_x, span_y = np.ptp(a.get_xlim()), np.ptp(a.get_ylim())
     assert span_x == pytest.approx(span_y) and span_x < 0.5 * np.ptp(home)
-    slot.canvas.get_tk_widget().event_generate("<Button-2>", x=x, y=y)
+    slot.canvas.get_tk_widget().event_generate(reset_click_sequences()[0], x=x, y=y)
     assert a.get_xlim() == pytest.approx(home) and b.get_xlim() == pytest.approx(home)
 
 
