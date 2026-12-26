@@ -1284,8 +1284,12 @@ class CompareSegmentsMixin:
             qc_l.pack(side="left", fill="x", expand=True)
             _wrap = {"w": 480}
 
-            def _rewrap(e, w=qc_l) -> None:
-                want = max(200, e.width - 8)
+            def _rewrap(_e, w=qc_l) -> None:
+                # The label's own width, never the event's: CTkLabel.bind also
+                # sends the events of the text inside it, whose width follows
+                # the wrap set here. Each then undid the other, without end:
+                # the window froze.
+                want = max(200, w.winfo_width() - 8)
                 if abs(want - _wrap["w"]) > 4:
                     _wrap["w"] = want
                     w.configure(wraplength=want)
