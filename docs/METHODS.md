@@ -131,6 +131,11 @@ and *Intervals* are Morphology & Intervals, *Abnormal Events* is Events.
   histogram annotated with the fitted HRV triangular-index / TINN triangle.
 - **Time Domain** — the full `nk.hrv_time()` metric set (SDNN, RMSSD, pNN6,
   SDANN, MedianNN, TINN, HTI...).
+  **Low RMSSD and sampling rate:** R is placed to the sample, which adds dt²/2
+  to RMSSD² (0.71 ms at 1000 Hz for a perfectly regular rhythm). When this
+  raises RMSSD by more than 5 % (under 2.3 ms at 1000 Hz, 1.2 ms at 2000 Hz,
+  0.23 ms at 10 kHz), the app says **RMSSD limited by the sampling rate**. The
+  value is not changed; SD1 follows it.
 - **Frequency** — Welch PSD with mouse-specific VLF/LF/HF bands (not the
   human 0.04–0.15/0.15–0.4 Hz convention). LF starts at 0.15 Hz by default
   (0.4 Hz up to 6.5), or at 0.4 Hz (**LF band** selector: articles on mice use both); VLF ends where LF

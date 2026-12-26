@@ -166,6 +166,9 @@ class MouseECG:
     # LF is said to be uncertain on less than 10 periods of its lower bound
     # (Task Force 1996). Comment only: the values are kept.
     LF_MIN_PERIODS:             float = 10.0
+    # RMSSD is said to be limited by the sampling rate when placing R to the
+    # sample raises it by more than this. Comment only: the value is kept.
+    RMSSD_MAX_SAMPLING_EXCESS:  float = 0.05
     SPECTRAL_MAX_GAP_S:         float = 2.0    # s
     SPECTRAL_MAX_EXCLUDED_FRAC: float = 0.05   # 5 % of the analysed span
 

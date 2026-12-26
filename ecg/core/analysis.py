@@ -589,6 +589,39 @@ def short_window_text(results: "Optional[dict]", lf_band: "Optional[Sequence]" =
             f"{float(band[0]):g} Hz and takes at least {MouseECG.LF_MIN_PERIODS:g} periods to measure")
 
 
+def rmssd_sampling_excess(rmssd_ms: float, fs: float) -> float:
+    """How much of *rmssd_ms* comes from placing R to the sample, as a fraction
+    of the RMSSD without it (0.41: read 41 % too high); inf when all of it may.
+
+    Each R is off by up to half a sample, uniformly: variance dt²/12. An RR
+    difference t3 - 2·t2 + t1 gathers (1 + 4 + 1)·dt²/12, so RMSSD² rises by
+    dt²/2 (0.71 ms at 1000 Hz for a perfectly regular rhythm)."""
+    floor_sq = (1000.0 / float(fs)) ** 2 / 2.0
+    true_sq = float(rmssd_ms) ** 2 - floor_sq
+    return float(rmssd_ms) / float(np.sqrt(true_sq)) - 1.0 if true_sq > 0 else float("inf")
+
+
+def rmssd_limit_text(results: "Optional[dict]" = None, rmssd_ms: "Optional[float]" = None,
+                     fs: "Optional[float]" = None) -> str:
+    """'RMSSD limited by the sampling rate (1000 Hz): …' when placing R to the
+    sample raises it by more than MouseECG.RMSSD_MAX_SAMPLING_EXCESS; ''
+    otherwise. The value is not changed, only commented on. Without *rmssd_ms*
+    and *fs*, those of *results* ('' for one saved before the rate was)."""
+    if rmssd_ms is None or fs is None:
+        df = (results or {}).get("hrv_time")
+        if df is None or df.empty or "HRV_RMSSD" not in df.columns:
+            return ""
+        rmssd_ms, fs = df["HRV_RMSSD"].iloc[0], (df.attrs or {}).get("fs_hz")
+    if rmssd_ms is None or not fs or not np.isfinite(rmssd_ms):
+        return ""
+    excess = rmssd_sampling_excess(rmssd_ms, fs)
+    if excess <= MouseECG.RMSSD_MAX_SAMPLING_EXCESS:
+        return ""
+    how = f"about {100 * excess:.0f} % too high" if excess < 1.0 else "mostly due to it"
+    return (f"RMSSD limited by the sampling rate ({float(fs):g} Hz): {float(rmssd_ms):.2f} ms is "
+            f"{how}, and SD1 with it, as R is placed to {1000.0 / float(fs):g} ms")
+
+
 def breathing_band_text(rate_per_min: "Optional[float]", bands: "Optional[Sequence]" = None) -> str:
     """'Breathing at 0.72 Hz (43/min) is in the LF band, not HF …' when the
     median breathing rate is outside the HF band of *bands* (vlf, lf, hf;
@@ -1321,6 +1354,8 @@ def analysis_provenance_rows(
     if filter_text:
         rows.append(("Filters", filter_text))
     rows += rr_disclosure_rows(rr_exclusion_report(r))
+    if limit := rmssd_limit_text(r):
+        rows.append(("RMSSD", limit))
     rows.append(("Artifact correction", artifact_correction_text(artifact_report, r)))
     if qtc_formula is not None and MODELS_QT_REPORTED():
         rows.append(("QTc formula", qtc_formula_text(qtc_formula, r.get("intervals"))))
@@ -1547,6 +1582,7 @@ def hrv_time_domain(series: dict, fs: float) -> "pd.DataFrame":
         log.warning("pNN6 computation failed: %s", exc)
         df["HRV_pNN6"] = float("nan")
     df.attrs.update(rr_exclusion_summary(series))
+    df.attrs["fs_hz"] = float(fs)                       # for rmssd_limit_text
     return df
 
 
@@ -4087,7 +4123,7 @@ def compute_segment_stats(
         "rr_mean":  float(np.mean(rr_ok)),    "rr_sd":  float(np.std(rr_ok, ddof=1)),
         "rr_min":   float(np.min(rr_ok)),     "rr_max": float(np.max(rr_ok)),
         "rr_cv":    float(100.0 * np.std(rr_ok, ddof=1) / np.mean(rr_ok)),
-        "sdnn":     sdnn,   "rmssd":    rmssd,
+        "sdnn":     sdnn,   "rmssd":    rmssd,  "fs_hz":  float(fs),
         "pnn6":     pnn6,
         "vlf":      vlf_p,  "lf":       lf_p,   "hf":       hf_p,
         "lf_nu":    lf_nu,  "hf_nu":    hf_nu,  "lf_hf":    lf_hf_r,
