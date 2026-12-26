@@ -6,3 +6,9 @@
   new **HR per breath** view, which averages the heart rate over the breath
   cycle, and the three numbers follow into Compare segments, the Group table
   and every export.
+
+### Tools
+
+- `tools/coupling_bench.py` measures that coupling over a folder of
+  recordings, with two controls (the breaths shifted, and the breaths of
+  another recording), and writes a CSV.
