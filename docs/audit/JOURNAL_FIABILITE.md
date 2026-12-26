@@ -481,3 +481,19 @@ Mesure sur un ECG synthétique de 20 min à 1028,807 Hz, détecteur Auto (10 910
 Le RMSSD monte de 0,5 %, car 1000 Hz est un peu plus grossier que 1029 Hz (voir M2).
 Une session enregistrée avant garde son signal à 1029 Hz, ses pics et ses résultats, jusqu'à une nouvelle détection.
 Non vérifié sur un vrai fichier : le disque de Tom n'était pas branché.
+
+## M2 : RMSSD très bas et fréquence d'échantillonnage (2026-12-26)
+
+R est placé à l'échantillon près (dt). Cela ajoute dt²/2 au RMSSD². L'app indique maintenant « RMSSD limited by the
+sampling rate » quand l'excès dépasse 5 %, avec une estimation. **Aucune valeur ne change.** SD1 est concerné aussi.
+
+| Fréquence | RMSSD lu pour 0,71 ms vrai | RMSSD prévu par la formule | Avertissement sous |
+| --- | --- | --- | --- |
+| 500 Hz | 1,44 ms | 1,58 ms | 4,6 ms |
+| 1000 Hz | 1,01 ms | 1,00 ms | 2,3 ms |
+| 2000 Hz | 0,79 ms | 0,79 ms | 1,2 ms |
+| 10 000 Hz | 0,71 ms | 0,71 ms | 0,23 ms |
+
+La formule suppose un rythme qui bouge d'au moins un échantillon d'un battement à l'autre. À 500 Hz, ce n'est plus le
+cas ici, d'où l'écart. Le seuil de 5 % est un choix de l'app. Non fait : placer R entre deux échantillons
+(interpolation), qui changerait les RMSSD.

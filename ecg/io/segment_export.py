@@ -214,7 +214,7 @@ def summary_rows(res: ComparisonResult, exported_at: str = "") -> "list[tuple[st
     summary, and the descriptive caveat."""
     from ecg.core.analysis import segment_comparison_text
     tags = res.tags
-    from ecg.core.analysis import delta_hr, hf_limit_text, lf_min_duration_s, short_window_text
+    from ecg.core.analysis import delta_hr, hf_limit_text, lf_min_duration_s, rmssd_limit_text, short_window_text
     rows = [("Subject", res.subject or "—"),
             ("File", os.path.basename(res.filepath or "") or "—")]
     # The main measure first: the change of mean HR (60000 / mean NN).
@@ -259,6 +259,11 @@ def summary_rows(res: ComparisonResult, exported_at: str = "") -> "list[tuple[st
                 if hf_limit_text(None, res.hf_band, _num(s.get("hr_mean")))]
         if past:
             rows.append(("HF measurable up to (Hz, half the heart rate)", "  ·  ".join(past)))
+    # R placed to the sample raises a low RMSSD (values kept, only said).
+    low = [f"{tag}: {_num(s.get('rmssd')):.2f}" for tag, s in zip(tags, res.segs)
+           if s.get("fs_hz") and rmssd_limit_text(None, _num(s.get("rmssd")), s["fs_hz"])]
+    if low:
+        rows.append(("RMSSD limited by the sampling rate (ms)", "  ·  ".join(low)))
     if res.block_s:
         rows.append(("Block length (s)", f"{res.block_s:g}"))
     for (j, k), c in zip(res.pairs, res.cmps):

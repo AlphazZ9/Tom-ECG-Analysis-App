@@ -38,7 +38,7 @@ from ecg.core.analysis import (
     mean_hr_bpm, poincare_sd1_sd2,
     recompute_qtc_column, rr_bounds_label, rr_bounds_text, rr_exclusion_text,
     noise_breaks, rr_interval_series, slow_rhythm_beyond_max_rr, spectrum_segments_text, hf_limit_text,
-    short_window_text,
+    rmssd_limit_text, short_window_text,
     breathing_band_text,
     segment_interval_stats, successive_valid_pairs,
     dfa_seconds_estimate, window_dfa,
@@ -1445,6 +1445,15 @@ class AnalysisController:
             log.debug("_window_lf_hf: analyse_hrv_freq failed at t=%.1f: %s", t0, exc)
         return np.nan, np.nan, np.nan
 
+    def _rmssd_limit_note(self, df: pd.DataFrame, what: str) -> str:
+        """The table's footnote on the RMSSD too low for the sampling rate."""
+        fs = self.app.signal.fs
+        if "RMSSD" not in df.columns or not fs:
+            return ""
+        n = sum(bool(rmssd_limit_text(None, v, fs)) for v in df["RMSSD"])
+        return (f"\n\n  * {n} {what}: RMSSD limited by the sampling rate ({float(fs):g} Hz), "
+                f"more than {100 * MouseECG.RMSSD_MAX_SAMPLING_EXCESS:.0f} % too high." if n else "")
+
     @staticmethod
     def _short_window_note(view: dict, df: pd.DataFrame, duration_s: Any, what: str) -> str:
         """The table's footnote on LF / HF in *what* too short for them; '' when
@@ -1745,6 +1754,7 @@ class AnalysisController:
                 f"{self.MIN_WINDOW_BEATS} beats); no row, not NaN, and a "
                 f"gap in the plotted lines.")
         table_text += self._short_window_note(view, df, win_s, "Each window")
+        table_text += self._rmssd_limit_note(df, "window(s)")
         self.app._set_textbox(self.app.txt_rolling, table_text,
                               tsv=self.app._df_to_tsv(df))
         skip_note = f" · {n_skipped} skipped" if n_skipped else ""
@@ -3163,6 +3173,7 @@ class AnalysisController:
                 f"{self.MIN_WINDOW_BEATS} beats); no row, and a gap in "
                 f"the plotted lines.")
         table_text += self._short_window_note(view, df, epoch_s, "Each epoch")
+        table_text += self._rmssd_limit_note(df, "epoch(s)")
         self.app._set_textbox(self.app.txt_epochs, table_text,
                               tsv=self.app._df_to_tsv(df))
         n_ep = len(df)

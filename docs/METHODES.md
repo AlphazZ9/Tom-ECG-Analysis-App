@@ -133,6 +133,12 @@ est devenu Sliding, *Beat Template* et *Intervals* sont Morphology & Intervals,
   triangulaire VRC / TINN.
 - **Domaine temporel** — l'ensemble complet des métriques `nk.hrv_time()`
   (SDNN, RMSSD, pNN6, SDANN, MedianNN, TINN, HTI...).
+  **RMSSD bas et fréquence d'échantillonnage :** R est placé à l'échantillon
+  près, ce qui ajoute dt²/2 au RMSSD² (0,71 ms à 1000 Hz pour un rythme
+  parfaitement régulier). Quand cela relève le RMSSD de plus de 5 % (sous
+  2,3 ms à 1000 Hz, 1,2 ms à 2000 Hz, 0,23 ms à 10 kHz), l'app indique
+  **RMSSD limited by the sampling rate**. La valeur n'est pas modifiée ; SD1
+  suit.
 - **Fréquentiel** — PSD de Welch avec bandes VRC VLF/LF/HF spécifiques à la
   souris (pas la convention humaine 0,04–0,15/0,15–0,4 Hz). LF commence à
   0,15 Hz par défaut (0,4 Hz jusqu'à la 6.5), ou à 0,4 Hz (sélecteur **LF band** :

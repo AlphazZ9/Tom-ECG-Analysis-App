@@ -93,6 +93,23 @@ def test_m3_lf_hf_on_a_short_window_is_said():
     assert short_window_text(None, (0.15, 1.5), 60.0) and not short_window_text(None, (0.15, 1.5), 67.0)
 
 
+def test_m2_an_rmssd_the_sampling_rate_limits_is_said():
+    """True RMSSD 0.71 ms: the estimate matches what each rate reads."""
+    from ecg.core.analysis import hrv_time_domain, rmssd_limit_text, rmssd_sampling_excess, rr_interval_series
+    t = beat_times(1200.0, sd_ms=0.5)
+    true = float(np.sqrt(np.mean(np.diff(t, 2) ** 2))) * 1000.0
+    for fs, said in ((1000.0, True), (2000.0, True), (10_000.0, False)):
+        df = hrv_time_domain(rr_interval_series(np.round(t * fs).astype(np.int64), fs, 50.0, np.inf), fs)
+        read = float(df["HRV_RMSSD"].iloc[0])
+        assert read / (1.0 + rmssd_sampling_excess(read, fs)) == pytest.approx(true, rel=0.03)
+        assert bool(rmssd_limit_text({"hrv_time": df})) is said
+    df.attrs = {}                                            # an older session's table
+    assert rmssd_limit_text({"hrv_time": df}) == ""
+    assert "mostly due to it" in rmssd_limit_text(None, 0.7, 1000.0)
+    assert rmssd_limit_text(None, 2.4, 1000.0) == "" != rmssd_limit_text(None, 2.2, 1000.0)
+    assert rmssd_limit_text(None, float("nan"), 1000.0) == ""
+
+
 # ── important ────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("method", ["auto", "wavelet"])

@@ -30,7 +30,7 @@ import pandas as pd
 from ecg.core.analysis import (
     HR_RANGE_PCTL, _NL_ENTROPY_PREFIXES, analysed_duration_s, hrv_freq_is_legacy,
     hrv_freq_withheld_reason, intervals_use_legacy_definitions, mean_hr_bpm,
-    recorded_rr_max, spectrum_segments_text, hf_limit_text, short_window_text,
+    recorded_rr_max, spectrum_segments_text, hf_limit_text, rmssd_limit_text, short_window_text,
     breathing_band_text,
     ensemble_short_text, noisy_time_pct, nonlinear_subset_text, qt_beat_variability,
     rr_asymmetry_indices, rr_exclusion_report, rr_valid_mask,
@@ -623,6 +623,7 @@ def _status_rows(r: dict, rep: dict, epoch_df: Any, rolling_df: Any, autonomic: 
     notes: "dict[str, str]" = {}
     if r.get("hr"):
         basis["core"] = (rep["n_valid"], rep["n_intervals"], _rr_basis(rep["n_valid"], rep["n_intervals"]))
+        notes["core"] = rmssd_limit_text(r)
     fd = r.get("hrv_freq")
     if _nonempty(fd):
         basis["frequency"] = (rep["n_valid"], rep["n_intervals"], _rr_basis(rep["n_valid"], rep["n_intervals"]))
@@ -968,13 +969,14 @@ def rhythm_cards(t: MetricTable) -> "list[RhythmCard]":
 
     lo, hi = HR_RANGE_PCTL
     n_valid = t.value("hr.n_valid", None)
-    pairs = t.row("hrv_time.HRV_RMSSD")
+    pairs, core = t.row("hrv_time.HRV_RMSSD"), t.row("core.status")
     return [
         card("hr", "Heart rate", "hr.mean",
              f"{lo:g}–{hi:g} %: {metric_text(t, 'hr.min')}–{metric_text(t, 'hr.max')}"),
         card("sdnn", "SDNN", "hrv_time.HRV_SDNN",
              f"{n_valid} valid RR" if n_valid is not None else MISSING),
         card("rmssd", "RMSSD", "hrv_time.HRV_RMSSD",
+             "⚠ limited by the sampling rate" if core is not None and core.note else
              f"{pairs.basis_n} successive valid pairs"
              if pairs is not None and pairs.basis_n is not None else MISSING),
         card("pnn6", "pNN6", "hrv_time.HRV_pNN6", "mouse threshold 6 ms"),
