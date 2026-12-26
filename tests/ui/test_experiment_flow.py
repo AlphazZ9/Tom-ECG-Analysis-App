@@ -74,6 +74,7 @@ def test_experiment_asked_at_open_kept_by_the_session_and_grouped(
     from ecg.ui import tab_group as tg
     from ecg.ui.tab_keys import TAB_COMPARE
     monkeypatch.setattr(db, "_DB_PATH", session_dir / "ecg_registry.db")
+    monkeypatch.setattr(db, "_schema_ready", False)
     monkeypatch.setattr(messagebox, "askyesno", lambda *a, **k: True)     # restore
     monkeypatch.setattr(messagebox, "askyesnocancel", lambda *a, **k: False)  # don't save
     analyze_all_prefs.save({"intervals": False, "breathing": False})
