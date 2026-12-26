@@ -440,13 +440,17 @@ def test_qtc_uses_the_preceding_rr():
     expected_rr = np.where(pos > 0, (rows - rp[np.maximum(pos - 1, 0)]) / FS * 1000.0,
                            np.nan)
     np.testing.assert_allclose(df["RR_ms"], expected_rr, equal_nan=True)
-    assert np.isnan(df["RR_ms"].iloc[0]) and np.isnan(df["QTc_ms"].iloc[0])
+    assert np.isnan(df["RR_ms"].iloc[0])
+    assert df["QTc_ms"].isna().all()          # no correction by default
+    # With a formula chosen, each QT is corrected with that preceding RR.
+    fixed = analysis.recompute_qtc_column(df, "mitchell")
+    assert np.isnan(fixed["QTc_ms"].iloc[0])
     np.testing.assert_allclose(
-        df["QTc_ms"], analysis.compute_qtc(df["QT_ms"], expected_rr, "mitchell"),
+        fixed["QTc_ms"], analysis.compute_qtc(df["QT_ms"], expected_rr, "mitchell"),
         equal_nan=True)
     assert analysis.qtc_rr_column(df) == "RR_ms" and "RR_prev_ms" not in df
     # The uncorrected QT is still there next to QTc.
-    assert df["QT_ms"].notna().sum() >= df["QTc_ms"].notna().sum()
+    assert df["QT_ms"].notna().sum() >= fixed["QTc_ms"].notna().sum()
 
 
 # ════════════════════════════════════════════════════════════

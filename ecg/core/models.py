@@ -223,12 +223,21 @@ class MouseECG:
 
 
 # QTc correction formulas (computed by ecg.core.analysis.compute_qtc), in
-# selector order; the first is the default. Mitchell et al. 1998 (Am J
-# Physiol 274:H747) is Bazett normalised to a 100 ms mouse RR rather than
-# to a 1 s human RR. Bazett/Fridericia are kept for comparison with
-# human-calibrated studies. The QT–RR relation is weak in mice, so the
-# uncorrected QT should always be reported alongside any QTc.
+# selector order; the first is the default. "none" is the default because
+# the mouse QT–RR relation does not support a correction: Roussel et al.
+# 2016 (J Pharmacol Toxicol Methods 77:66) fitted 22 QT–RR series and found
+# 12 positive, 6 negative and 4 non-significant slopes, so a formula with
+# one fixed exponent is as likely to add a rate dependence as to remove
+# one. Mice also raise their heart rate by 30–40 %, against ~300 % in man,
+# so the range a correction would span is narrow to begin with. The three
+# formulas are kept for studies that report a QTc: with any of them chosen,
+# read the QTc–RR panel, which says whether the correction did what it
+# claims. Mitchell et al. 1998 (Am J Physiol 274:H747) is Bazett normalised
+# to a 100 ms mouse RR rather than to a 1 s human RR; Bazett/Fridericia are
+# human-calibrated. The uncorrected QT should always be reported alongside
+# any QTc.
 QTC_FORMULA_LABELS = {
+    "none":       "None (raw QT, mouse default)",
     "mitchell":   "Mitchell (QT/√(RR/100))",
     "bazett":     "Bazett (QT/√RR, human)",
     "fridericia": "Fridericia (QT/∛RR, human)",
@@ -283,7 +292,13 @@ def reported_intervals(df):
 
 def normalize_qtc_formula(value: object) -> str:
     """Return a supported QTc formula key from a key, a current or legacy
-    selector label; old/unknown values default to Mitchell."""
+    selector label; old/unknown values default to Mitchell.
+
+    Mitchell, not the current default "none", on purpose: a value stored by
+    an older version was written when every QTc was corrected, so a restored
+    session reproduces the QTc it showed. "none" is what a *new* analysis
+    starts from (``ecg.ui.state``, ``compute_qtc``, ``run_full_analysis``).
+    """
     formula = str(value).strip().lower()
     for key, label in QTC_FORMULA_LABELS.items():
         if formula == key or formula == label.lower():

@@ -1376,7 +1376,7 @@ class AnalysisController:
         & Intervals selector sets). Kept in app state, not read off the combobox: a
         UI rebuild recreates the combobox, and the exports must name the
         formula the values were actually computed with."""
-        return normalize_qtc_formula(getattr(self.app.analysis, "qtc_formula", "mitchell"))
+        return normalize_qtc_formula(getattr(self.app.analysis, "qtc_formula", "none"))
 
     def ensemble_beats(self) -> int:
         """N of the next Measure intervals: the control's value when readable
@@ -1414,8 +1414,14 @@ class AnalysisController:
             self.app._plot_table_views(self.app.analysis.results)
         except Exception as exc:
             log.debug("on_qtc_formula_change: table views refresh failed: %s", exc)
-        self.app._set_status(
-            f"QTc recomputed — formula: {QTC_FORMULA_LABELS[formula]}  ✓", GREEN)
+        if formula == "none":
+            # Nothing was corrected: saying "recomputed" would suggest a QTc
+            # is still there, and the column is now empty on purpose.
+            self.app._set_status(
+                "QTc cleared — the raw QT is what is reported  ✓", GREEN)
+        else:
+            self.app._set_status(
+                f"QTc recomputed — formula: {QTC_FORMULA_LABELS[formula]}  ✓", GREEN)
 
     def update_interval_plots(self) -> None:
         """Redraw the interval violin plots after a QTc formula change."""

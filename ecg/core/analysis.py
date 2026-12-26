@@ -1340,8 +1340,13 @@ def qtc_formula_text(formula: "Optional[str]",
     alongside)' -- the QTc label of every report and export, from the
     formula actually used (a QTC_FORMULA_LABELS key or label). With a
     rolling-median *intervals* frame the RR is that of its ensembles
-    (``qtc_rr_text``)."""
-    label = QTC_FORMULA_LABELS[normalize_qtc_formula(formula or "mitchell")]
+    (``qtc_rr_text``). With the default "none" it says instead that the QT
+    is reported uncorrected, and why -- there is no RR to name."""
+    key = normalize_qtc_formula(formula or "none")
+    if key == "none":
+        return ("none: the uncorrected QT is what is reported (the mouse QT–RR "
+                "relation is weak and of inconsistent sign, Roussel et al. 2016)")
+    label = QTC_FORMULA_LABELS[key]
     return f"{label} with {qtc_rr_text(intervals)}  (report uncorrected QT alongside)"
 
 
@@ -2556,12 +2561,14 @@ def window_dfa(
 def compute_qtc(
     qt_ms:   "np.ndarray",
     rr_ms:   "np.ndarray",
-    formula: str = "mitchell",
+    formula: str = "none",
 ) -> np.ndarray:
     """Heart-rate-corrected QT (ms) for each (QT, RR) pair.
 
     formula (any value ``normalize_qtc_formula`` accepts):
 
+    * ``"none"``       — all NaN: no correction is applied and the raw QT
+      is what is reported. The default, see ``QTC_FORMULA_LABELS``.
     * ``"mitchell"``   — QT / √(RR_ms / 100)  — Mitchell et al. 1998 (Am J
       Physiol 274:H747): Bazett normalised to a 100 ms mouse RR, so QTc
       equals QT at ~600 bpm.
@@ -2577,6 +2584,8 @@ def compute_qtc(
     ok = np.isfinite(qt) & np.isfinite(rr) & (rr > 0)
     rr_safe = np.where(ok, rr, 1.0)   # keeps sqrt/cbrt warning-free on bad pairs
     key = normalize_qtc_formula(formula)
+    if key == "none":
+        return np.full(qt.shape, np.nan)
     if key == "bazett":
         qtc = qt / np.sqrt(rr_safe / 1000.0)
     elif key == "fridericia":
@@ -3371,7 +3380,7 @@ def analyse_intervals(
     beat_template:     "Optional[np.ndarray]"   = None,
     beat_time_arr:     "Optional[np.ndarray]"   = None,
     permissive_bounds: bool = False,
-    qtc_formula:       str  = "mitchell",
+    qtc_formula:       str  = "none",
     rr_min_ms:         float = MouseECG.RR_MIN_MS,
     rr_max_ms:         float = MouseECG.RR_MAX_MS,
     ensemble_beats:    int = 1,

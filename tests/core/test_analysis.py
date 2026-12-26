@@ -705,8 +705,15 @@ def test_unknown_qtc_formula_defaults_to_mitchell():
     assert normalize_qtc_formula("unknown formula") == "mitchell"
 
 
+# Every formula that actually corrects, i.e. all but the default "none",
+# whose QTc is NaN by design.
+_CORRECTING_FORMULAS = [k for k in QTC_FORMULA_LABELS if k != "none"]
+
+
 def test_qtc_formula_labels_order_and_default():
-    assert list(QTC_FORMULA_LABELS) == ["mitchell", "bazett", "fridericia"]
+    # "none" first = the default: the mouse QT–RR relation does not support
+    # a correction (Roussel et al. 2016), so the raw QT is what is reported.
+    assert list(QTC_FORMULA_LABELS) == ["none", "mitchell", "bazett", "fridericia"]
     assert QTC_FORMULA_LABELS["mitchell"] == "Mitchell (QT/√(RR/100))"
 
 
@@ -730,11 +737,18 @@ def test_compute_qtc_reference_values(formula, expected):
     assert float(analysis.compute_qtc(50.0, 120.0, formula)) == pytest.approx(expected, abs=0.01)
 
 
-def test_compute_qtc_defaults_to_mitchell():
-    assert float(analysis.compute_qtc(50.0, 120.0)) == pytest.approx(45.64, abs=0.01)
+def test_compute_qtc_defaults_to_no_correction():
+    assert np.isnan(analysis.compute_qtc(50.0, 120.0))
 
 
-@pytest.mark.parametrize("formula", QTC_FORMULA_LABELS)
+def test_compute_qtc_none_is_nan_whatever_the_qt_and_rr():
+    qt = np.array([20.0, 50.0, 110.0])
+    rr = np.array([85.0, 120.0, 150.0])
+    qtc = analysis.compute_qtc(qt, rr, "none")
+    assert qtc.shape == qt.shape and np.isnan(qtc).all()
+
+
+@pytest.mark.parametrize("formula", _CORRECTING_FORMULAS)
 def test_compute_qtc_is_finite_across_mouse_rr_range(formula):
     # No absolute QTc clamp: Bazett at RR 85 ms / QT 110 ms is ~377 ms,
     # which the old 200 ms QTC_ABS_MAX turned into NaN.
@@ -746,7 +760,7 @@ def test_compute_qtc_is_finite_across_mouse_rr_range(formula):
         assert (qtc > 0).all()
 
 
-@pytest.mark.parametrize("formula", QTC_FORMULA_LABELS)
+@pytest.mark.parametrize("formula", _CORRECTING_FORMULAS)
 def test_compute_qtc_nan_for_invalid_qt_or_rr(formula):
     qt = np.array([50.0, np.nan, 50.0, 50.0, 50.0, np.inf])
     rr = np.array([120.0, 120.0, np.nan, 0.0, -120.0, 120.0])
@@ -789,25 +803,29 @@ def _intervals_for(sig, rp, wt, **kw):
     return analysis.analyse_intervals(sig, rp, FS, rr, wave_template=wt, **kw)
 
 
-def test_analyse_intervals_default_qtc_is_mitchell(_confirmed_template):
+def test_analyse_intervals_default_qtc_is_no_correction(_confirmed_template):
     rr = np.random.default_rng(0).permutation(np.linspace(85.0, 150.0, 80))
     sig, rp = _synth_pqrst(rr)
 
     df = _intervals_for(sig, rp, _confirmed_template)
 
+    # The QT itself is measured as before; only its correction is gone.
     assert df["QT_ms"].notna().sum() > 0.9 * len(df)
-    np.testing.assert_allclose(
-        df["QTc_ms"].to_numpy(),
-        analysis.compute_qtc(df["QT_ms"].to_numpy(), df["RR_ms"].to_numpy(), "mitchell"),
-        equal_nan=True)
-    # Every measured QT with a preceding RR gets a QTc -- nothing is clamped
-    # away (the first peak has no preceding RR, hence no QTc).
-    with_rr = df["QT_ms"].notna() & df["RR_ms"].notna()
-    assert df["QTc_ms"].notna().sum() == with_rr.sum()
+    assert df["QTc_ms"].isna().all()
     assert np.isnan(df["RR_ms"].iloc[0])
+    # Choosing a formula brings the QTc back, on every measured QT that has
+    # a preceding RR -- nothing is clamped away (the first peak has none).
+    chosen = _intervals_for(sig, rp, _confirmed_template, qtc_formula="mitchell")
+    np.testing.assert_allclose(
+        chosen["QTc_ms"].to_numpy(),
+        analysis.compute_qtc(chosen["QT_ms"].to_numpy(), chosen["RR_ms"].to_numpy(),
+                             "mitchell"),
+        equal_nan=True)
+    with_rr = chosen["QT_ms"].notna() & chosen["RR_ms"].notna()
+    assert chosen["QTc_ms"].notna().sum() == with_rr.sum()
 
 
-@pytest.mark.parametrize("formula", ["bazett", "fridericia"])
+@pytest.mark.parametrize("formula", ["mitchell", "bazett", "fridericia"])
 def test_analyse_intervals_formula_matches_recompute(_confirmed_template, formula):
     rr = np.random.default_rng(0).permutation(np.linspace(85.0, 150.0, 80))
     sig, rp = _synth_pqrst(rr)
