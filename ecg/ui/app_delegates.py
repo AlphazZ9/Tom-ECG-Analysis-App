@@ -1473,7 +1473,11 @@ class DelegatesMixin:
             notes = txt.get("1.0", "end").strip()
             self._recording_notes = notes
             if _DB_AVAILABLE and self._filepath:
-                set_notes(self._filepath, notes)
+                if set_notes(self._filepath, notes) is False:
+                    # Kept open: the text is not lost, Save can be tried again.
+                    self._set_status("Notes not saved: the registry is locked or not "
+                                     "writable. Try Save again.", ORANGE)
+                    return
             self._set_status("Notes saved ✓", GREEN)
             win.destroy()
 

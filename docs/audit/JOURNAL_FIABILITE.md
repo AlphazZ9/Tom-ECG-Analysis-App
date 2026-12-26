@@ -405,3 +405,8 @@ automatique a retourné le tracé. Une session enregistrée avec l'ancien compor
 Un filtre qui échouait restait cité dans les rapports, et un détecteur qui échouait donnait « Signal ready — 0 peaks ».
 Les deux sont maintenant dits dans la barre d'état, et le rapport écrit « not applied (failed) ». Même chose à la
 réouverture d'une session. Aucune valeur ne change quand rien n'échoue.
+
+## I5 : registre verrouillé, ligne perdue sans un mot (2026-12-24)
+
+Si le registre (liste des enregistrements récents, notes) était verrouillé plus de 5 s, l'écriture était perdue avec une
+simple ligne de log. L'app le dit maintenant, et la fenêtre des notes reste ouverte. Aucun calcul touché.

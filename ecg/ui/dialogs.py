@@ -1650,8 +1650,11 @@ class MLTrainingDialog(ctk.CTkToplevel):
                 icon="warning", parent=self):
             return False
         delete_training_sample(fingerprint)
-        if filepath and _DB_AVAILABLE:
-            set_verified(filepath, False)
+        if filepath and _DB_AVAILABLE and set_verified(filepath, False) is False:
+            messagebox.showwarning(
+                "Remove training example",
+                "The example is removed, but the recent recordings list could not "
+                "be updated (locked or not writable, see the log).", parent=self)
         # The open recording: its example button follows.
         app = self._app
         open_path = getattr(getattr(app, "signal", None), "filepath", None)

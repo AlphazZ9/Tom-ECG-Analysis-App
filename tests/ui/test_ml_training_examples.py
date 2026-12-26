@@ -541,3 +541,20 @@ def test_a_rate_outside_the_training_range_is_flagged():
     msg = ml_examples.out_of_range_status(720.0, rng)
     assert "~720 bpm" in msg and "400–600 bpm" in msg
     assert ml_examples.rate_range_text((480.2, 479.8)) == "480 bpm"
+
+
+def test_a_registry_not_written_is_said(tmp_path, cache, monkeypatch):
+    monkeypatch.setattr(sc_module, "_DB_AVAILABLE", True)
+    monkeypatch.setattr(sc_module, "set_verified", lambda p, v: False)
+    monkeypatch.setattr(sc_module, "upsert_recording", lambda **k: False)
+    monkeypatch.setattr(sc_module, "save_session", lambda fp, state: "x.ecgsession")
+    sig, rp = _ecg()
+    app = _app(_recording(tmp_path), sig, rp)
+    ctrl = SessionController(app)
+    ctrl.add_training_example()
+    assert sc_module.REGISTRY_FAILED in app._set_status.last()
+    assert ctrl.save_session_worker(
+        {"saved_at": "now"}, app.signal.filepath, app.signal.filtered)["registry_ok"] is False
+    monkeypatch.setattr(sc_module, "upsert_recording", lambda **k: True)
+    assert ctrl.save_session_worker(
+        {"saved_at": "now"}, app.signal.filepath, app.signal.filtered)["registry_ok"] is True

@@ -313,7 +313,7 @@ def upsert_recording(
     verified_for_training: bool = False,
     project_name: str = "",
     rr_sparkline: "Optional[list[float]]" = None,
-) -> None:
+) -> bool:
     """Insert or update a recording row with optional stats summary.
 
     *notes* is written as given, including an empty string -- it used to be
@@ -337,6 +337,9 @@ def upsert_recording(
     of re-opening and deserializing the full .ecgsession JSON sidecar per
     row just to extract one column (see ecg.io.session.load_rr_series,
     still used as a fallback for rows saved before this column existed).
+
+    Returns False when the row was not written (registry locked or
+    unwritable): the caller says so.
     """
     stem = Path(filepath).stem
     now  = datetime.now().isoformat()
@@ -368,8 +371,10 @@ def upsert_recording(
                   s.get("hr_mean"), s.get("sdnn"), s.get("rmssd"),
                   notes, session_path, int(verified_for_training),
                   project_name, spark_json))
+        return True
     except Exception as exc:
         log.warning("db.upsert_recording failed: %s", exc)
+        return False
 
 
 def get_recording(filepath: str) -> "Optional[dict]":
@@ -391,8 +396,9 @@ def get_notes(filepath: str) -> str:
     return (row or {}).get("notes", "")
 
 
-def set_notes(filepath: str, notes: str) -> None:
-    """Update (or create) the notes for a recording."""
+def set_notes(filepath: str, notes: str) -> bool:
+    """Update (or create) the notes for a recording. False: not written
+    (registry locked or unwritable, see the log)."""
     try:
         with _open() as con:
             con.execute("""
@@ -400,17 +406,21 @@ def set_notes(filepath: str, notes: str) -> None:
                 VALUES (?,?,?,?,?)
                 ON CONFLICT(filepath) DO UPDATE SET notes=excluded.notes
             """, (filepath, Path(filepath).stem, "", datetime.now().isoformat(), notes))
+        return True
     except Exception as exc:
         log.warning("db.set_notes: %s", exc)
+        return False
 
 
-def set_verified(filepath: str, verified: bool) -> None:
+def set_verified(filepath: str, verified: bool) -> bool:
     """Update (or create) the verified-for-training flag for a recording.
 
     Partial update, same shape as set_notes() -- used by the ML training
     dialog's per-file "Remove" action, which must clear this flag without
     touching notes/stats/session_path for a row it otherwise knows nothing
     about.
+
+    Returns False when the flag was not written.
     """
     try:
         with _open() as con:
@@ -419,8 +429,10 @@ def set_verified(filepath: str, verified: bool) -> None:
                 VALUES (?,?,?,?,?)
                 ON CONFLICT(filepath) DO UPDATE SET verified_for_training=excluded.verified_for_training
             """, (filepath, Path(filepath).stem, "", datetime.now().isoformat(), int(verified)))
+        return True
     except Exception as exc:
         log.warning("db.set_verified: %s", exc)
+        return False
 
 
 def recent_recordings(limit: int = 20) -> "list[dict]":
