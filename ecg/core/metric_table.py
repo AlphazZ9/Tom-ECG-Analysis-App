@@ -30,7 +30,7 @@ import pandas as pd
 from ecg.core.analysis import (
     HR_RANGE_PCTL, _NL_ENTROPY_PREFIXES, analysed_duration_s, hrv_freq_is_legacy,
     hrv_freq_withheld_reason, intervals_use_legacy_definitions, mean_hr_bpm,
-    recorded_rr_max, spectrum_segments_text, hf_limit_text,
+    recorded_rr_max, spectrum_segments_text, hf_limit_text, short_window_text,
     breathing_band_text,
     ensemble_short_text, noisy_time_pct, nonlinear_subset_text, qt_beat_variability,
     rr_asymmetry_indices, rr_exclusion_report, rr_valid_mask,
@@ -631,6 +631,7 @@ def _status_rows(r: dict, rep: dict, epoch_df: Any, rolling_df: Any, autonomic: 
         else:
             seg = spectrum_segments_text(getattr(fd, "attrs", None))
             notes["frequency"] = "; ".join(t for t in (f"spectrum {seg}" if seg else "",
+                                                       short_window_text(r),
                                                        hf_limit_text(r), _breathing_band(r, breathing)) if t)
     elif hrv_freq_withheld_reason(r):
         notes["frequency"] = "withheld — " + str(hrv_freq_withheld_reason(r))

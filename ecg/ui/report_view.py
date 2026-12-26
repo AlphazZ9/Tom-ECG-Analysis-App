@@ -21,7 +21,7 @@ from ecg.core.analysis import (
     rr_bounds_text,
     LEGACY_SPECTRAL_TEXT, analysis_provenance_rows, hrv_freq_is_legacy,
     ensemble_short_text,
-    breathing_band_text, hf_limit_text, hrv_freq_withheld_reason, intervals_use_legacy_definitions, nonlinear_subset_text,
+    breathing_band_text, hf_limit_text, short_window_text, hrv_freq_withheld_reason, intervals_use_legacy_definitions, nonlinear_subset_text,
 )
 from ecg.core.autonomic import KP_RAT_SHR, KS_RAT_SHR
 from ecg.core.metric_table import (
@@ -328,6 +328,8 @@ def report_text(
                 row("HF (n.u.)", u(nu('HRV_HFn'), "%", "  (HF / (LF + HF))")),
                 row("LF/HF", u(freq_val('HRV_LFHF'), "", "  (ratio)")),
             ]
+            if short_window_text(r):
+                out += wrapped("Note", short_window_text(r))
             if hf_limit_text(r):
                 out += wrapped("Note", hf_limit_text(r))
         else:

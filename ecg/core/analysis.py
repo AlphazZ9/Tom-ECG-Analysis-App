@@ -561,6 +561,34 @@ def hf_limit_text(results: "Optional[dict]", hf_band: "Optional[tuple]" = None,
             f"such as breathing, is counted at a lower frequency, in HF or LF")
 
 
+def lf_min_duration_s(lf_band: "Optional[Sequence]" = None) -> float:
+    """Shortest window (s) for LF: 10 periods of the band's lower bound, the
+    Task Force (1996) rule. 67 s from 0.15 Hz, 25 s from 0.4 Hz."""
+    return MouseECG.LF_MIN_PERIODS / float((lf_band or MouseECG.LF)[0])
+
+
+def short_window_text(results: "Optional[dict]", lf_band: "Optional[Sequence]" = None,
+                      duration_s: "Optional[float]" = None) -> str:
+    """'LF/HF uncertain (30 s, needs ≥ 67 s): …' when the time behind the
+    spectrum is under ``lf_min_duration_s``; '' otherwise. The values are not
+    changed, only commented on. Without *duration_s*, the time and the band
+    are those stored with *results*' spectrum (a table without them: '')."""
+    if duration_s is None:
+        fd = (results or {}).get("hrv_freq")
+        attrs = (getattr(fd, "attrs", None) or {}) if fd is not None and not fd.empty else {}
+        duration_s = attrs.get("psd_segments_s")
+        if lf_band is None:
+            lf_band = (attrs.get("bands") or [None, None])[1]
+        if lf_band is None:
+            return ""
+    band = lf_band or MouseECG.LF
+    need = lf_min_duration_s(band)
+    if duration_s is None or not np.isfinite(duration_s) or not 0 < duration_s < need:
+        return ""
+    return (f"LF/HF uncertain ({float(duration_s):.0f} s, needs ≥ {need:.0f} s): LF starts at "
+            f"{float(band[0]):g} Hz and takes at least {MouseECG.LF_MIN_PERIODS:g} periods to measure")
+
+
 def breathing_band_text(rate_per_min: "Optional[float]", bands: "Optional[Sequence]" = None) -> str:
     """'Breathing at 0.72 Hz (43/min) is in the LF band, not HF …' when the
     median breathing rate is outside the HF band of *bands* (vlf, lf, hf;
@@ -2058,7 +2086,8 @@ def analyse_hrv_freq(
     and differed from the plotted spectrum.)
 
     The minimum recommended recording length for stable spectral estimates is:
-        ≥ 5 × (1 / VLF_lo) ≈ impossible → use ≥ 5 / LF_lo ≈ 35 s (≥ ~200 beats)
+        10 / LF_lo (``lf_min_duration_s``): 67 s from 0.15 Hz, 25 s from 0.4 Hz.
+    A shorter window keeps its values, commented on by ``short_window_text``.
 
     RR intervals outside [rr_min_ms, rr_max_ms] and intervals spanning a
     removed beat (*breaks*) are excluded (see rr_interval_series); the

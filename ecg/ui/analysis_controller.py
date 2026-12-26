@@ -38,6 +38,7 @@ from ecg.core.analysis import (
     mean_hr_bpm, poincare_sd1_sd2,
     recompute_qtc_column, rr_bounds_label, rr_bounds_text, rr_exclusion_text,
     noise_breaks, rr_interval_series, slow_rhythm_beyond_max_rr, spectrum_segments_text, hf_limit_text,
+    short_window_text,
     breathing_band_text,
     segment_interval_stats, successive_valid_pairs,
     dfa_seconds_estimate, window_dfa,
@@ -524,8 +525,10 @@ class AnalysisController:
         # Where the breathing is matters most; else how far HF can be measured.
         limit = (breathing_band_text(breaths_per_min, (getattr(fd, "attrs", None) or {}).get("bands"))
                  or hf_limit_text({"hrv_freq": fd}))
+        short = short_window_text({"hrv_freq": fd})
         return (f"  {done_label}  LFn={n_lf}  HFn={n_hf}  LF/HF={n_lfhf}"
                 + (f"  ·  {seg}" if seg else "")
+                + (f"  ·  ⚠ {short.split(':')[0]}" if short else "")
                 + (f"  ·  ⚠ {limit.split(':')[0]}" if limit else ""), GREEN)
 
     @staticmethod
@@ -1442,6 +1445,18 @@ class AnalysisController:
             log.debug("_window_lf_hf: analyse_hrv_freq failed at t=%.1f: %s", t0, exc)
         return np.nan, np.nan, np.nan
 
+    @staticmethod
+    def _short_window_note(view: dict, df: pd.DataFrame, duration_s: Any, what: str) -> str:
+        """The table's footnote on LF / HF in *what* too short for them; '' when
+        they are long enough, or show no LF / HF. A view saved without its
+        bands was computed with LF from 0.4 Hz."""
+        if duration_s is None or not any(c in df.columns and df[c].notna().any()
+                                         for c in ("LF_nu", "HF_nu", "LF_HF")):
+            return ""
+        bands = view.get("bands")
+        text = short_window_text(None, bands[1] if bands else (0.4, 1.5), float(duration_s))
+        return f"\n\n  * {what}: {text}." if text else ""
+
     def _low_confidence(self, n_valid: Any, n_pairs: Any = None) -> np.ndarray:
         """The windows of Epochs and Sliding shown as hollow points: too few valid
         intervals for their metrics, or too few valid pairs for the LW ones."""
@@ -1729,6 +1744,7 @@ class AnalysisController:
                 f"{self.MIN_VALID_INTERVALS} valid RR intervals (or "
                 f"{self.MIN_WINDOW_BEATS} beats); no row, not NaN, and a "
                 f"gap in the plotted lines.")
+        table_text += self._short_window_note(view, df, win_s, "Each window")
         self.app._set_textbox(self.app.txt_rolling, table_text,
                               tsv=self.app._df_to_tsv(df))
         skip_note = f" · {n_skipped} skipped" if n_skipped else ""
@@ -3146,6 +3162,7 @@ class AnalysisController:
                 f"{self.MIN_VALID_INTERVALS} valid RR intervals (or "
                 f"{self.MIN_WINDOW_BEATS} beats); no row, and a gap in "
                 f"the plotted lines.")
+        table_text += self._short_window_note(view, df, epoch_s, "Each epoch")
         self.app._set_textbox(self.app.txt_epochs, table_text,
                               tsv=self.app._df_to_tsv(df))
         n_ep = len(df)

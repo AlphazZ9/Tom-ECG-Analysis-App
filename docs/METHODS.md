@@ -142,6 +142,12 @@ and *Intervals* are Morphology & Intervals, *Abnormal Events* is Events.
   powers in ms²**. **LFn / HFn** are the Task Force normalised units,
   LF or HF / (LF + HF); LF/HF = LF / HF. The same estimator is used by
   Rolling HRV and Compare Segments.
+  **Short windows:** LF needs a window of at least 10 periods of its lower
+  bound (Task Force 1996): 67 s from 0.15 Hz, 25 s from 0.4 Hz. Below that the
+  values are kept and the app says **LF/HF uncertain** next to them, in the
+  report and exports, under the Epochs and Sliding tables and in Compare
+  segments. On simulated beats of constant LF/HF, the value scattered by
+  about 50 % on 10 s, 25 % on 30 s, 17 % on 67 s and 6 % on 5 min.
   **Limit of HF:** there is one RR interval per beat, so an oscillation faster
   than half the heart rate cannot be measured (300 bpm: 2.5 Hz). It is counted
   at a lower frequency, in HF or even LF. When the HF band goes past that

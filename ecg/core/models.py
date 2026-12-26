@@ -163,6 +163,9 @@ class MouseECG:
     # SPECTRAL_MAX_GAP_S -- 2 s is ~1 cycle at 0.4 Hz and
     # ~16 mouse beats -- or excluded time exceeds this fraction of the
     # analysed span.
+    # LF is said to be uncertain on less than 10 periods of its lower bound
+    # (Task Force 1996). Comment only: the values are kept.
+    LF_MIN_PERIODS:             float = 10.0
     SPECTRAL_MAX_GAP_S:         float = 2.0    # s
     SPECTRAL_MAX_EXCLUDED_FRAC: float = 0.05   # 5 % of the analysed span
 
