@@ -642,9 +642,34 @@ def draw_phase(fig: Any, cp: "Optional[bh.Coupling]", message: str = "") -> None
     _legend(ax)
 
 
+def _spearman(a: np.ndarray, b: np.ndarray) -> float:
+    """Spearman's rho of *a* and *b*: Pearson's r of their ranks, ties
+    averaged. A few wild swings (a cycle with a missed beat) then weigh no
+    more than any other point."""
+    def ranks(v: np.ndarray) -> np.ndarray:
+        order = np.argsort(v, kind="mergesort")
+        r = np.empty(len(v), dtype=float)
+        r[order] = np.arange(len(v), dtype=float)
+        # Ties share the mean of their ranks.
+        sv = v[order]
+        i = 0
+        while i < len(sv):
+            j = i
+            while j + 1 < len(sv) and sv[j + 1] == sv[i]:
+                j += 1
+            if j > i:
+                r[order[i:j + 1]] = np.mean(r[order[i:j + 1]])
+            i = j + 1
+        return r
+    ra, rb = ranks(np.asarray(a, float)), ranks(np.asarray(b, float))
+    if np.std(ra) == 0 or np.std(rb) == 0:
+        return float("nan")
+    return float(np.corrcoef(ra, rb)[0, 1])
+
+
 def draw_swing_vs_rate(fig: Any, cp: "Optional[bh.Coupling]", message: str = "") -> None:
     """The heart rate's swing of each breath cycle against that cycle's own
-    breathing rate, with the straight line through the points and its
+    breathing rate, with the straight line through the points and the rank
     correlation.
 
     The swing follows the breathing rate by itself: slower breathing leaves
@@ -652,7 +677,14 @@ def draw_swing_vs_rate(fig: Any, cp: "Optional[bh.Coupling]", message: str = "")
     changing at all. Two conditions breathing at different rates therefore
     cannot be compared on the swing alone, and this is the graph that shows
     whether that is what is happening. *cp* None or too few cycles:
-    *message* alone."""
+    *message* alone.
+
+    Spearman's rho, not Pearson's r: a cycle holding a missed or an extra
+    beat gives a swing of hundreds of bpm, and a handful of those decide a
+    Pearson r. The same few points would flatten the axis, so it is cut
+    just above the bulk and the points left outside are counted in the
+    title rather than dropped.
+    """
     P = th.PLOT
     swing = np.asarray(getattr(cp, "per_cycle", np.array([])), dtype=float)
     rate = np.asarray(getattr(cp, "per_cycle_rate", np.array([])), dtype=float)
@@ -668,26 +700,33 @@ def draw_swing_vs_rate(fig: Any, cp: "Optional[bh.Coupling]", message: str = "")
         return
     swing, rate = swing[ok], rate[ok]
     ax = fig.add_subplot(111)
-    ax.plot(rate, swing, "o", color=P["signal"], ms=3.5, alpha=0.45, mew=0,
-            label=f"{len(swing)} breath cycles")
-    r = float("nan")
+    ax.plot(rate, swing, "o", color=P["signal"], ms=3.5, alpha=0.45, mew=0)
+    med = float(np.median(swing))
+    rho = float("nan")
     if len(swing) > 2 and np.std(rate) > 0 and np.std(swing) > 0:
-        r = float(np.corrcoef(rate, swing)[0, 1])
+        rho = _spearman(rate, swing)
         slope, intercept = np.polyfit(rate, swing, 1)
         xs = np.array([rate.min(), rate.max()], dtype=float)
         ax.plot(xs, slope * xs + intercept, "-", color=th.CHART["ORANGE_DARK"], lw=1.6,
-                label=f"{slope:+.2f} bpm per breath/min")
-    ax.axhline(float(np.median(swing)), color=P["muted"], lw=0.8, ls="--",
-               label=f"median swing {np.median(swing):.1f} bpm")
-    ax.set_xlabel("That cycle's breathing rate (/min)")
+                label=f"least squares, {slope:+.2f} bpm per breath/min")
+    ax.axhline(med, color=P["muted"], lw=1.0, ls="--", label=f"median swing {med:.1f} bpm")
+    # The axis on the bulk: a few cycles with a missed or an extra beat
+    # swing by hundreds of bpm and would leave the rest a flat line.
+    top = max(float(np.percentile(swing, 99)) * 1.15, med * 3.0, med + 1.0)
+    n_out = int(np.sum(swing > top))
+    if n_out:
+        ax.set_ylim(min(0.0, float(swing.min())), top)
+    ax.set_xlabel("That cycle's breathing rate (/min)   ·   "
+                  + ("the swing follows the breathing rate here: compare conditions at the "
+                     "same rate" if np.isfinite(rho) and abs(rho) >= 0.3 else
+                     "little dependence on the breathing rate"))
     ax.set_ylabel("HR swing in the cycle (bpm)")
-    title = f"{len(swing)} cycles"
-    if np.isfinite(r):
-        title = f"r = {r:+.2f}  ·  " + title
-        title += ("  ·  the swing follows the breathing rate here: compare conditions at "
-                  "the same rate" if abs(r) >= 0.3 else
-                  "  ·  little dependence on the breathing rate")
-    ax.set_title(title, fontsize=9, loc="left", color=P["text"])
+    title = f"{len(swing)} breath cycles"
+    if np.isfinite(rho):
+        title = f"rho = {rho:+.2f}  ·  " + title
+    if n_out:
+        title += f"  ·  {n_out} above the axis (a missed or an extra beat)"
+    ax.set_title(title, fontsize=9, loc="left", color=P["text"], pad=14)
     _style(ax)
     _legend(ax)
 

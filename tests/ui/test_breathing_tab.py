@@ -619,12 +619,36 @@ def test_swing_vs_rate_draws_the_points_and_the_line():
     ax = fig.axes[0]
     points = next(l for l in ax.lines if l.get_linestyle() == "None")
     assert len(points.get_xdata()) == 40
-    title = ax.get_title(loc="left")
-    assert "r = -1.00" in title
-    assert "same rate" in title                # the warning, since |r| >= 0.3
+    assert "rho = -1.00" in ax.get_title(loc="left")
+    # The warning rides on the x label, since |rho| >= 0.3.
+    assert "same rate" in ax.get_xlabel()
     labels = [l.get_label() for l in ax.lines]
     assert any("-0.15 bpm per breath/min" in str(s) for s in labels)
     assert ax.get_xlabel().startswith("That cycle's breathing rate")
+
+
+def test_swing_vs_rate_keeps_the_axis_on_the_bulk():
+    """A cycle holding a missed beat swings by hundreds of bpm. It must not
+    flatten the rest: the axis stays on the bulk and the title counts what
+    it left outside, and the rank correlation is not decided by it."""
+    from matplotlib.figure import Figure
+    from ecg.experimental.breath_hr import Coupling
+    from ecg.ui.tab_breathing import draw_swing_vs_rate
+
+    rng = np.random.default_rng(0)
+    rate = np.linspace(40.0, 90.0, 200)
+    swing = 8.0 + rng.normal(0.0, 1.0, 200)
+    swing[5], swing[150] = 450.0, 380.0        # two beats missed
+    cp = Coupling(rsa_bpm=8.0, rsa_pct=5.0, n_cycles=200, lag_s=float("nan"),
+                  lag_r=float("nan"), per_cycle=swing, per_cycle_rate=rate)
+    fig = Figure()
+    draw_swing_vs_rate(fig, cp)
+    ax = fig.axes[0]
+    assert ax.get_ylim()[1] < 50.0             # not 450
+    assert "2 above the axis" in ax.get_title(loc="left")
+    assert "little dependence" in ax.get_xlabel()
+    # Every point is still drawn, the axis alone is cut.
+    assert len(next(l for l in ax.lines if l.get_linestyle() == "None").get_xdata()) == 200
 
 
 def test_swing_vs_rate_says_when_there_is_nothing_to_show():
