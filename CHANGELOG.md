@@ -8,6 +8,41 @@ Built from the release notes and the pull requests (#n).
 A change that can move a result is marked **Results**: re-analyse the
 recordings concerned before comparing them with older exports.
 
+## 6.6.0 — 2026-12-26
+
+### Results
+- **Invert signal is obeyed by Auto and Wavelet.** Their automatic polarity could turn the trace back after it was inverted by hand. SG + Derivative, Envelope Max and ML already obeyed. Only recordings detected with Invert signal on can change; a session saved with a trace turned back this way says so when it is restored.
+- **LF starts at 0.15 Hz by default** (0.4 Hz before), and VLF ends there. LF, LFn, HFn, LF/HF and VLF change; HF, heart rate and time-domain HRV do not. On 14 recordings LF/HF rose by 2 to 57 %. Do not mix values computed with the two bands. Behar et al. 2018 and Baudrie et al. 2007 put this limit at 0.15 Hz in mice.
+- A session saved before keeps its values, which read out of date (LF band changed) until recomputed, or until 0.4 Hz is chosen.
+- **`.mat` files keep their exact sampling rate.** A rate that is not whole (sample interval of 972 µs: 1028.807 Hz) was rounded to 1029 Hz, so times ran 0.7 s short per hour and HR read 0.02 % high. The signal is now resampled to a round rate (1000 Hz), as already done for `.smr` files. Files at a whole rate do not change.
+- A session saved before on such a file opens with its signal, peaks and results as they were. Detect Peaks and Analyze again to get the exact times.
+
+### Added
+- **LF band choice.** Rhythm & HRV has an **LF band** selector: LF from 0.15 Hz (default) or from 0.4 Hz. Frequency, Time course, Autonomic, Compare segments and the group tables follow it at their next run; results computed with the other band read out of date.
+- **RMSSD limited by the sampling rate.** R is placed to the sample, which raises a very low RMSSD (and SD1). When the excess passes 5 % (RMSSD under 2.3 ms at 1000 Hz, 1.2 ms at 2000 Hz), the app says so, with an estimate, in Rhythm & HRV, the report, exports, Epochs, Sliding and Compare segments. No value changes.
+- **LF/HF uncertain on short windows.** When the window is shorter than 10 periods of the LF band's lower bound (67 s from 0.15 Hz, 25 s from 0.4 Hz; Task Force 1996), the app says so next to LF/HF: Rhythm & HRV, report, exports, Epochs, Sliding and Compare segments. No value changes.
+
+### Changed
+- **⌘ shortcuts on a Mac.** ⌘O, ⌘S, ⌘R, ⌘E, ⇧⌘E, ⌘Z and ⇧⌘Z work as Ctrl does, which still works; the hints show them. Compare segments stays Ctrl+M: ⌘M minimises the window.
+- **References corrected.** Thireau et al. 2008 is Exp Physiol 93(1):83-94, not Am J Physiol 294:H977. References that could not be checked are no longer given for the pNN6 threshold, the wave windows and the demo beat. The glossary says that articles start the mouse LF band at 0.15 or at 0.4 Hz. No value changes.
+- **Detection benchmark at ±5 ms.** `python -m tools.detection_benchmark` counts a peak as right within ±5 ms (was ±10 ms, which could not see a J wave taken for the R) and gives F1 at ±10 ms beside it. Its scores are not comparable with those of earlier versions. The app itself does not change.
+- **Signal quality says what hinders reading the R peaks.** The 0–100 score and the template correlation plots are replaced by the background noise (% of the R height), the number of artifacts, and the beats possibly missed by the detector. Each place is listed: a click shows it on the trace, where artifacts are shaded. The Quality row under the trace is gone. Exports and the report carry the new values; "Signal quality score" is no longer exported. The correlation of each beat with the mean beat stays in the full Excel / Prism tables and in the RR CSV. No other result changes.
+
+### Fixed
+- **Compare segments could freeze the app.** With a quality note (⚠) at the end of a segment's row, the note's width could be set again and again without end, after Compare or while the window was resized. Seen on a Mac.
+- **Trackpad zoom on a Mac.** One swipe over a plot zoomed once per event it sent, dozens of times, so the view jumped from one end of the zoom to the other. It now zooms in measured steps, and a sideways swipe neither zooms nor scrolls the page up and down.
+- **Right-click on a Mac.** On the tachogram it goes to the next spike (it reset the zoom); in the text tables it opens the copy menu (nothing happened); Ctrl+click on a plot is a right-click (with Edit Peaks it left the beat out instead of adding one). Option+click resets a zoom, a trackpad having no middle button.
+- **Aligned text tables on a Mac.** They used a font Macs do not have, replaced by one whose columns do not line up. The floating tips are larger there too.
+- **Arrows in the plots on a Mac.** The signs → ↑ ↓ were drawn as empty boxes.
+- **One-click launcher on a Mac.** Its first run no longer shows a "usable init.tcl" error when all is well.
+- **A page shown again on a Mac** asks to be drawn at once; it could stay empty until the window was redrawn.
+- **One render instead of two.** On a slow machine, a plot of a tab just opened could be rendered twice in a row.
+- **Memory on a Mac.** Morphology's worker processes are cut to the free memory there too, as on Windows. macOS is asked not to slow the app while it works behind another window.
+- **Letters cut at the bottom on a Mac.** The lower part of g, p and y was missing in the tab names, the labels, the check boxes and some buttons.
+- SG + Derivative now says when the automatic polarity turned the trace over (Filtering on).
+- **A failed filter or detector is said.** When a filter fails, the status line says so and the reports state it as not applied; they used to name it as if it had been. When the Wavelet, SG + Derivative, Envelope Max or ML detector fails, the status line says so instead of "Signal ready — 0 peaks". Results of a session restored that way read out of date. No value changes.
+- **A registry that cannot be written is said.** When the list of recent recordings is locked or not writable, Save Session and the training examples say that the list was not updated, and the notes window stays open instead of answering "Notes saved".
+
 ## 6.5.0 — 2026-12-24
 
 ### Results
