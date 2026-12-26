@@ -582,7 +582,8 @@ _BREATH_COUNTS = ("br_n", "br_excluded")
 # decimals on screen and in the text report (exports keep full precision)
 _BREATH_DECIMALS = {"br_rate": 1, "br_rate_mean": 1, "br_iv_mean": 0, "br_iv_sd": 0,
                     "br_iv_cv": 1, "br_iv_rmssd": 0, "br_burst_ms": 0, "br_amp": 4,
-                    "br_hf_ms2": 3, "br_hf_ratio": 1, "rsa_bpm": 2, "rsa_pct": 2, "hr_lag_s": 1, "hr_lag_r": 2}
+                    "br_hf_ms2": 3, "br_hf_ratio": 1, "rsa_bpm": 2, "rsa_pct": 2, "hr_lag_s": 1, "hr_lag_r": 2,
+                    "rsa_plv": 2, "rsa_plv_amp": 2, "rsa_plv_phase": 0}
 
 
 def _breathing_rows(breathing: Any) -> "list[MetricRow]":

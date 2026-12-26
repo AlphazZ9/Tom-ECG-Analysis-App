@@ -23,7 +23,7 @@ start of the trace the breaths were found on.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional, Sequence
+from typing import Any, Optional, Sequence
 
 import numpy as np
 import pandas as pd
@@ -208,12 +208,22 @@ class Coupling:
     hf_ms2: float = float("nan")      # RR power at the breathing rate (respiratory_hf)
     hf_ratio: float = float("nan")    # the same over that of the bands beside it
     hf_windows: int = 0               # the windows both are the median of
+    plv: float = float("nan")         # the cycles' agreement on one swing (0 by chance, 1 same every cycle)
+    plv_amp_bpm: float = float("nan")  # the swing that agrees, peak to trough (bpm)
+    plv_phase_pct: float = float("nan")  # where in the cycle the heart rate peaks (% of it)
+    plv_cycles: int = 0               # cycles the three above rest on
+    phase_bins: np.ndarray = field(default_factory=lambda: np.array([]))  # mean HR − cycle mean, PHASE_BINS bins
+    phase_sem: np.ndarray = field(default_factory=lambda: np.array([]))   # its standard error
+    phase_n: np.ndarray = field(default_factory=lambda: np.array([]))     # beats per bin
 
 
 COUPLING_METRICS: "list[tuple[str, str, str]]" = [
     # (the names say "breath": ecg.core.metric_families files them under Breathing)
     ("rsa_bpm", "HR swing per breath (RSA)", "bpm"),
     ("rsa_pct", "HR swing per breath (RSA, %)", "%"),
+    ("rsa_plv", "Breath–HR coupling", ""),
+    ("rsa_plv_amp", "HR swing coupled to the breath", "bpm"),
+    ("rsa_plv_phase", "HR peak in the breath cycle", "%"),
     ("hr_lag_s", "HR lag to breathing rate", "s"),
     ("hr_lag_r", "HR–breathing rate correlation", ""),
     ("br_hf_ms2", "HF power at the breathing rate", "ms²"),
@@ -229,6 +239,118 @@ HF_MIN_COVER = 0.80     # share of the window under kept breath intervals
 
 MAX_LAG_S = 30.0        # the lags searched, each way
 SLOW_WIN_S = 10.0       # the rates' running mean before the cross-correlation
+
+# ── the coupling score: does the heart rate swing the same way every breath ──
+PLV_MIN_BEATS = 4       # beats needed inside a cycle to measure its swing
+PLV_MIN_CYCLES = 8      # cycles needed for a score
+PLV_MAX_CYCLE_S = 8.0   # a longer cycle is a pause, not a breath cycle
+PLV_BEAT_DEV = 0.25     # a beat whose rate is this far off the cycle's median is left out
+PHASE_BINS = 12         # bins of the mean heart rate over the cycle (the figure)
+
+
+def _cycle_vectors(res: "resp.Breaths", review: "Sequence[dict]", t_h: np.ndarray,
+                   hr: np.ndarray, t_lo: float, t_hi: float
+                   ) -> "tuple[np.ndarray, list[np.ndarray], list[np.ndarray]]":
+    """(one complex number per breath cycle, the phases, the heart rates).
+
+    In each cycle (one breath to the next, both kept, inside *t_lo*..*t_hi*,
+    no excluded interval and no longer than PLV_MAX_CYCLE_S) a cosine of the
+    cycle's own phase is fitted to the beat-to-beat heart rate: the complex
+    number is that cosine's size (bpm, half the peak-to-trough swing) and the
+    phase at which the rate peaks. A beat whose rate is more than
+    PLV_BEAT_DEV off the cycle's median is left out (a missed or extra beat),
+    and a cycle with fewer than PLV_MIN_BEATS beats left is not measured."""
+    if res is None or res.n < 2 or len(t_h) < 4:
+        return np.array([]), [], []
+    _b_ok, i_ok, _n = resp.kept(res, review)
+    tp = res.t_peak
+    # Each rate is the one of the interval before its beat: it is placed at
+    # that interval's middle, or the phase found would be late by half a
+    # beat (a tenth of a breath cycle in a mouse).
+    t_h = t_h - 30.0 / hr
+    order = np.argsort(t_h, kind="stable")
+    t_h, hr = t_h[order], hr[order]
+    lo_i = np.searchsorted(t_h, tp[:-1], side="left")
+    hi_i = np.searchsorted(t_h, tp[1:], side="left")
+    vec: "list[complex]" = []
+    phases: "list[np.ndarray]" = []
+    rates: "list[np.ndarray]" = []
+    for i in range(res.n - 1):
+        a, b = float(tp[i]), float(tp[i + 1])
+        if not i_ok[i] or a < t_lo or b > t_hi or b - a > PLV_MAX_CYCLE_S or b <= a:
+            continue
+        x, y = t_h[lo_i[i]:hi_i[i]], hr[lo_i[i]:hi_i[i]]
+        if len(y) < PLV_MIN_BEATS:
+            continue
+        med = float(np.median(y))
+        ok = np.abs(y / med - 1.0) <= PLV_BEAT_DEV if med > 0 else np.ones(len(y), bool)
+        x, y = x[ok], y[ok]
+        if len(y) < PLV_MIN_BEATS:
+            continue
+        ph = 2.0 * np.pi * (x - a) / (b - a)
+        design = np.column_stack([np.ones(len(y)), np.cos(ph), np.sin(ph)])
+        try:
+            c0, c1, c2 = np.linalg.lstsq(design, y, rcond=None)[0]
+        except np.linalg.LinAlgError:       # pragma: no cover - degenerate cycle
+            continue
+        if not (np.isfinite(c1) and np.isfinite(c2)) or (c1 == 0.0 and c2 == 0.0):
+            continue
+        vec.append(complex(c1, c2))
+        phases.append(ph)
+        rates.append(y - c0)
+    return np.asarray(vec, dtype=complex), phases, rates
+
+
+def phase_locking(res: "Optional[resp.Breaths]", rpeaks: "Optional[np.ndarray]", fs: float,
+                  review: "Sequence[dict]" = (), t_lo: float = 0.0,
+                  t_hi: float = float("inf")) -> "dict[str, Any]":
+    """How alike the heart rate's swing is from one breath to the next.
+
+    Every cycle gives the size and the phase of its swing (_cycle_vectors);
+    the score is how much the phases agree, 1 when the heart rate peaks at
+    the same point of every cycle and 0 on average when they are unrelated
+    (the phase locking value, with its bias for few cycles taken off, so a
+    short segment is not scored higher than a long one). It needs no
+    shuffled control to say what chance looks like, but it says nothing
+    about *why* the two agree: the breathing is read on the ECG trace, so a
+    movement stirs both at once.
+
+    Also: the swing that agrees (``amp_bpm``, peak to trough), where in the
+    cycle the heart rate peaks (``phase_pct``, % of the cycle from its
+    breath), and the mean heart rate over the cycle in PHASE_BINS bins
+    (``bins``, ``sem``, ``n``: the figure of the Breathing tab).
+    nan / empty under PLV_MIN_CYCLES cycles."""
+    out: "dict[str, Any]" = {"plv": float("nan"), "amp_bpm": float("nan"),
+                             "phase_pct": float("nan"), "n_cycles": 0,
+                             "bins": np.array([]), "sem": np.array([]),
+                             "n": np.array([])}
+    t_h, hr = _hr_beats(rpeaks, fs)
+    vec, phases, rates = _cycle_vectors(res, review, t_h, hr, t_lo, t_hi)
+    n = len(vec)
+    out["n_cycles"] = n
+    if n < PLV_MIN_CYCLES:
+        return out
+    unit = vec / np.abs(vec)
+    mean_unit = complex(np.mean(unit))
+    r2 = float(abs(mean_unit) ** 2)
+    out["plv"] = float(np.clip((n * r2 - 1.0) / (n - 1.0), 0.0, 1.0))
+    out["amp_bpm"] = 2.0 * float(np.median(np.abs(vec)))
+    out["phase_pct"] = float(np.degrees(np.angle(mean_unit)) % 360.0) / 3.6
+    ph = np.concatenate(phases)
+    y = np.concatenate(rates)
+    edges = np.linspace(0.0, 2.0 * np.pi, PHASE_BINS + 1)
+    idx = np.clip(np.digitize(ph, edges) - 1, 0, PHASE_BINS - 1)
+    bins = np.full(PHASE_BINS, np.nan)
+    sem = np.full(PHASE_BINS, np.nan)
+    counts = np.zeros(PHASE_BINS, dtype=int)
+    for k in range(PHASE_BINS):
+        v = y[idx == k]
+        counts[k] = len(v)
+        if len(v):
+            bins[k] = float(np.mean(v))
+            sem[k] = float(np.std(v) / np.sqrt(len(v))) if len(v) > 1 else 0.0
+    out["bins"], out["sem"], out["n"] = bins, sem, counts
+    return out
 
 
 def coupling(res: "resp.Breaths", rpeaks: "Optional[np.ndarray]", fs: float,
@@ -299,7 +421,11 @@ def coupling(res: "resp.Breaths", rpeaks: "Optional[np.ndarray]", fs: float,
                 j = int(np.nanargmax(np.abs(cc)))
                 lag, r_best = float(lags[j] / GRID_HZ), float(cc[j])
     hf, ratio, n_win = respiratory_hf(res, rpeaks, fs, review, t_lo, t_hi, breaks, rr_bounds)
+    pl = phase_locking(res, rpeaks, fs, review, t_lo, t_hi)
     return Coupling(hf_ms2=hf, hf_ratio=ratio, hf_windows=n_win,
+                    plv=pl["plv"], plv_amp_bpm=pl["amp_bpm"],
+                    plv_phase_pct=pl["phase_pct"], plv_cycles=int(pl["n_cycles"]),
+                    phase_bins=pl["bins"], phase_sem=pl["sem"], phase_n=pl["n"],
                     rsa_bpm=float(np.median(swings)) if swings else nan,
                     rsa_pct=float(np.median(pct)) if pct else nan,
                     n_cycles=len(swings), lag_s=lag, lag_r=r_best,
@@ -309,7 +435,9 @@ def coupling(res: "resp.Breaths", rpeaks: "Optional[np.ndarray]", fs: float,
 def coupling_metrics(c: Coupling) -> "dict[str, float]":
     """COUPLING_METRICS' values of *c*."""
     return {"rsa_bpm": c.rsa_bpm, "rsa_pct": c.rsa_pct, "hr_lag_s": c.lag_s,
-            "hr_lag_r": c.lag_r, "br_hf_ms2": c.hf_ms2, "br_hf_ratio": c.hf_ratio}
+            "hr_lag_r": c.lag_r, "br_hf_ms2": c.hf_ms2, "br_hf_ratio": c.hf_ratio,
+            "rsa_plv": c.plv, "rsa_plv_amp": c.plv_amp_bpm,
+            "rsa_plv_phase": c.plv_phase_pct}
 
 
 def respiratory_hf(res: "Optional[resp.Breaths]", rpeaks: "Optional[np.ndarray]", fs: float,
