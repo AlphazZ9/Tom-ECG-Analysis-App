@@ -144,7 +144,9 @@ and *Intervals* are Morphology & Intervals, *Abnormal Events* is Events.
 - **Time Domain** — the full `nk.hrv_time()` metric set (SDNN, RMSSD, pNN6,
   SDANN, MedianNN, TINN, HTI...).
 - **Frequency** — Welch PSD with mouse-specific VLF/LF/HF bands (not the
-  human 0.04–0.15/0.15–0.4 Hz convention). One spectrum for everything: the
+  human 0.04–0.15/0.15–0.4 Hz convention). LF starts at 0.15 Hz by default
+  (0.4 Hz up to 6.5), or at 0.4 Hz (**LF band** selector: articles on mice use both); VLF ends where LF
+  starts and HF stays 1.5–5 Hz. One spectrum for everything: the
   valid RR intervals are resampled at 20 Hz (cubic spline on their true
   times) and Welch's method is applied (Hann window, 75 % overlap,
   ≈0.02 Hz resolution); the PSD plot draws exactly that spectrum, and
@@ -726,7 +728,7 @@ ambiguity-domain kernel): the valid RR intervals are spline-resampled at
 20 Hz, linearly detrended and turned into an analytic signal; the
 Wigner–Ville distribution (4096 lag bins) is filtered in the ambiguity
 domain by the kernel exp(−π (μ²)^λ), μ = (τ/τ₀)² + (ν/ν₀)², and summed
-over the LF / HF bins of the HRV band preset (mouse default LF 0.4–1.5 Hz,
+over the LF / HF bins of the HRV band preset (mouse default LF 0.15–1.5 Hz,
 HF 1.5–5 Hz; the paper's rat bands were 0.1–1 and 1–3.5 Hz). The kernel
 constants ν₀ = 0.03, τ₀ = 0.06, λ = 0.3 are the ones hard-coded in
 `compute_PWVD.m` — the toolbox's only set, with no per-species variant (the
@@ -739,8 +741,8 @@ RR gaps longer than 2 s split the series: each stretch between them is
 computed as its own series (its own spline, detrend and analytic signal —
 nothing is smoothed across a gap, whereas the reference code bridges
 everything) and the gaps are blank, as are stretches too short to compute
-(under 10 s with the mouse bands: two periods of the LF floor and the
-~12 s lag kernel). Shorter gaps are bridged by the spline; when they cover
+(under ~13 s with LF from 0.15 Hz, two periods of the LF floor; 10 s from
+0.4 Hz, for the ~12 s lag kernel). Shorter gaps are bridged by the spline; when they cover
 more than 5 % of the time the LF / HF computation is refused. Long
 recordings are processed in overlapping chunks (120 s cores, 60 s
 margins) to bound memory; against a single pass, 30 s post / pre ratios

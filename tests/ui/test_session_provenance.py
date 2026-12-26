@@ -188,3 +188,16 @@ def test_a_trace_turned_over_since_the_session_is_said(monkeypatch, invert, now,
     assert bundle["signal_inverted"] is now
     assert any("Invert signal" in n for n in bundle["legacy_notes"]) is noted
     assert bundle["trace_turned_over"] is noted
+
+
+def test_the_lf_band_survives_a_round_trip(monkeypatch):
+    app = _app_with_results()
+    app.analysis.freq_band_preset = "LF 0.4–1.5 Hz"
+    state = SessionController(app).collect_session_state()
+    bundle, _ = _restore(monkeypatch, app, state)
+    assert bundle["freq_band_preset"] == "LF 0.4–1.5 Hz"
+    app.analysis.freq_band_preset = "LF 0.15–1.5 Hz (default)"
+    SessionController(app)._restore_freq_band(bundle["freq_band_preset"])
+    assert app.analysis.freq_band_preset == "LF 0.4–1.5 Hz"
+    SessionController(app)._restore_freq_band(None)              # an older session: stays
+    assert app.analysis.freq_band_preset == "LF 0.4–1.5 Hz"

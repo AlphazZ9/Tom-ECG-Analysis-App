@@ -78,7 +78,7 @@ power are a property of the method, not an error.
 Parameters for mice
 ───────────────────
 The paper used Frr = 20 Hz and rat bands LF 0.1–1 Hz / HF 1–3.5 Hz. The
-defaults here are 20 Hz and the app's mouse bands (MouseECG.LF / HF, 0.4–1.5
+defaults here are 20 Hz and the app's mouse bands (MouseECG.LF / HF, 0.15–1.5
 and 1.5–5 Hz); pass ``analysis_controller.get_freq_bands()`` to follow the
 UI preset. The kernel constants v0 = 0.03, tau0 = 0.06, lambda = 0.3 are
 the ones hard-coded in compute_PWVD.m -- the toolbox's only set, with no
@@ -362,8 +362,8 @@ def _min_segment_s(lf_lo: float) -> float:
     """Shortest stretch of valid RR (s) the SPWVD is computed on: two
     periods of the lowest LF frequency, and at least ``SPWVD_MIN_SEGMENT_S``
     (10 s: at 20 Hz the lag kernel spans ~12 s, so a shorter stretch cannot
-    fill it). 5 s -> 10 s with the mouse LF floor 0.4 Hz, 20 s with the rat
-    0.1 Hz."""
+    fill it). ~13 s with the mouse LF floor 0.15 Hz, 10 s with 0.4 Hz, 20 s
+    with the rat 0.1 Hz."""
     two_periods = 2.0 / lf_lo if lf_lo > 0 else 0.0
     return max(SPWVD_MIN_SEGMENT_S, two_periods)
 

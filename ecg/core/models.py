@@ -122,14 +122,17 @@ class MouseECG:
     BEAT_HALF_WIN_S: float = 0.10    # seconds  (±100 ms)
 
     # ── HRV frequency bands (mouse) ─────────────────────────
-    # LF from 0.4 Hz is the user's choice. Articles that cite Thireau et al.
-    # 2008 (Exp Physiol 93(1):83-94) use LF 0.15-1.5 and HF 1.5-5 Hz, and one
-    # (doi:10.3389/fphys.2012.00456) notes that others use 0.4-1.5 Hz for LF.
+    # LF from 0.15 Hz is the user's choice (from 0.4 Hz up to 6.5; both are
+    # offered, see FREQ_BAND_PRESETS). Behar et al. 2018 (PMC6083004) find the
+    # VLF / LF limit at 0.152 Hz in conscious mice, with LF centred on 0.34 Hz.
     # Baudrie et al. 2007 (Am J Physiol Regul Integr Comp Physiol
     # 292:R904-R912): 0.15-0.6 Hz (blood pressure) and 2.5-5 Hz (RR).
+    # Articles that cite Thireau et al. 2008 (Exp Physiol 93(1):83-94) use LF
+    # 0.15-1.5 and HF 1.5-5 Hz, and one (doi:10.3389/fphys.2012.00456) notes
+    # that others use 0.4-1.5 Hz for LF.
     # Mouse respiratory rate ≈ 2–4 Hz → HF band extends to 5 Hz
-    VLF: tuple = (0.00, 0.40)    # Hz
-    LF:  tuple = (0.40, 1.50)    # Hz
+    VLF: tuple = (0.00, 0.15)    # Hz
+    LF:  tuple = (0.15, 1.50)    # Hz
     HF:  tuple = (1.50, 5.00)    # Hz
     PSD_XLIM:        float = 5.0   # Hz  — x-axis limit for PSD plot
     PSD_INTERP_FS:   float = 20.0  # Hz  — fixed interpolation rate (Nyquist >> 5 Hz)
@@ -157,16 +160,20 @@ class MouseECG:
     # little VLF smoothing; a long one fabricates a ramp that swamps LF/HF.
     # Spectral HRV is therefore WITHHELD (not computed) when either the
     # longest run of consecutive excluded intervals exceeds
-    # SPECTRAL_MAX_GAP_S -- 2 s is ~1 cycle of the 0.4 Hz LF floor and
+    # SPECTRAL_MAX_GAP_S -- 2 s is ~1 cycle at 0.4 Hz and
     # ~16 mouse beats -- or excluded time exceeds this fraction of the
     # analysed span.
     SPECTRAL_MAX_GAP_S:         float = 2.0    # s
     SPECTRAL_MAX_EXCLUDED_FRAC: float = 0.05   # 5 % of the analysed span
 
     FREQ_BAND_PRESETS: "list[tuple[str, tuple[float, float], tuple[float, float], tuple[float, float]]]" = [
-        ("Mouse (default)", (0.00, 0.40), (0.40, 1.50), (1.50, 5.00)),
+        ("LF 0.15–1.5 Hz (default)", (0.00, 0.15), (0.15, 1.50), (1.50, 5.00)),
+        ("LF 0.4–1.5 Hz", (0.00, 0.40), (0.40, 1.50), (1.50, 5.00)),
         ("Mouse LF/HF custom", (0.00, 0.40), (0.40, 2.00), (2.00, 5.00)),
     ]
+    # The presets offered on the Rhythm & HRV page: where LF starts (articles
+    # use both, see LF above); HF does not move.
+    FREQ_BAND_CHOICES: "tuple[str, ...]" = ("LF 0.15–1.5 Hz (default)", "LF 0.4–1.5 Hz")
 
     # ── ECG interval reference ranges (adult mouse, ms) ─────
     # Normal ranges: typical values in healthy adult mice

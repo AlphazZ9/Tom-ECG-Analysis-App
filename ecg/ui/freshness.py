@@ -303,6 +303,30 @@ class FreshnessService:
         return (ModuleFreshness(OUT_OF_DATE, tuple(reasons)) if reasons
                 else ModuleFreshness(UP_TO_DATE))
 
+    def _bands_moved(self, lf: Any, hf: Any) -> "list[str]":
+        """The reason when a result's LF / HF bands are not the preset's now;
+        none for a result that recorded no bands."""
+        try:
+            used = [tuple(float(x) for x in b) for b in (lf, hf)]
+        except (TypeError, ValueError):
+            return []
+        now = [tuple(float(x) for x in b) for b in self.app.analysis_ctrl.get_freq_bands()[1:]]
+        if used == now:
+            return []
+        return [f"LF band changed (computed with {used[0][0]:g}–{used[0][1]:g} Hz, "
+                f"now {now[0][0]:g}–{now[0][1]:g} Hz)"]
+
+    def _windowed_bands_moved(self, view: str, df: Any) -> "list[str]":
+        shown = (self.app.analysis.windowed_view or {}).get(view) or {}
+        bands = shown.get("bands")
+        if bands:
+            return self._bands_moved(*bands[1:3])
+        # A view saved before its bands were kept: LF was from 0.4 Hz then.
+        if "bands" not in shown and df is not None and any(
+                c in df and df[c].notna().any() for c in ("LF_nu", "HF_nu", "LF_HF")):
+            return self._bands_moved((0.4, 1.5), (1.5, 5.0))
+        return []
+
     # ── per module ───────────────────────────────────────────────────────
 
     def status(self, module: str) -> ModuleFreshness:
@@ -317,6 +341,9 @@ class FreshnessService:
     def _status_frequency(self) -> ModuleFreshness:
         r = self.app.analysis.results or {}
         extra = ["older version's spectrum: re-run Frequency HRV"] if hrv_freq_is_legacy(r) else []
+        bands = (getattr(r.get("hrv_freq"), "attrs", None) or {}).get("bands")
+        if bands:
+            extra += self._bands_moved(*bands[1:3])
         return self._from_basis("frequency", _frame_computed(r.get("hrv_freq")), extra)
 
     def _status_nonlinear(self) -> ModuleFreshness:
@@ -346,11 +373,13 @@ class FreshnessService:
 
     def _status_epochs(self) -> ModuleFreshness:
         df = self.app.analysis.epoch_df
-        return self._from_basis("epochs", df is not None and not df.empty)
+        return self._from_basis("epochs", df is not None and not df.empty,
+                                self._windowed_bands_moved("epochs", df))
 
     def _status_rolling(self) -> ModuleFreshness:
         df = self.app.analysis.rolling_hrv_df
-        return self._from_basis("rolling", df is not None and not df.empty)
+        return self._from_basis("rolling", df is not None and not df.empty,
+                                self._windowed_bands_moved("rolling", df))
 
     def _status_autonomic(self) -> ModuleFreshness:
         a = self.app.analysis
@@ -360,8 +389,10 @@ class FreshnessService:
                 return ModuleFreshness(OUT_OF_DATE, (str(note).strip(),))
             return self._from_basis("autonomic", False)
         # Those existing reasons already cover the analysis window.
+        sp = (a.autonomic_spwvd or {}).get("params") or {}
         return self._from_basis("autonomic", True,
-                                self.app.analysis_ctrl.autonomic_stale_reasons(),
+                                self.app.analysis_ctrl.autonomic_stale_reasons()
+                                + self._bands_moved(sp.get("lf_band"), sp.get("hf_band")),
                                 ignore=("window",))
 
     def _status_event_locked(self) -> ModuleFreshness:

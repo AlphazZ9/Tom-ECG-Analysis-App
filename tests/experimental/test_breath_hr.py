@@ -187,6 +187,7 @@ def test_where_the_breathing_is_said_only_out_of_hf():
     from ecg.core.analysis import breathing_band_text
     assert "in the LF band" in breathing_band_text(43.0)
     assert breathing_band_text(150.0) == "" == breathing_band_text(float("nan"))
-    assert "below the LF band" in breathing_band_text(21.0)
+    assert "below the LF band" in breathing_band_text(8.0)
+    assert "in the LF band" in breathing_band_text(21.0)          # 0.35 Hz: LF from 0.15 Hz
     assert breathing_band_text(100.0) == ""
     assert "in the LF band" in breathing_band_text(100.0, ((0, .4), (.4, 2.), (2., 5.)))

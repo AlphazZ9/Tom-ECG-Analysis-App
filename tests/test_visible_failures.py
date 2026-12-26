@@ -49,7 +49,7 @@ def test_unreadable_band_preset_falls_back_to_the_default_bands_and_says_so(capl
     ctrl.app = app
     with caplog.at_level(logging.WARNING, logger="ecg"):
         bands = ctrl.get_freq_bands()
-    assert bands == ((0.0, 0.4), (0.4, 1.5), (1.5, 5.0))
+    assert bands == ((0.0, 0.15), (0.15, 1.5), (1.5, 5.0))
     assert status and "default" in status[0]
     assert "Frequency band preset not read" in caplog.text
 

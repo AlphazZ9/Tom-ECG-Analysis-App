@@ -275,6 +275,9 @@ class AnalysisState:
     # the Morphology & Intervals control's value, kept here for the same
     # reason. 1 = per beat. What a frame was measured with is in its attrs.
     ensemble_beats: int = ENSEMBLE_BEATS_DEFAULT
+    # Band preset (MouseECG.FREQ_BAND_PRESETS) of the next frequency HRV: the
+    # Rhythm & HRV selector's value. What a spectrum used is in its attrs.
+    freq_band_preset: str = MouseECG.FREQ_BAND_CHOICES[0]
     # What each module's result was computed from (ecg.ui.freshness):
     # module -> {peaks, removed, window, rr}, captured at job start. Derived
     # again on a session restore, not saved. Empty = nothing computed yet.

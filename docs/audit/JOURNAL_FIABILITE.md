@@ -410,3 +410,25 @@ réouverture d'une session. Aucune valeur ne change quand rien n'échoue.
 
 Si le registre (liste des enregistrements récents, notes) était verrouillé plus de 5 s, l'écriture était perdue avec une
 simple ligne de log. L'app le dit maintenant, et la fenêtre des notes reste ouverte. Aucun calcul touché.
+
+## Bande LF : dès 0,15 Hz par défaut, 0,4 Hz au choix (2026-12-26)
+
+Choix de Tom : un sélecteur dans Rhythm & HRV (2026-12-24), puis 0,15 Hz par défaut (2026-12-26).
+Raisons : la limite VLF / LF mesurée chez la souris éveillée est 0,152 Hz, avec un pic LF moyen à 0,34 Hz (Behar et al.
+2018, PMC6083004) ; Baudrie et al. 2007 font aussi commencer la zone LF à 0,15 Hz (pression artérielle, souris éveillées).
+**LF, LFn, HFn, LF/HF et VLF changent.** HF, FC, SDNN et RMSSD ne changent pas.
+Sur les 14 enregistrements (10 premières minutes, Auto) : HF identique, LF/HF plus haut de 2 % (DMX) à 57 % (Data 2).
+Exemples (0,4 → 0,15 Hz) : 208 0,57 → 0,88 ; NA 1,55 → 1,94 ; 2347F 0,41 → 0,46.
+Une ancienne session garde ses valeurs, signalées « out of date » jusqu'au recalcul ou au choix de 0,4 Hz.
+Reste vrai avec les deux bandes : sous isoflurane, la respiration tombe souvent dans LF, donc LF/HF n'y mesure pas
+l'équilibre sympathique / vagal.
+
+Référence synthétique (`tools.reliability_benchmark --compare`) : seules `lf_ms2` et `lf_hf` bougent.
+
+| Cas | LF (ms²) avant → après | LF/HF avant → après |
+| --- | --- | --- |
+| exact | 4,265 → 5,130 | 0,348 → 0,418 |
+| missed_1% | 4,915 → 6,090 | 0,408 → 0,506 |
+| extra_0.5% | 7,102 → 8,574 | 0,411 → 0,496 |
+| variable | 38,519 → 46,350 | 0,327 → 0,393 |
+| low_rmssd_2000Hz | 0,070 → 0,083 | 0,447 → 0,534 |
