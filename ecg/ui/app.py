@@ -135,13 +135,25 @@ class ECGApp(
         self.protocol("WM_DELETE_WINDOW", self._on_close_request)
         if sys.platform == "darwin":
             try:
-                self.createcommand("::tk::mac::Quit", self._on_close_request)
+                self.createcommand("::tk::mac::Quit", self._on_mac_quit)
             except tk.TclError:
                 log.debug("macOS Quit command not set", exc_info=True)
 
+    def _on_mac_quit(self) -> None:
+        """⌘Q, Quit in the Dock or the menu. Asked from the event loop, not
+        from here: macOS is still handling the quit, and an error raised in
+        this command ends mainloop(), so the app closed without saving."""
+        self.after(10, self._on_close_request)
+
     def _on_close_request(self) -> None:
         from ecg.ui import unsaved
-        unsaved.leave(self, "closing the app", self.destroy)
+        if getattr(self, "_close_asked", False):
+            return                      # the question is already on screen
+        self._close_asked = True
+        try:
+            unsaved.leave(self, "closing the app", self.destroy)
+        finally:
+            self._close_asked = False
 
     # ─── Startup helpers ──────────────────────────────────────
 

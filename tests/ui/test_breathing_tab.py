@@ -4,6 +4,7 @@ it gives Compare segments (on the current peaks only)."""
 from __future__ import annotations
 
 import csv
+import gc
 import time
 import tkinter as tk
 from types import SimpleNamespace
@@ -33,6 +34,10 @@ class _Tabs:
 
 @pytest.fixture
 def root():
+    # The variables and images of earlier tests' windows, freed here: freed
+    # by the garbage collector in the thread that looks for the breaths, each
+    # waits 1 s for a main loop that no test runs, and _wait gave up.
+    gc.collect()
     try:
         r = ctk.CTk()
     except tk.TclError:

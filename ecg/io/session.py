@@ -58,10 +58,103 @@ def _file_fingerprint(filepath: str) -> str:
     """
     try:
         st  = os.stat(filepath)
-        key = f"{filepath}|{st.st_size}|{st.st_mtime}"
-        return hashlib.sha256(key.encode()).hexdigest()[:16]
+        return _fingerprint_of(filepath, st.st_size, st.st_mtime)
     except OSError:
         return hashlib.sha256(filepath.encode()).hexdigest()[:16]
+
+
+def _fingerprint_of(filepath: str, size: int, mtime: float) -> str:
+    """The fingerprint of a file of this size and time at this path."""
+    return hashlib.sha256(f"{filepath}|{size}|{mtime}".encode()).hexdigest()[:16]
+
+
+_SIGNATURE_BLOCK = 1 << 20          # bytes read at the start, middle and end
+
+
+def _content_signature(filepath: str) -> str:
+    """SHA-256[:32] of the file's size and of 1 MiB at its start, middle and
+    end: says that two files are the same recording wherever they are and
+    whatever their dates, without reading hundreds of MB. "" if unreadable."""
+    try:
+        size = os.stat(filepath).st_size
+        h = hashlib.sha256(str(size).encode())
+        with open(filepath, "rb") as fh:
+            for start in (0, size // 2, max(0, size - _SIGNATURE_BLOCK)):
+                fh.seek(start)
+                h.update(fh.read(_SIGNATURE_BLOCK))
+        return h.hexdigest()[:32]
+    except OSError:
+        return ""
+
+
+def _recording_identity(filepath: str) -> dict:
+    """What a session file says of its recording, to find it again once the
+    recording is moved or renamed (find_moved_session)."""
+    try:
+        size = os.stat(filepath).st_size
+    except OSError:
+        size = -1
+    return {"path": filepath, "size": size, "content": _content_signature(filepath)}
+
+
+_HEAD_CHARS = 16_384
+
+
+def _read_head(sp: Path) -> dict:
+    """The payload of session file *sp* without its state (tens of MB),
+    which save_session() writes last. {} when it cannot be read so."""
+    try:
+        with open(sp, "r", encoding="utf-8") as fh:
+            text = fh.read(_HEAD_CHARS)
+        head, found, _ = text.partition('\n  "state":')
+        d = json.loads(head.rstrip().rstrip(",") + "}") if found else {}
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def find_moved_session(filepath: str) -> "Optional[tuple[Path, str]]":
+    """(session file, path the recording had) of the latest session saved for
+    this same recording under another path, or None.
+
+    A session file is named after its recording's path, size and time, so
+    moving or renaming the recording (or its folder) left it unfound. Only a
+    proven match counts, never the name alone:
+
+    - sessions that hold the recording's identity: same size and content;
+    - older ones: the registry knows the path they were saved for, and that
+      path with THIS file's size and time gives their fingerprint.
+    """
+    try:
+        st = os.stat(filepath)
+    except OSError:
+        return None
+    found: "list[tuple[str, Path, str]]" = []          # saved at, file, old path
+
+    content: "Optional[str]" = None
+    for sp in SESSION_DIR.glob("*" + SESSION_SUFFIX):
+        head = _read_head(sp)
+        rec = head.get("recording")
+        if not isinstance(rec, dict) or rec.get("size") != st.st_size:
+            continue
+        if content is None:
+            content = _content_signature(filepath)
+        if content and rec.get("content") == content and rec.get("path") != filepath:
+            found.append((str(head.get("saved_at") or ""), sp, str(rec.get("path") or "")))
+
+    from ecg.io import db
+    for row in db.saved_sessions():
+        old = row["filepath"]
+        if old == filepath or row["fingerprint"] != _fingerprint_of(old, st.st_size, st.st_mtime):
+            continue
+        sp = Path(row["session_path"])
+        if sp.is_file():
+            found.append((row["saved_at"], sp, old))
+
+    if not found:
+        return None
+    _, sp, old = max(found, key=lambda f: f[0])
+    return sp, old
 
 
 def _session_path(filepath: str) -> Path:
@@ -111,7 +204,8 @@ def save_session(filepath: str, state: dict) -> Path:
         "version":     SESSION_VERSION,
         "fingerprint": _file_fingerprint(filepath),
         "saved_at":    datetime.now().isoformat(),
-        "state":       state,
+        "recording":   _recording_identity(filepath),
+        "state":       state,               # last: _read_head stops before it
     }
     tmp_path = out_path.with_suffix(out_path.suffix + ".tmp")
     with open(tmp_path, "w", encoding="utf-8") as fh:
@@ -153,6 +247,10 @@ def set_project_in_session_file(path: "str | Path", old: str, new: str) -> bool:
 def load_session(filepath: str) -> "Optional[dict]":
     """Load a previously-saved session for *filepath*, or return None.
 
+    A recording moved or renamed since gets the session saved under its old
+    path (find_moved_session), that path in the state's "moved_from"; the
+    next save writes one for the new path.
+
     Returns None (silently) if:
     • no cache file exists
     • the cache is for a different file (fingerprint mismatch)
@@ -164,7 +262,8 @@ def load_session(filepath: str) -> "Optional[dict]":
     """
     sp = _session_path(filepath)
     if not sp.exists():
-        return None
+        moved = find_moved_session(filepath)
+        return _load_moved(*moved) if moved is not None else None
 
     # ── Try JSON (v5+) ──────────────────────────────────────────────────
     try:
@@ -195,6 +294,25 @@ def load_session(filepath: str) -> "Optional[dict]":
         log.warning("load_session: failed to read %s: %s", sp, exc)
         return None
 
+
+def _load_moved(sp: Path, old_path: str) -> "Optional[dict]":
+    """The state of session file *sp*, saved when the recording was at
+    *old_path*. Only read: the file stays as it is, for the recording may
+    still be there too (a copy)."""
+    try:
+        with open(sp, "r", encoding="utf-8") as fh:
+            payload = json.load(fh, object_hook=_session_decode_hook)
+        if payload.get("version") not in (SESSION_VERSION, 5):
+            return None
+        state = payload["state"]
+        state["moved_from"] = old_path
+    except Exception as exc:
+        log.warning("load_session: failed to read %s: %s", sp, exc)
+        return None
+    log.info("Session loaded ← %s  (recording moved or renamed since)", sp)
+    return state
+
+
 def session_exists(filepath: str) -> bool:
     """Cheap existence check for callers that only need a yes/no (e.g. a UI
     status label), equivalent to ``load_session(filepath) is not None`` but
@@ -208,7 +326,7 @@ def session_exists(filepath: str) -> bool:
     only matters to callers that are about to actually use the loaded
     state, not ones just deciding what a status label should say.
     """
-    return _session_path(filepath).exists()
+    return _session_path(filepath).exists() or find_moved_session(filepath) is not None
 
 
 def load_rr_series(filepath: str) -> "Optional[np.ndarray]":
@@ -234,13 +352,21 @@ def load_rr_series(filepath: str) -> "Optional[np.ndarray]":
 
 
 def delete_session(filepath: str) -> bool:
-    """Delete any cached session for *filepath*.  Returns True if deleted."""
+    """Delete any cached session for *filepath*.  Returns True if deleted.
+
+    Those saved before the recording was moved go too, else they would come
+    back at the next opening; not those of a copy still at its place."""
+    deleted = False
     sp = _session_path(filepath)
     if sp.exists():
         sp.unlink()
         log.info("Session deleted: %s", sp)
-        return True
-    return False
+        deleted = True
+    while (moved := find_moved_session(filepath)) is not None and not os.path.exists(moved[1]):
+        moved[0].unlink()
+        log.info("Session deleted: %s", moved[0])
+        deleted = True
+    return deleted
 
 
 
@@ -249,4 +375,3 @@ def delete_session(filepath: str) -> bool:
 # ════════════════════════════════════════════════════════════
 #  THEME DIALOG
 # ════════════════════════════════════════════════════════════
-

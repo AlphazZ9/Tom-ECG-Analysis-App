@@ -268,11 +268,13 @@ class SessionController:
 
             saved_at = state.get("saved_at", "unknown time")
             n_beats  = state.get("n_beats", "?")
+            moved    = state.get("moved_from")
+            was_at   = f"  Saved when the file was at:\n  {moved}\n" if moved else ""
             answer   = messagebox.askyesno(
                 "Session found",
                 f"A saved analysis was found for this file:\n\n"
                 f"  Saved:  {saved_at}\n"
-                f"  Beats:  {n_beats}\n\n"
+                f"  Beats:  {n_beats}\n{was_at}\n"
                 f"Restore it?  (No = load raw signal — click Detect Peaks to re-run)",
                 parent=self.app,
             )
