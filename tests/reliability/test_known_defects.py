@@ -3,7 +3,7 @@ that is wanted. They are expected failures: strict, so a correction makes
 its test pass, which fails the suite until the marker is removed with it.
 
 The names C1…, I1… and M1… are those of the audit report. Order of the
-corrections agreed on: C1, C3, C2, C4, C5, C6. Corrected: C1 (tests/ui/test_sampling_rate.py), C2, C3, C6, I1, I2.
+corrections agreed on: C1, C3, C2, C4, C5, C6. Corrected: C1 (tests/ui/test_sampling_rate.py), C2, C3, C6, I1, I2, I5.
 C5 stays a defect on purpose: the user chose to keep the detection of SG and Envelope (2026-12-24).
 """
 from __future__ import annotations
@@ -119,7 +119,6 @@ def test_i3_correction_leaves_a_clean_series_alone():
     assert len(correct_rr_artifacts(p, 2000.0, rr_max_ms=float("inf"))[0]) == len(p)
 
 
-@defect("I5", "a locked registry loses the row without a word")
 def test_i5_a_registry_write_that_fails_says_so(tmp_path, monkeypatch):
     from ecg.io import db
     monkeypatch.setattr(db, "_DB_PATH", tmp_path / "r.db")

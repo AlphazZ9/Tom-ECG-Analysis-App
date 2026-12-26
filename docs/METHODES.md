@@ -134,7 +134,9 @@ est devenu Sliding, *Beat Template* et *Intervals* sont Morphology & Intervals,
 - **Domaine temporel** — l'ensemble complet des métriques `nk.hrv_time()`
   (SDNN, RMSSD, pNN6, SDANN, MedianNN, TINN, HTI...).
 - **Fréquentiel** — PSD de Welch avec bandes VRC VLF/LF/HF spécifiques à la
-  souris (pas la convention humaine 0,04–0,15/0,15–0,4 Hz). Un seul spectre
+  souris (pas la convention humaine 0,04–0,15/0,15–0,4 Hz). LF commence à
+  0,15 Hz par défaut (0,4 Hz jusqu'à la 6.5), ou à 0,4 Hz (sélecteur **LF band** :
+  les articles chez la souris utilisent les deux) ; HF reste à 1,5–5 Hz. Un seul spectre
   pour tout : les intervalles RR valides sont rééchantillonnés à 20 Hz
   (spline cubique sur leurs vrais instants) puis la méthode de Welch est
   appliquée (fenêtre de Hann, recouvrement 75 %, résolution ≈ 0,02 Hz) ; le
@@ -799,7 +801,7 @@ RR valides sont rééchantillonnés par spline à 20 Hz, sans tendance linéaire
 puis transformés en signal analytique ; la distribution de Wigner–Ville
 (4096 retards) est filtrée dans le domaine d'ambiguïté par le noyau
 exp(−π (μ²)^λ), μ = (τ/τ₀)² + (ν/ν₀)², et sommée sur les bandes LF / HF du
-préréglage VRC (souris par défaut LF 0,4–1,5 Hz, HF 1,5–5 Hz ; l'article
+préréglage VRC (souris par défaut LF 0,15–1,5 Hz, HF 1,5–5 Hz ; l'article
 utilisait chez le rat 0,1–1 et 1–3,5 Hz). Les constantes du noyau ν₀ = 0,03,
 τ₀ = 0,06, λ = 0,3 sont celles codées en dur dans `compute_PWVD.m` — le
 seul jeu de la boîte à outils, sans variante par espèce (les valeurs par
@@ -812,9 +814,9 @@ Les lacunes RR de plus de 2 s scindent la série : chaque portion entre
 elles est calculée comme une série à part (sa propre spline, sa tendance et
 son signal analytique — rien n'est lissé à travers une lacune, alors que le
 code de référence interpole tout) et les lacunes sont vides, de même que
-les portions trop courtes pour être calculées (moins de 10 s avec les
-bandes souris : deux périodes de la borne basse LF et le noyau de retard
-de ~12 s). Les lacunes plus courtes sont interpolées par la spline ; si
+les portions trop courtes pour être calculées (moins de ~13 s
+avec LF dès 0,15 Hz, deux périodes de la borne basse LF ; 10 s dès 0,4 Hz,
+pour le noyau de retard de ~12 s). Les lacunes plus courtes sont interpolées par la spline ; si
 elles couvrent plus de 5 % du temps, le calcul LF / HF est refusé. Les
 longs enregistrements sont traités par blocs chevauchants (cœurs de 120 s,
 marges de 60 s) pour borner la mémoire ; par rapport à un calcul en une

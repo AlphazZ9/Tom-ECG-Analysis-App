@@ -2042,8 +2042,8 @@ def analyse_hrv_freq(
     NeuroKit2's default bands (LF: 0.04–0.15 Hz, HF: 0.15–0.4 Hz) are tuned
     for humans.  Mouse HRV uses completely different ranges (see MouseECG.LF
     for the articles, which do not all start LF at the same frequency):
-        VLF : 0.000 – 0.400 Hz
-        LF  : 0.400 – 1.500 Hz   (baroreflex / sympathovagal oscillations)
+        VLF : 0.000 – 0.150 Hz
+        LF  : 0.150 – 1.500 Hz   (baroreflex / sympathovagal oscillations)
         HF  : 1.500 – 5.000 Hz   (respiratory sinus arrhythmia, breathing at 2–4 Hz)
     *bands* = (vlf, lf, hf) overrides them (the band preset).
 
@@ -2058,7 +2058,7 @@ def analyse_hrv_freq(
     and differed from the plotted spectrum.)
 
     The minimum recommended recording length for stable spectral estimates is:
-        ≥ 5 × (1 / VLF_lo) ≈ impossible → use ≥ 5 / LF_lo ≈ 12.5 s (≥ ~100 beats)
+        ≥ 5 × (1 / VLF_lo) ≈ impossible → use ≥ 5 / LF_lo ≈ 35 s (≥ ~200 beats)
 
     RR intervals outside [rr_min_ms, rr_max_ms] and intervals spanning a
     removed beat (*breaks*) are excluded (see rr_interval_series); the
@@ -3915,8 +3915,8 @@ def compute_segment_stats(
     t_lo:    float,
     t_hi:    float,
     label:   str = "Segment",
-    lf_band: "tuple[float, float]" = (0.40, 1.50),
-    hf_band: "tuple[float, float]" = (1.50, 5.00),
+    lf_band: "tuple[float, float]" = MouseECG.LF,
+    hf_band: "tuple[float, float]" = MouseECG.HF,
     rr_min_ms: float = MouseECG.RR_MIN_MS,
     rr_max_ms: float = MouseECG.RR_MAX_MS,
     breaks:    "Optional[np.ndarray]" = None,

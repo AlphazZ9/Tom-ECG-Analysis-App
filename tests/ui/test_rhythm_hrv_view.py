@@ -186,7 +186,7 @@ def test_every_curated_row_has_a_unit_or_a_basis(recording):
     assert rows["hrv_freq.HRV_LF"].unit == "ms²"
     assert rows["hrv_freq.HRV_LFn"].unit == "n.u."
     assert rows["hrv_time.HRV_RMSSD"].basis.endswith("successive valid RR pairs")
-    assert rows["hrv_freq.HRV_LF"].basis.startswith("Welch, 0.4–1.5 Hz")
+    assert rows["hrv_freq.HRV_LF"].basis.startswith("Welch, 0.15–1.5 Hz")
     assert "valid RR intervals" in rows["hrv_nonlin.HRV_SampEn"].basis
 
 

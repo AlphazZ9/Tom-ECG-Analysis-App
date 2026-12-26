@@ -624,3 +624,47 @@ def test_results_of_a_trace_turned_over_since_are_out_of_date(app):
                                     "epochs", "rolling")} == {OUT_OF_DATE}
     app.freshness.stamp_restored(app.freshness.saved_basis())
     assert _states(app)["core"] == OUT_OF_DATE
+
+
+def test_another_lf_band_makes_the_frequency_results_out_of_date(app):
+    app.cb_freq_band = None
+    _compute_all(app)
+    before = app.analysis.results["hrv_freq"]
+    lf, hf = before["HRV_LF"].iloc[0], before["HRV_HF"].iloc[0]
+    app.analysis_ctrl.on_freq_band_change("LF 0.4–1.5 Hz")
+    assert app.analysis_ctrl.get_freq_bands()[1] == (0.4, 1.5)
+    assert app.analysis.results["hrv_freq"] is before            # nothing recomputed by itself
+    st = app.freshness.status("frequency")
+    assert st.state == OUT_OF_DATE and "0.15–1.5" in st.reasons[0]
+    assert _states(app)["core"] == _states(app)["nonlinear"] == UP_TO_DATE
+
+    app.analysis_ctrl.run_freq()
+    now = app.analysis.results["hrv_freq"]
+    assert app.freshness.status("frequency").state == UP_TO_DATE
+    assert now.attrs["bands"] == [[0.0, 0.4], [0.4, 1.5], [1.5, 5.0]]
+    assert now["HRV_LF"].iloc[0] <= lf and now["HRV_HF"].iloc[0] == hf
+
+
+def test_a_window_view_keeps_the_bands_it_used(app):
+    app.cb_freq_band = None
+    _compute_all(app)
+    app.analysis.windowed_view["epochs"]["bands"] = [[0.0, 0.15], [0.15, 1.5], [1.5, 5.0]]
+    app.analysis.windowed_view["rolling"]["bands"] = None        # no LF / HF column
+    app.analysis_ctrl.on_freq_band_change("LF 0.4–1.5 Hz")
+    assert _states(app)["epochs"] == OUT_OF_DATE
+    assert _states(app)["rolling"] == UP_TO_DATE
+
+
+def test_a_window_view_saved_before_the_bands_were_kept_used_lf_from_04(app):
+    app.cb_freq_band = None
+    _compute_all(app)
+    epochs, rolling = app.analysis.epoch_df, app.analysis.rolling_hrv_df
+    for col in ("LF_nu", "HF_nu", "LF_HF"):
+        epochs[col], rolling[col] = 1.0, np.nan                  # LF / HF in epochs only
+    for view in ("epochs", "rolling"):
+        app.analysis.windowed_view.setdefault(view, {}).pop("bands", None)
+    assert _states(app)["epochs"] == OUT_OF_DATE
+    assert "0.4–1.5" in app.freshness.status("epochs").reasons[0]
+    assert _states(app)["rolling"] == UP_TO_DATE
+    app.analysis_ctrl.on_freq_band_change("LF 0.4–1.5 Hz")
+    assert _states(app)["epochs"] == UP_TO_DATE

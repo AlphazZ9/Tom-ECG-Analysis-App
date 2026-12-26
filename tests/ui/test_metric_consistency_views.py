@@ -109,7 +109,9 @@ def test_psd_panel_draws_the_spectrum_behind_the_numbers():
     peaks = rpeaks_from_rr(list(_modulated_rr(1500)), FS)
     core = analysis.analyse_core(np.zeros(int(peaks[-1]) + 10), peaks, FS)
     core["hrv_freq"] = analysis.analyse_hrv_freq(peaks, FS)
-    stub = SimpleNamespace(_rr_valid=lambda r: np.asarray(r["rr_valid"], dtype=bool))
+    stub = SimpleNamespace(_rr_valid=lambda r: np.asarray(r["rr_valid"], dtype=bool),
+                           app=SimpleNamespace(_get_freq_bands=lambda: (
+                               MouseECG.VLF, MouseECG.LF, MouseECG.HF)))
 
     disp = PlotController.psd_for_display(stub, core)
 

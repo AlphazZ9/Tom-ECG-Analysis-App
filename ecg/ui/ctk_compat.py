@@ -31,6 +31,11 @@ macOS asks for no drawing when the canvas is mapped, so a tab shown again
 can stay empty until macOS itself redraws the window. ``apply()`` asks for
 it. There too a sideways swipe on a trackpad (a wheel event with the Shift
 bit) scrolled the page up and down: it is left out.
+
+Tk on macOS draws a label's text 1 point lower than it measures it. In a
+label exactly as tall as its text (every customtkinter label, button, check
+box...) the bottoms of g, p and y were cut off. ``apply()`` keeps 2 px above
+and below the text of every tk.Label there, customtkinter's included.
 """
 from __future__ import annotations
 
@@ -116,6 +121,29 @@ def _patch_scrollable_frame() -> None:
     sf.__init__, sf._mouse_wheel_all = __init__, _mouse_wheel_all
 
 
+MAC_LABEL_PADY = 2      # px; 1 still cuts at some sizes (11, 16, 20)
+
+
+def _patch_label_padding() -> None:
+    init = tk.Label.__init__
+    if sys.platform != "darwin" or getattr(init, "_ecg_compat", False):
+        return
+
+    def __init__(self: Any, *args: Any, **kwargs: Any) -> None:
+        init(self, *args, **kwargs)
+        if int(float(str(self.cget("pady")))) < MAC_LABEL_PADY:
+            self.configure(pady=MAC_LABEL_PADY)
+
+    __init__._ecg_compat = True                  # type: ignore[attr-defined]
+    tk.Label.__init__ = __init__                 # type: ignore[method-assign]
+
+
+def label_room() -> int:
+    """The px a label keeps above and below its text by itself (0 but on
+    macOS): a panel short of height takes it off the margins around them."""
+    return MAC_LABEL_PADY if getattr(tk.Label.__init__, "_ecg_compat", False) else 0
+
+
 def _no_flush() -> None:
     return None
 
@@ -129,13 +157,14 @@ def _warn_slow_tk() -> None:
 
 
 def apply() -> bool:
-    """Patch CTkButton and CTkScrollbar once; True when the button patch
+    """Patch the widgets once (see the module's text); True when the button patch
     applies to this version."""
     global _APPLIED, _OTHERS_DONE
     if not _OTHERS_DONE:
         _OTHERS_DONE = True
         _patch_scrollbar()
         _patch_scrollable_frame()
+        _patch_label_padding()
         _warn_slow_tk()
     btn = ctk.CTkButton
     orig = getattr(btn, "_on_release", None)

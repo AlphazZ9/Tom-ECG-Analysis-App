@@ -226,8 +226,12 @@ def test_main_exports_take_a_comparison_only_while_its_basis_is_current():
     sig = {"now": ("peaks", 1)}
     app = SimpleNamespace(analysis=SimpleNamespace(last_comparison=res,
                                                    last_comparison_basis=("peaks", 1)),
-                          _compare_signature=lambda: sig["now"])
+                          _compare_signature=lambda: sig["now"],
+                          _get_freq_bands=lambda: (None, res.lf_band, res.hf_band))
     assert CompareSegmentsMixin._current_comparison(app) is res
+    app._get_freq_bands = lambda: (None, (0.15, 1.5), (1.5, 5.0))     # another LF band since
+    assert CompareSegmentsMixin._current_comparison(app) is None
+    app._get_freq_bands = lambda: (None, res.lf_band, res.hf_band)
     sig["now"] = ("peaks", 2)                                  # peaks edited since
     assert CompareSegmentsMixin._current_comparison(app) is None
     app.analysis.last_comparison_basis = None
@@ -244,7 +248,8 @@ def test_main_exports_leave_out_a_comparison_run_before_the_intervals():
     analysis = SimpleNamespace(last_comparison=res, last_comparison_basis=("peaks", 1),
                                last_comparison_intervals=old_ivl,
                                results={"intervals": old_ivl})
-    app = SimpleNamespace(analysis=analysis, _compare_signature=lambda: ("peaks", 1))
+    app = SimpleNamespace(analysis=analysis, _compare_signature=lambda: ("peaks", 1),
+                          _get_freq_bands=lambda: (None, res.lf_band, res.hf_band))
     assert CompareSegmentsMixin._current_comparison(app) is res
     analysis.results["intervals"] = new_ivl                    # measured again
     assert CompareSegmentsMixin._current_comparison(app) is None

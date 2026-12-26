@@ -22,7 +22,7 @@ from tests.helpers import rpeaks_from_rr
 
 FS = 2000.0          # ECG sampling rate of the synthetic R-peaks
 FRR = 20.0           # SPWVD resampling rate
-LF_BAND = (0.4, 1.5)
+LF_BAND = (0.15, 1.5)
 HF_BAND = (1.5, 5.0)
 
 _trapz = getattr(np, "trapz", None) or getattr(np, "trapezoid")
@@ -474,7 +474,7 @@ def test_each_stretch_between_long_gaps_is_its_own_series():
 
 def test_a_stretch_too_short_for_the_lf_floor_is_nan_and_counted():
     # Two long excluded runs leave a 1.2 s island: too short to hold two
-    # periods of the 0.4 Hz LF floor or the ~12 s lag kernel, it would give
+    # periods of the 0.15 Hz LF floor or the ~12 s lag kernel, it would give
     # finite but meaningless values, so it is NaN (science review F7).
     rr = np.array(_rr_list(200.0, [(3.0, 0.8), (3.0, 2.5)], seed=6))
     t = np.cumsum(rr) / 1000.0
@@ -482,13 +482,15 @@ def test_a_stretch_too_short_for_the_lf_floor_is_nan_and_counted():
     out = spwvd_lf_hf(rr, t, valid)
     p = out["params"]
     assert p["n_segments"] == 3 and p["n_segments_computed"] == 2
-    assert p["n_segments_too_short"] == 1 and p["min_segment_s"] == pytest.approx(10.0)
+    assert p["n_segments_too_short"] == 1 and p["min_segment_s"] == pytest.approx(2 / 0.15)
     island = (out["t"] > 100.0) & (out["t"] < 101.2)
     assert island.sum() > 15
     assert np.isnan(out["lf"][island]).all() and np.isnan(out["hf"][island]).all()
     assert np.isfinite(out["lf"][out["t"] < 96.0]).all()
     assert np.isfinite(out["lf"][out["t"] > 105.0]).all()
-    # the rat LF floor (0.1 Hz) needs 20 s stretches
+    # LF from 0.4 Hz: 10 s, for the lag kernel; the rat floor (0.1 Hz) needs 20 s
+    high = spwvd_lf_hf(rr, t, valid, lf_band=(0.4, 1.5))
+    assert high["params"]["min_segment_s"] == pytest.approx(10.0)
     rat = spwvd_lf_hf(rr, t, valid, lf_band=(0.1, 1.0), hf_band=(1.0, 3.5))
     assert rat["params"]["min_segment_s"] == pytest.approx(20.0)
 

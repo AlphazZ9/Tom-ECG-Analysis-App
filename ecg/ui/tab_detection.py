@@ -26,6 +26,7 @@ from ecg.ui.theme import BTN_H, button_style, disabled_style, toggle_style
 from ecg.core.detection import detect_rr_artifacts
 from ecg.core.models import MouseECG
 from ecg.core.quality import ARTIFACT, Place
+from ecg.ui.ctk_compat import label_room
 from ecg.ui.mac_input import keys
 from ecg.ui.plots import CanvasSlot
 from ecg.ui.tab_keys import TAB_DETECTION
@@ -401,14 +402,17 @@ class TabDetectionMixin:
         panel.grid(row=0, column=1, sticky="ns")
         panel.pack_propagate(False)
 
+        # On a Mac the labels bring part of the margins around them.
+        room = label_room()
         # The mockup's card: title, then grey stat cells two by two (11 px
         # label, 18 px value), 16 px inside the card.
         ctk.CTkLabel(panel, text="SIGNAL QUALITY", font=FONT_SECTION_HDR, text_color=MUTED,
-                     anchor="w", height=16).pack(fill="x", padx=CARD_PAD, pady=(CARD_PAD - 4, 0))
+                     anchor="w", height=16).pack(fill="x", padx=CARD_PAD,
+                                                 pady=(CARD_PAD - 4 - room, 0))
 
         self._quality_vals = {}
         grid = ctk.CTkFrame(panel, fg_color="transparent")
-        grid.pack(fill="x", padx=CARD_PAD, pady=(SPACE_S, SPACE_S))
+        grid.pack(fill="x", padx=CARD_PAD, pady=(SPACE_S, SPACE_S - room))
         grid.grid_columnconfigure((0, 1), weight=1, uniform="q")
         cell_w = (panel_w - 2 * CARD_PAD - 10) // 2 - 20
         for i, (key, label) in enumerate((
@@ -420,11 +424,11 @@ class TabDetectionMixin:
             cell.grid(row=i // 2, column=i % 2, sticky="nsew",
                       padx=(0, 10) if i % 2 == 0 else 0, pady=(0, 10))
             ctk.CTkLabel(cell, text=label, font=FONT_KPI_LABEL, text_color=MUTED,
-                         anchor="w", height=14).pack(anchor="w", padx=10, pady=(8, 0))
+                         anchor="w", height=14).pack(anchor="w", padx=10, pady=(8 - room, 0))
             # The value stays one line; what it rests on (1/1636 beats) or
             # how to get it, small, beside it (no height more for the panel).
             vrow = ctk.CTkFrame(cell, fg_color="transparent")
-            vrow.pack(anchor="w", fill="x", padx=10, pady=(2, 8))
+            vrow.pack(anchor="w", fill="x", padx=10, pady=(2 - room, 8 - room))
             val = ctk.CTkLabel(vrow, text="—", font=FONT_KPI_VALUE, text_color=TEXT, anchor="w",
                                wraplength=cell_w, justify="left", height=22)
             val.pack(side="left")
@@ -439,7 +443,7 @@ class TabDetectionMixin:
         # The mockup has four cells; the auto-correction (also stated in the
         # context strip) is one line under them.
         row = ctk.CTkFrame(panel, fg_color="transparent")
-        row.pack(fill="x", padx=CARD_PAD, pady=(0, SPACE_S))
+        row.pack(fill="x", padx=CARD_PAD, pady=(0, SPACE_S - room))
         ctk.CTkLabel(row, text="Auto-corrected", font=FONT_KPI_LABEL, text_color=MUTED,
                      anchor="w", height=18).pack(side="left")
         self._quality_vals["sq_artifact"] = ctk.CTkLabel(
@@ -584,7 +588,7 @@ class TabDetectionMixin:
         # bar holds only a few words on a 1366-px screen.
         # Examples are prepared with the other methods, before any model
         # exists: the section is always there. Collapsed it is one row (title
-        # + a short status), so the quality plots keep their room on a
+        # + a short status), so the list of places keeps its room on a
         # 768-px screen; its open/closed state is kept in self.ui.
         ml = ctk.CTkFrame(panel, fg_color=BG, corner_radius=6)
         # side="bottom" stacks from the bottom up: before=actions puts it

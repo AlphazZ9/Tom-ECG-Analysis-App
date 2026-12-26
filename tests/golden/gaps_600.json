@@ -354,7 +354,7 @@
    "basis_n": 1177,
    "basis_total": 1180,
    "state": "up to date",
-   "value": 0.601932535773311
+   "value": 0.38765647025987315
   },
   "hrv_freq.HRV_HFpeak": {
    "basis_n": 1177,
@@ -366,25 +366,25 @@
    "basis_n": 1177,
    "basis_total": 1180,
    "state": "up to date",
-   "value": 0.0209415750948566
+   "value": 0.05002056304823485
   },
   "hrv_freq.HRV_LFHF": {
    "basis_n": 1177,
    "basis_total": 1180,
    "state": "up to date",
-   "value": 0.6613157464819316
+   "value": 1.5796035322965982
   },
   "hrv_freq.HRV_LFn": {
    "basis_n": 1177,
    "basis_total": 1180,
    "state": "up to date",
-   "value": 0.3980674642266891
+   "value": 0.6123435297401268
   },
   "hrv_freq.HRV_LFpeak": {
    "basis_n": 1177,
    "basis_total": 1180,
    "state": "up to date",
-   "value": 0.4
+   "value": 0.16
   },
   "hrv_freq.HRV_LnHF": {
    "basis_n": 1177,
@@ -396,13 +396,13 @@
    "basis_n": 1177,
    "basis_total": 1180,
    "state": "up to date",
-   "value": 12.174182547216756
+   "value": 12.173109702679625
   },
   "hrv_freq.HRV_VLF": {
    "basis_n": 1177,
    "basis_total": 1180,
    "state": "up to date",
-   "value": 12.121574441865722
+   "value": 12.091422609375211
   },
   "hrv_nonlin.HRV_AI": {
    "basis_n": 1177,

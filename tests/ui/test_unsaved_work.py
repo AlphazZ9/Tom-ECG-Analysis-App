@@ -244,3 +244,13 @@ def test_the_app_asks_saves_and_restores(tmp_path, session_dir, answer, monkeypa
                    ("other opened", False, "rec1 1111 F.mat", 0),  # saved on the way
                    ("restored", False, "rec0 1100 F.mat", 1)]
     assert [t for t, _m in answer["asked"]] == ["Unsaved changes"]
+
+
+def test_another_lf_band_is_unsaved_work_only_once_a_session_is_saved():
+    app = _app()
+    app.analysis.freq_band_preset = "LF 0.4–1.5 Hz"
+    assert not unsaved.has_unsaved_work(app)       # no session yet: nothing to lose
+    unsaved.mark_saved(app)
+    assert not unsaved.has_unsaved_work(app)
+    app.analysis.freq_band_preset = "LF 0.15–1.5 Hz (default)"
+    assert unsaved.has_unsaved_work(app)

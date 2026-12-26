@@ -1004,7 +1004,7 @@ class DelegatesMixin:
         ─────────────────────────────
         • Interpolation rate: 20 Hz  (Nyquist = 10 Hz >> HF ceiling of 5 Hz)
         • nperseg: aims for ≥ 0.02 Hz resolution — enough to separate
-          VLF (0–0.4), LF (0.4–1.5) and HF (1.5–5.0) bands cleanly.
+          VLF (0–0.15), LF (0.15–1.5) and HF (1.5–5.0) bands cleanly.
           Formula: nperseg = max(256, min(fs_interp / 0.02, N // 2))
           e.g. 20 / 0.02 = 1000, so for long recordings nperseg = 1000.
         • noverlap: 75 % of nperseg (Welch variance reduction)
@@ -1473,7 +1473,11 @@ class DelegatesMixin:
             notes = txt.get("1.0", "end").strip()
             self._recording_notes = notes
             if _DB_AVAILABLE and self._filepath:
-                set_notes(self._filepath, notes)
+                if set_notes(self._filepath, notes) is False:
+                    # Kept open: the text is not lost, Save can be tried again.
+                    self._set_status("Notes not saved: the registry is locked or not "
+                                     "writable. Try Save again.", ORANGE)
+                    return
             self._set_status("Notes saved ✓", GREEN)
             win.destroy()
 

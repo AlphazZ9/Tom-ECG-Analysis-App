@@ -26,6 +26,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from matplotlib.figure import Figure
 
+from ecg.core.models import MouseECG
 from ecg.io import group_compare as gc
 from ecg.io import group_conditions as gcond
 from ecg.io import group_data as gd
@@ -135,7 +136,7 @@ def breathing_rows(app: "Any") -> "list[Any]":
             if k != "br_excluded"]
 
 
-DEFAULT_BANDS = ((0.0, 0.4), (0.4, 1.5), (1.5, 5.0))
+DEFAULT_BANDS = (MouseECG.VLF, MouseECG.LF, MouseECG.HF)
 
 
 def session_segment_row(state: dict, results: dict, subject: str, filepath: str, sex: str,

@@ -588,18 +588,37 @@ class AnalysisController:
     def get_freq_bands(self) -> "tuple[tuple, tuple, tuple]":
         """Return (vlf, lf, hf) tuples from the selected band preset.
 
-        Reads ``cb_freq_band`` if it exists; falls back to the default mouse bands.
+        Reads ``cb_freq_band`` if it exists, else the preset kept in app
+        state; falls back to the default mouse bands.
         """
         try:
-            sel = self.app.cb_freq_band.get() if self.app.cb_freq_band is not None else ""
+            cb = getattr(self.app, "cb_freq_band", None)
+            sel = (cb.get() if cb is not None
+                   else getattr(getattr(self.app, "analysis", None), "freq_band_preset", ""))
             for name, vlf, lf, hf in MouseECG.FREQ_BAND_PRESETS:
                 if name == sel:
                     return vlf, lf, hf
         except (tk.TclError, AttributeError, ValueError) as exc:
             log.warning("Frequency band preset not read (%s): default mouse bands used", exc)
             self.app._set_status("Frequency bands: the preset could not be read, the default "
-                                 "mouse bands (VLF 0–0.4, LF 0.4–1.5, HF 1.5–5 Hz) are used.", ORANGE)
-        return (0.0, 0.4), (0.4, 1.5), (1.5, 5.0)
+                                 "mouse bands (VLF 0–0.15, LF 0.15–1.5, HF 1.5–5 Hz) are used.", ORANGE)
+        return MouseECG.VLF, MouseECG.LF, MouseECG.HF
+
+    def on_freq_band_change(self, _choice: str = "") -> None:
+        """Another LF band was picked. Nothing is recomputed here: what is
+        shown keeps the bands it was computed with and reads out of date."""
+        a = self.app.analysis
+        choice = _choice or self.app.cb_freq_band.get()  # type: ignore[union-attr]
+        if choice == a.freq_band_preset:
+            return
+        a.freq_band_preset = choice
+        _vlf, lf, hf = self.get_freq_bands()
+        shown = (a.results or {}).get("hrv_freq") is not None
+        self.app._set_status(
+            f"Frequency bands: LF {lf[0]:g}–{lf[1]:g} Hz, HF {hf[0]:g}–{hf[1]:g} Hz"
+            + (". The values shown used the previous bands: click Recompute Frequency "
+               "(and run again Time course and Compare segments)." if shown else "."),
+            ORANGE if shown else GREEN)
 
     EVENTS_READY_TEXT = "  Click Classify events"
 
@@ -1615,7 +1634,8 @@ class AnalysisController:
             self._stamp_basis("rolling", basis)
             self.app.analysis.windowed_view["rolling"] = {
                 "win_s": win_s, "step_s": step_s, "active": active,
-                "rr": [rr_lo, rr_hi], "n_skipped": n_skipped}
+                "rr": [rr_lo, rr_hi], "n_skipped": n_skipped,
+                "bands": [list(b) for b in bands] if need_freq else None}
             n_excl_win = self.show_rolling()
             n = len(df)
             skip_note = f" · {n_skipped} skipped" if n_skipped else ""
@@ -3043,7 +3063,8 @@ class AnalysisController:
             self._stamp_basis("epochs", basis)
             self.app.analysis.windowed_view["epochs"] = {
                 "epoch_s": epoch_s, "step_s": step, "active": active,
-                "rr": [rr_lo, rr_hi], "n_skipped": n_skipped}
+                "rr": [rr_lo, rr_hi], "n_skipped": n_skipped,
+                "bands": [list(b) for b in bands] if bands else None}
             n_excl_ep = self.show_epochs()
             n_ep = len(df)
             self._show_tab(TAB_TIME_COURSE)

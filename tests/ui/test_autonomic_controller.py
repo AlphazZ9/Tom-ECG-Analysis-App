@@ -224,7 +224,7 @@ def test_real_spwvd_runs_on_a_short_recording():
     app.analysis_ctrl.compute_autonomic()
     sp = app.analysis.autonomic_spwvd
     assert sp is not None and "error" not in sp and len(sp["t"]) > 100
-    assert sp["params"]["lf_band"] == (0.4, 1.5)                # default preset
+    assert sp["params"]["lf_band"] == (0.15, 1.5)               # default preset
 
 
 @pytest.mark.parametrize("field, value", [("ent_auto_win", "abc"), ("ent_auto_ks", "-2")])
