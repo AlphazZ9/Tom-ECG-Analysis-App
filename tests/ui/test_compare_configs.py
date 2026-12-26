@@ -292,3 +292,20 @@ def test_a_typed_stim_time_saves_no_rule(root, monkeypatch):
     monkeypatch.setattr(cs, "ask_config_name", lambda *a, **k: "typed")
     _button(frame, "Save as…").invoke()
     assert sp.user_templates(sp.TEMPLATES_PATH)[0].stim is None
+
+
+def test_a_row_s_quality_note_wraps_in_its_label_s_width_only(root):
+    """CTkLabel.bind also sends the events of the text inside the label: the
+    wrap followed the text's width, which follows the wrap, without end (the
+    window froze on macOS)."""
+    root.geometry("1216x800")
+    root.deiconify()                 # laid out, with real widths
+    app, frame = _build(root)
+    _type_rows(app, frame, ROWS)
+    note = next(w for w in _walk(frame) if isinstance(w, ctk.CTkLabel)
+                and str(w.cget("text")).startswith("⚠"))
+    root.update()
+    wrap = note.cget("wraplength")
+    assert abs(wrap - max(200, note.winfo_width() - 8)) <= 4
+    note._label.event_generate("<Configure>", width=wrap // 2, height=17)
+    assert note.cget("wraplength") == wrap
