@@ -1786,6 +1786,18 @@ and one view at a time:
   trace there;
 - **Distributions**: the breath intervals and the burst amplitudes (log
   scale), each with the threshold that flags an event;
+- **HR per breath**: every breath cycle stretched to the same length and the
+  heart rate averaged over them (mean ± standard error per twelfth of the
+  cycle, 0 % at the breath's burst), with the coupling score and the point of
+  the cycle where the heart rate peaks;
+- **Swing vs rate**: one point per breath cycle, the heart rate's swing in
+  that cycle against that cycle's own breathing rate, with the straight line
+  through the points, its slope and their correlation. The swing follows the
+  breathing rate on its own — slower breathing leaves the vagus longer to
+  act, so the swing grows without the vagal drive changing — so two
+  conditions that breathe at different rates cannot be compared on the swing
+  alone. A clear slope means the breathing rate has to be taken into account;
+  a flat cloud means it can be set aside;
 - **Around events**: the breathing rate and the heart rate around each
   event, an annotation's start (a stimulation, an injection; **Events**
   chooses the label, *All* takes every annotation). **Before (s)** and
@@ -1929,8 +1941,19 @@ least ± 0.1 Hz). The band follows the breathing: each minute has its own rate
 and spectrum, and the value is the median of the minutes. The ratio beside it
 compares that band with the ones next to it: near 1, there is no breathing
 peak and the power is only the background's. It needs 30 s, breaths found over
-80 % of the minute, and a breathing rate under half the heart rate. LF, HF and
-LF/HF are not changed.
+80 % of the minute, and a breathing rate under half the heart rate. The
+**HF at breathing rate** tile says how many minutes were left out for that
+last reason, instead of the value simply going missing, and the notes of the
+export say it too. LF, HF and LF/HF are not changed.
+
+**Breathing faster than half the heart rate.** One RR interval per beat, so
+the RR series is sampled once per beat and cannot carry an oscillation
+faster than half the heart rate: a faster one is folded back and counted at a
+lower frequency. At 600 bpm the limit is 5 Hz, and a mouse sniffing runs at
+6–12 Hz. When the median breathing rate is past that limit the app says so
+next to LF/HF and in the Report, and names the frequency the breathing lands
+on instead — a peak there, in LF or HF, may be the breathing rather than an
+oscillation of its own. No value is changed.
 
 **In Compare segments.** Once breaths are found (on the current peaks), the
 Compare segments table gains a **Breathing** section for each segment —

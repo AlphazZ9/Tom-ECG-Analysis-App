@@ -19,7 +19,9 @@ from typing import Any, Optional, Sequence
 import numpy as np
 import pandas as pd
 
-from ecg.core.analysis import breathing_band_text
+from ecg.core.analysis import (breathing_alias_text, breathing_band_text, mean_hr_bpm,
+                              rr_interval_series)
+from ecg.core.models import MouseECG
 from ecg.experimental import breath_hr as bh
 from ecg.experimental import respiration as resp
 
@@ -49,6 +51,25 @@ class BreathingExport:
         """(key, name, unit, value) of the summary (metric_table's
         breathing rows)."""
         return [(k, n, u, self.summary.get(k, float("nan"))) for k, n, u in SUMMARY_METRICS]
+
+
+def _mean_hr(rpeaks: "Optional[np.ndarray]", fs: float,
+             breaks: "Optional[np.ndarray]" = None,
+             rr_bounds: "Optional[tuple[float, float]]" = None) -> float:
+    """Mean heart rate (bpm) over the intervals HRV keeps, or NaN.
+
+    Only used to say whether the breathing is past half of it (Nyquist of a
+    series sampled once per beat); no result rests on it.
+    """
+    if rpeaks is None or len(rpeaks) < 4 or not np.isfinite(fs) or fs <= 0:
+        return float("nan")
+    try:
+        lo, hi = rr_bounds or (MouseECG.RR_MIN_MS, MouseECG.HRV_RR_MAX_DEFAULT_MS)
+        rr = rr_interval_series(np.asarray(rpeaks), float(fs), lo, hi, breaks=breaks)
+        return mean_hr_bpm(rr["rr_ms"][rr["valid"]])
+    except Exception as exc:            # never stops an export
+        log.debug("breathing export: mean heart rate not computed: %s", exc)
+        return float("nan")
 
 
 def breath_rows(res: "Optional[resp.Breaths]", review: "Optional[Sequence[dict]]",
@@ -131,16 +152,29 @@ def build(res: "Optional[resp.Breaths]", review: "Sequence[dict]", settings: "Op
         notes.append("Found on earlier R peaks: run the Breathing tab again for the "
                      "current peaks. Heart rate with the breathing not given.")
     else:
+        cp = None
         try:
-            summary.update(bh.coupling_metrics(bh.coupling(
-                res, rpeaks, float(fs), review, breaks=breaks, rr_bounds=rr_bounds)))
+            cp = bh.coupling(res, rpeaks, float(fs), review,
+                             breaks=breaks, rr_bounds=rr_bounds)
+            summary.update(bh.coupling_metrics(cp))
         except Exception as exc:        # the breaths still go out, without the coupling
             log.warning("breathing export: heart rate with the breathing not computed: %s", exc)
             summary.update(nan_coupling)
             notes.append(f"Heart rate with the breathing not computed: {exc}")
-        band_note = breathing_band_text(summary.get("br_rate"), bands)
-        if band_note:
-            notes.append(band_note)
+        # Aliasing first: a folded-back peak is not in the band it looks to be in.
+        alias_note = breathing_alias_text(summary.get("br_rate"),
+                                          _mean_hr(rpeaks, fs, breaks, rr_bounds))
+        if alias_note:
+            notes.append(alias_note)
+        else:
+            band_note = breathing_band_text(summary.get("br_rate"), bands)
+            if band_note:
+                notes.append(band_note)
+        n_alias = int(getattr(cp, "hf_aliased", 0) or 0) if cp is not None else 0
+        if n_alias:
+            notes.append(f"HF power at the breathing rate: {n_alias} window(s) of "
+                         f"{bh.HF_WIN_S:.0f} s left out because the breathing was past half "
+                         "the heart rate there.")
     rows = breath_rows(res, review, t0)
     if n_peaks is None:
         n_peaks = len(rpeaks) if rpeaks is not None else 0

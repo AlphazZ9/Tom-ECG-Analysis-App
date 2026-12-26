@@ -39,7 +39,7 @@ from ecg.core.analysis import (
     recompute_qtc_column, rr_bounds_label, rr_bounds_text, rr_exclusion_text,
     noise_breaks, rr_interval_series, slow_rhythm_beyond_max_rr, spectrum_segments_text, hf_limit_text,
     rmssd_limit_text, short_window_text,
-    breathing_band_text,
+    breathing_band_text, breathing_alias_text,
     segment_interval_stats, successive_valid_pairs,
     dfa_seconds_estimate, window_dfa,
 )
@@ -523,7 +523,11 @@ class AnalysisController:
             log.debug("freq status: LF/HF% formatting failed: %s", _exc, exc_info=True)
         seg = spectrum_segments_text(getattr(fd, "attrs", None))
         # Where the breathing is matters most; else how far HF can be measured.
-        limit = (breathing_band_text(breaths_per_min, (getattr(fd, "attrs", None) or {}).get("bands"))
+        _attrs = getattr(fd, "attrs", None) or {}
+        # Folded back beats which band it falls in: an aliased peak is not
+        # where it looks, so it is said first.
+        limit = (breathing_alias_text(breaths_per_min, _attrs.get("mean_hr_bpm"))
+                 or breathing_band_text(breaths_per_min, _attrs.get("bands"))
                  or hf_limit_text({"hrv_freq": fd}))
         short = short_window_text({"hrv_freq": fd})
         return (f"  {done_label}  LFn={n_lf}  HFn={n_hf}  LF/HF={n_lfhf}"

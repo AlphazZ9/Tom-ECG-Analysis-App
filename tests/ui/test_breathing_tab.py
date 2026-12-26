@@ -599,3 +599,46 @@ def test_opening_the_tab_again_keeps_the_figure_drawn(root):
     assert len(calls) == 3
     app._draw_breathing()                     # an explicit draw always draws
     assert len(calls) == 4
+
+
+def test_swing_vs_rate_draws_the_points_and_the_line():
+    """One point per breath cycle, the straight line through them, and the
+    slope said in the legend: the swing follows the breathing rate on its
+    own, so a conclusion drawn on the swing alone needs this graph."""
+    from matplotlib.figure import Figure
+    from ecg.experimental.breath_hr import Coupling
+    from ecg.ui.tab_breathing import draw_swing_vs_rate
+
+    rate = np.linspace(60.0, 180.0, 40)
+    swing = 40.0 - 0.15 * rate                 # slower breathing, bigger swing
+    cp = Coupling(rsa_bpm=float(np.median(swing)), rsa_pct=5.0, n_cycles=len(swing),
+                  lag_s=float("nan"), lag_r=float("nan"),
+                  per_cycle=swing, per_cycle_rate=rate)
+    fig = Figure()
+    draw_swing_vs_rate(fig, cp)
+    ax = fig.axes[0]
+    points = next(l for l in ax.lines if l.get_linestyle() == "None")
+    assert len(points.get_xdata()) == 40
+    title = ax.get_title(loc="left")
+    assert "r = -1.00" in title
+    assert "same rate" in title                # the warning, since |r| >= 0.3
+    labels = [l.get_label() for l in ax.lines]
+    assert any("-0.15 bpm per breath/min" in str(s) for s in labels)
+    assert ax.get_xlabel().startswith("That cycle's breathing rate")
+
+
+def test_swing_vs_rate_says_when_there_is_nothing_to_show():
+    from matplotlib.figure import Figure
+    from ecg.experimental.breath_hr import Coupling
+    from ecg.ui.tab_breathing import SWING_MIN_CYCLES, draw_swing_vs_rate
+
+    fig = Figure()
+    draw_swing_vs_rate(fig, None, "Detect the beats first.")
+    assert "Detect the beats first." in fig.axes[0].texts[0].get_text()
+
+    few = np.arange(3, dtype=float) + 1.0
+    cp = Coupling(rsa_bpm=1.0, rsa_pct=1.0, n_cycles=3, lag_s=float("nan"),
+                  lag_r=float("nan"), per_cycle=few, per_cycle_rate=few * 30.0)
+    fig = Figure()
+    draw_swing_vs_rate(fig, cp)
+    assert f"Fewer than {SWING_MIN_CYCLES}" in fig.axes[0].texts[0].get_text()

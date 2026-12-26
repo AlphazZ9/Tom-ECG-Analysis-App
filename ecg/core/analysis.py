@@ -639,6 +639,35 @@ def breathing_band_text(rate_per_min: "Optional[float]", bands: "Optional[Sequen
             "part here; see HF power at the breathing rate (Breathing)")
 
 
+def breathing_alias_text(rate_per_min: "Optional[float]",
+                         hr_bpm: "Optional[float]" = None) -> str:
+    """'Breathing at 3.50 Hz (210/min) is above half the mean heart rate …'
+    when the breathing is too fast for one RR interval per beat to carry it;
+    '' otherwise, or when either rate is not known.
+
+    The RR series is sampled once per beat, so its Nyquist frequency is half
+    the heart rate. A breathing rate above it is not missing from the
+    spectrum: it is folded back and counted at a lower frequency, which is
+    where a respiratory peak can turn up in LF and be read as sympathetic.
+    Mice make this real -- at 600 bpm the limit is 5 Hz, and exploratory
+    sniffing runs at 6-12 Hz. Nothing is changed, only commented on."""
+    if (rate_per_min is None or hr_bpm is None
+            or not np.isfinite(rate_per_min) or not np.isfinite(hr_bpm)
+            or rate_per_min <= 0 or hr_bpm <= 0):
+        return ""
+    f0 = float(rate_per_min) / 60.0
+    fs = float(hr_bpm) / 60.0                 # one RR interval per beat
+    if f0 <= fs / 2.0:
+        return ""
+    # Where it lands instead: the distance to the nearest multiple of fs.
+    folded = abs(f0 - round(f0 / fs) * fs)
+    return (f"Breathing at {f0:.2f} Hz ({rate_per_min:.0f}/min) is above half the mean heart "
+            f"rate ({fs / 2.0:.2f} Hz, {hr_bpm:.0f} bpm): one RR interval per beat cannot "
+            f"carry it, so the respiratory oscillation is folded back and counted near "
+            f"{folded:.2f} Hz -- a peak there, in LF or HF, may be the breathing, not an "
+            "oscillation of its own")
+
+
 def band_mask(freqs: np.ndarray, band: "tuple[float, float]") -> np.ndarray:
     """Bins of *freqs* inside the half-open band [lo, hi) -- the bins whose
     power is integrated into that band (and shaded on the PSD plot)."""

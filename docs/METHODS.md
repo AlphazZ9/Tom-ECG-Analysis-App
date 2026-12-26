@@ -167,7 +167,22 @@ and *Intervals* are Morphology & Intervals, *Abnormal Events* is Events.
   power within ± 20 % of the breathing rate (at least ± 0.1 Hz), per 60 s
   window, median of the windows (`breath_hr.respiratory_hf`). The width is a
   choice of this app: on 14 anaesthetised recordings the breathing rate
-  within a minute mostly stays within about ± 10 %.
+  within a minute mostly stays within about ± 10 %. A window whose band would
+  go past half its own heart rate is left out, and their number is reported
+  (the tile and the export notes) rather than the value going missing in
+  silence.
+  **Breathing past half the heart rate** (`analysis.breathing_alias_text`):
+  the RR series is sampled once per beat, so its Nyquist frequency is half
+  the heart rate. A breathing rate above it is not absent from the spectrum,
+  it is folded back to |f − k·fs| and counted there, which is how a
+  respiratory peak turns up in LF. The app says so next to LF/HF and in the
+  Report, with the frequency it lands on. Mice make this real: 5 Hz at
+  600 bpm against 6–12 Hz while sniffing. No value is changed.
+  **Swing against the breathing rate** (Breathing tab, *Swing vs rate*): the
+  swing of each breath cycle against that cycle's own rate, with the
+  least-squares line and Pearson's r. The swing grows with slower breathing
+  on its own, the vagal drive unchanged, so conditions breathing at
+  different rates are not comparable on the swing alone.
 - **Missing samples** (NaN / infinite values in the file, `ecg.core.gaps`):
   each run is bridged linearly between its finite neighbours so the filters
   and detectors can run, and covered by an automatic noisy region (the gap

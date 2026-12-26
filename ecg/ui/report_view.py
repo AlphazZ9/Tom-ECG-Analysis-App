@@ -21,7 +21,7 @@ from ecg.core.analysis import (
     rr_bounds_text,
     LEGACY_SPECTRAL_TEXT, analysis_provenance_rows, hrv_freq_is_legacy,
     ensemble_short_text,
-    breathing_band_text, hf_limit_text, short_window_text, hrv_freq_withheld_reason, intervals_use_legacy_definitions, nonlinear_subset_text,
+    breathing_alias_text, breathing_band_text, hf_limit_text, short_window_text, hrv_freq_withheld_reason, intervals_use_legacy_definitions, nonlinear_subset_text,
 )
 from ecg.core.autonomic import KP_RAT_SHR, KS_RAT_SHR
 from ecg.core.metric_table import (
@@ -449,7 +449,12 @@ def report_text(
             out.append(row(rec.label, f"{value} {rec.unit}".rstrip()))
         fd = (r or {}).get("hrv_freq")
         if fd is not None and not fd.empty and state in (None, "", "up to date"):
-            where = breathing_band_text(full.finite("breathing.br_rate"), fd.attrs.get("bands"))
+            # Aliasing first: a folded-back peak is not in the band it looks
+            # to be in, so saying which band it falls in would mislead.
+            where = (breathing_alias_text(full.finite("breathing.br_rate"),
+                                          fd.attrs.get("mean_hr_bpm"))
+                     or breathing_band_text(full.finite("breathing.br_rate"),
+                                            fd.attrs.get("bands")))
             out += [f"    {ln}" for ln in textwrap.wrap(where, 58)]
         out.append(row("Values", "per breath: Excel sheet \"Breathing (experimental)\""))
     out += ["", "═" * W]
