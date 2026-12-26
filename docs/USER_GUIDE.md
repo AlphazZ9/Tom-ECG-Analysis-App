@@ -394,8 +394,13 @@ markers are shown.
 
 Next to the table, a Welch power spectral density plot with mouse-specific VLF/LF/HF band
 shading (not the human 0.04–0.15/0.15–0.4 Hz convention).
-**LF band** chooses where LF starts: 0.15 Hz (default) or 0.4 Hz (the only
-choice up to 6.5), as articles on mice use both. HF stays 1.5–5 Hz. Changing it recomputes nothing by itself: what was computed with
+**Bands** chooses the VLF / LF / HF limits. *LF 0.15–1.5 Hz* (default) and
+*LF 0.4–1.5 Hz* differ only in where LF starts, as articles on mice use both;
+HF stays 1.5–5 Hz. *Behar 2018 mouse (measured)* uses LF 0.152–1.24 Hz and
+HF 1.24–3.47 Hz: the only limits fitted to real mouse RR spectra (8 conscious
+C57BL/6 mice) instead of taken from articles, so they are the ones to cite —
+but they move HF as well, so its values are not comparable with the other two.
+Changing it recomputes nothing by itself: what was computed with
 the other band reads out of date until it is run again, and the exports state the bands.
 Do not compare values computed with different bands. From 0.15 Hz, use windows of about
 35 s or more. A session keeps its choice.

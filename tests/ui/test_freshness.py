@@ -626,6 +626,33 @@ def test_results_of_a_trace_turned_over_since_are_out_of_date(app):
     assert _states(app)["core"] == OUT_OF_DATE
 
 
+def test_the_behar_preset_moves_both_lf_and_hf(app):
+    """The measured mouse bands: HF moves too, unlike the two LF presets."""
+    app.cb_freq_band = None
+    _compute_all(app)
+    before = app.analysis.results["hrv_freq"]
+    assert before.attrs["bands"] == [[0.0, 0.15], [0.15, 1.5], [1.5, 5.0]]
+
+    app.analysis_ctrl.on_freq_band_change("Behar 2018 mouse (measured)")
+    vlf, lf, hf = app.analysis_ctrl.get_freq_bands()
+    assert (vlf, lf, hf) == ((0.0, 0.152), (0.152, 1.24), (1.24, 3.471))
+    assert app.freshness.status("frequency").state == OUT_OF_DATE
+
+    app.analysis_ctrl.run_freq()
+    now = app.analysis.results["hrv_freq"]
+    assert now.attrs["bands"] == [[0.0, 0.152], [0.152, 1.24], [1.24, 3.471]]
+    # HF stops at 3.471 Hz instead of 5 Hz, so it can only lose power.
+    assert now["HRV_HF"].iloc[0] <= before["HRV_HF"].iloc[0]
+
+
+def test_the_behar_preset_is_offered(app):
+    from ecg.core.models import MouseECG
+
+    assert "Behar 2018 mouse (measured)" in MouseECG.FREQ_BAND_CHOICES
+    offered = {name for name, *_ in MouseECG.FREQ_BAND_PRESETS}
+    assert set(MouseECG.FREQ_BAND_CHOICES) <= offered
+
+
 def test_another_lf_band_makes_the_frequency_results_out_of_date(app):
     app.cb_freq_band = None
     _compute_all(app)

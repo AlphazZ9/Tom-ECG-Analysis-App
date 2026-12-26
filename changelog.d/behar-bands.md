@@ -1,0 +1,2 @@
+### Added
+- **Measured mouse HRV bands.** The Rhythm & HRV selector (renamed **Bands**, it no longer only moves LF) offers a third preset, *Behar 2018 mouse (measured)*: VLF 0–0.152, LF 0.152–1.240 and HF 1.240–3.471 Hz. These limits were fitted to the RR spectra of 8 conscious C57BL/6 mice (Behar et al. 2018, Front Physiol 9:1001) instead of being taken from articles, so they are the ones to cite. They move HF as well, so their powers are not comparable with the other two presets. Nothing changes unless the preset is chosen; the default is unchanged.

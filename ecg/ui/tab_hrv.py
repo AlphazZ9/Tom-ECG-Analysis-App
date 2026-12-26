@@ -226,10 +226,10 @@ class TabHrvMixin:
         )
         self.btn_run_freq.pack(side="left")  # type: ignore[union-attr]
         self._add_compute_state(self.btn_run_freq, ("frequency",))
-        ctk.CTkLabel(bar, text="LF band:", font=FONT_SMALL,
+        ctk.CTkLabel(bar, text="Bands:", font=FONT_SMALL,
                      text_color=MUTED).pack(side="left", padx=(SPACE_M, 4))
         self.cb_freq_band = ctk.CTkComboBox(
-            bar, width=int(190 * scale), values=list(MouseECG.FREQ_BAND_CHOICES),
+            bar, width=int(230 * scale), values=list(MouseECG.FREQ_BAND_CHOICES),
             command=self._on_freq_band_change, **combo_style())
         preset = getattr(getattr(self, "analysis", None), "freq_band_preset", None)
         self.cb_freq_band.set(preset if preset in MouseECG.FREQ_BAND_CHOICES
@@ -238,9 +238,12 @@ class TabHrvMixin:
         self.cb_freq_band.pack(side="left")
         self._bind_hover_tip(
             self.cb_freq_band,
-            "Where LF starts: articles on mice use 0.15 or 0.4 Hz. VLF ends there; HF stays "
-            "1.5–5 Hz. Used by Frequency, Time course, Autonomic, Compare segments and the "
-            "group tables at their next run. Do not compare values computed with different "
+            "The VLF / LF / HF limits. The first two presets differ only in where LF starts: "
+            "articles on mice use 0.15 or 0.4 Hz, VLF ends there and HF stays 1.5–5 Hz. "
+            "Behar 2018 (LF 0.152–1.24, HF 1.24–3.47 Hz) are the only limits measured on mouse "
+            "RR spectra rather than taken from articles, so they are the ones to cite — but "
+            "they move HF too. Used by Frequency, Time course, Autonomic, Compare segments and "
+            "the group tables at their next run. Do not compare values computed with different "
             "bands. From 0.15 Hz, use windows of about 35 s or more (5 periods).")
         self.lbl_freq_status = ctk.CTkLabel(
             right, text="  Click Analyze all first", font=FONT_SMALL, text_color=MUTED,

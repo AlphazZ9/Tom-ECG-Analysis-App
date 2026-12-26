@@ -138,8 +138,12 @@ and *Intervals* are Morphology & Intervals, *Abnormal Events* is Events.
   value is not changed; SD1 follows it.
 - **Frequency** — Welch PSD with mouse-specific VLF/LF/HF bands (not the
   human 0.04–0.15/0.15–0.4 Hz convention). LF starts at 0.15 Hz by default
-  (0.4 Hz up to 6.5), or at 0.4 Hz (**LF band** selector: articles on mice use both); VLF ends where LF
-  starts and HF stays 1.5–5 Hz. One spectrum for everything: the
+  (0.4 Hz up to 6.5), or at 0.4 Hz (**Bands** selector: articles on mice use both); VLF ends where LF
+  starts and HF stays 1.5–5 Hz. A third preset, *Behar 2018 mouse
+  (measured)*, uses VLF 0–0.152, LF 0.152–1.240 and HF 1.240–3.471 Hz —
+  limits fitted to the RR spectra of 8 conscious C57BL/6 mice (Behar et al.
+  2018, Front Physiol 9:1001) rather than cited from articles. It moves HF
+  too, so its powers are not comparable with the other two presets. One spectrum for everything: the
   valid RR intervals are resampled at 20 Hz (cubic spline on their true
   times) and Welch's method is applied (Hann window, 75 % overlap,
   ≈0.02 Hz resolution); the PSD plot draws exactly that spectrum, and
