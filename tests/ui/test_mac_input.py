@@ -127,6 +127,23 @@ def _mac_scrollable(monkeypatch):
     return Frame
 
 
+def test_labels_leave_room_for_the_bottom_of_the_letters(root, monkeypatch):
+    """Tk on macOS draws the text 1 point low: g, p and y lost their bottoms
+    in every label as tall as its text."""
+    monkeypatch.setattr(tk.Label, "__init__", tk.Label.__init__)       # undone with the test
+    with monkeypatch.context() as m:
+        m.setattr(ctk_compat.sys, "platform", "darwin")
+        ctk_compat._patch_label_padding()
+    room = ctk_compat.MAC_LABEL_PADY
+    inner = [tk.Label(root, text="gpy"), ctk.CTkLabel(root, text="gpy")._label]
+    inner += [cls(root, text="gpy")._text_label
+              for cls in (ctk.CTkButton, ctk.CTkCheckBox, ctk.CTkSwitch, ctk.CTkRadioButton)]
+    inner.append(ctk.CTkOptionMenu(root, values=["gpy"])._text_label)
+    assert [int(str(w.cget("pady"))) for w in inner] == [room] * len(inner)
+    # A label with more room keeps it.
+    assert int(str(tk.Label(root, text="gpy", pady=8).cget("pady"))) == 8
+
+
 def test_a_scrolling_page_shown_again_asks_to_be_drawn(root, monkeypatch):
     page = _mac_scrollable(monkeypatch)(root)
     page.pack(fill="both", expand=True)
