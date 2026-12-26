@@ -446,3 +446,20 @@ battements prématurés sur 60 au lieu de 53. Pas de changement proposé.
 
 `tools/detection_benchmark.py` compte à ± 5 ms, avec le F1 à ± 10 ms à côté (accord de Tom). Les anciens scores
 (± 10 ms) ne se comparent pas aux nouveaux. L'app ne change pas.
+
+## M3 : LF/HF sur une fenêtre trop courte (2026-12-26)
+
+L'app donnait LF/HF dès 60 battements (7 à 15 s) sans rien dire. Elle indique maintenant « LF/HF uncertain » sous 10
+périodes de la borne basse de LF : 67 s dès 0,15 Hz, 25 s dès 0,4 Hz. C'est la règle de la Task Force (1996).
+**Aucune valeur ne change**, aucune n'est masquée.
+Mesure sur 120 tirages simulés à LF/HF constant (110 ms de RR moyen, LF dès 0,15 Hz) :
+
+| Durée | LF/HF médian | 5e à 95e centile | Dispersion (écart-type / moyenne) |
+| --- | --- | --- | --- |
+| 10 s | 1,05 | 0,50–2,03 | 50 % |
+| 30 s | 1,07 | 0,72–1,63 | 25 % |
+| 67 s | 1,12 | 0,87–1,54 | 17 % |
+| 120 s | 1,14 | 0,96–1,32 | 10 % |
+| 300 s | 1,12 | 1,03–1,24 | 6 % |
+
+Le seuil dit où LF devient mesurable, pas où il devient précis : 5 min restent préférables pour comparer.

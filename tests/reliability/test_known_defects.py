@@ -75,6 +75,24 @@ def test_c6_hf_past_half_the_heart_rate_is_said():
     assert hf_limit_text(None, (1.5, 5.0), 620.0) == ""      # the whole band fits
 
 
+def test_m3_lf_hf_on_a_short_window_is_said():
+    from ecg.core.analysis import analyse_hrv_freq, short_window_text
+    p = np.round(beat_times(300.0, rr_ms=110.0, sd_ms=1.0, hf_ms=2.0) * 10_000).astype(np.int64)
+
+    def text(seconds, **kw):
+        fd = analyse_hrv_freq(p[p < seconds * 10_000], 10_000.0, rr_max_ms=np.inf, **kw)
+        assert np.isfinite(fd["HRV_LFHF"].iloc[0])           # the value is kept
+        return short_window_text({"hrv_freq": fd})
+
+    from_0_4 = dict(bands=((0.0, 0.4), (0.4, 1.5), (1.5, 5.0)))
+    assert "(30 s, needs ≥ 67 s)" in text(30.0)
+    assert text(80.0) == ""
+    assert "needs ≥ 25 s" in text(20.0, **from_0_4)
+    assert text(30.0, **from_0_4) == ""
+    assert short_window_text({"hrv_freq": None}) == ""
+    assert short_window_text(None, (0.15, 1.5), 60.0) and not short_window_text(None, (0.15, 1.5), 67.0)
+
+
 # ── important ────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("method", ["auto", "wavelet"])
