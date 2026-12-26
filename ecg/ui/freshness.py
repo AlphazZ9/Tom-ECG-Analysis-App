@@ -258,7 +258,7 @@ class FreshnessService:
         taken to rest on the restored peaks and on the core results' recorded
         window and RR bounds, which can differ from the restored entries.
         *peaks_moved*: the peaks were found again on another trace than the
-        results' (turned over since), so every result is out of date."""
+        results' (turned over since, or a filter or the detector failed), so every result is out of date."""
         a = self.app.analysis
         a.basis.clear()
         self._computed_times().clear()      # the banner then gives reasons, not times

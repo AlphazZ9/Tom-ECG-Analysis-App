@@ -399,3 +399,9 @@ enregistrements (5 premières minutes, Filtering OFF), elle remettait le tracé 
 2347F, 208, 1935F et Data 2. Après correction, l'inversion est gardée sur les 14, avec Filtering OFF et ON. SG, Envelope
 et ML respectaient déjà le choix. Sans « Invert signal », rien ne change. SG indique maintenant quand la polarité
 automatique a retourné le tracé. Une session enregistrée avec l'ancien comportement le signale à la réouverture.
+
+## I2 : échecs de filtre ou de détecteur passés sous silence (2026-12-24)
+
+Un filtre qui échouait restait cité dans les rapports, et un détecteur qui échouait donnait « Signal ready — 0 peaks ».
+Les deux sont maintenant dits dans la barre d'état, et le rapport écrit « not applied (failed) ». Même chose à la
+réouverture d'une session. Aucune valeur ne change quand rien n'échoue.

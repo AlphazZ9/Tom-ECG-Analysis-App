@@ -53,6 +53,11 @@ if TYPE_CHECKING:
 log = logging.getLogger("ecg")
 
 
+def _detector_failed(name: str, why: str = "see the log") -> str:
+    """The status line of a detector that raised: no peak is not a result."""
+    return f"{name} detection failed ({why}): no peaks. Choose another detection method"
+
+
 class SignalController:
     def __init__(self, app: "ECGApp") -> None:
         self.app = app
@@ -208,7 +213,15 @@ class SignalController:
         *markers* (the file's event channels) serve the option "Remove
         stimulation artifacts": its peaks leave the candidates, so that no
         threshold brings them back."""
-        bundle = SignalController._preview_bundle(sig_raw, fs, params, progress_cb)
+        failed: "list[str]" = []
+        bundle = SignalController._preview_bundle(sig_raw, fs, params, progress_cb, failed)
+        if failed:
+            warnings = [f"Filter not applied: {', '.join(failed)} (see the log)",
+                        bundle.get("detector_warning")]
+            bundle["detector_warning"] = "  ·  ".join(w for w in warnings if w)
+        # A session restored like this has other peaks than its saved results.
+        bundle["prepare_failed"] = bool(failed) or bool(
+            bundle.get("detector_warning") and not len(bundle["all_cands"]))
         if gaps is not None and len(gaps):
             # *sig_raw* is bridged across its gaps (ecg.core.gaps): no R peak
             # is taken from a bridge or the filter edges next to it.
@@ -216,7 +229,7 @@ class SignalController:
             bundle["all_cands"] = np.asarray(bundle["all_cands"])[keep]
             bundle["all_proms"] = np.asarray(bundle["all_proms"])[keep]
         bundle["gaps"] = gaps if gaps is not None else np.zeros((0, 2), dtype=np.int64)
-        bundle["filter_text"] = filter_description(params, fs)
+        bundle["filter_text"] = filter_description(params, fs, failed)
         if params.get("stim_artifacts", False):
             pulses, cands = stim_pulses(markers), np.asarray(bundle["all_cands"])
             beats, _rej, _amp = apply_threshold(
@@ -248,12 +261,16 @@ class SignalController:
         fs:          int,
         params:      dict,
         progress_cb: "Optional[Callable[[int, str], None]]" = None,
+        failed:      "Optional[list[str]]" = None,
     ) -> dict:
         """Pure computation — no access to *self*, no Tkinter calls.
 
         Filters, normalises, fixes polarity, and finds all R-peak candidates.
         Returns a plain dict that ``_on_preview_done`` writes to ``self.*``
         atomically on the main thread.
+
+        *failed* collects the filter steps that raised and were left out.
+        A detector that raised gives no peak and a ``detector_warning``.
 
         This separation is the thread-safety contract:
         * Background workers call this method and return the bundle.
@@ -263,6 +280,7 @@ class SignalController:
             if progress_cb:
                 progress_cb(pct, msg)
 
+        failed = failed if failed is not None else []
         no_filter = params.get("no_filter", False)
         sig = sig_raw.copy()
 
@@ -277,6 +295,7 @@ class SignalController:
                 sig = bandpass(sig, fs, params["lp"], params["hp"])
             except Exception as exc:
                 log.warning("bandpass skipped: %s", exc)
+                failed.append("band-pass")
 
             if params["notch"]:
                 _prog(25, "Notch filtering…")
@@ -284,6 +303,7 @@ class SignalController:
                     sig = notch(sig, fs)
                 except Exception as exc:
                     log.warning("notch skipped: %s — check fs vs notch frequency", exc)
+                    failed.append("notch")
 
             if params["clean_method"] != "none":
                 _prog(35, "NeuroKit2 clean…")
@@ -293,6 +313,7 @@ class SignalController:
                                        method=params["clean_method"])
                 except Exception as exc:
                     log.warning("nk.ecg_clean skipped: %s", exc)
+                    failed.append("ecg_clean")
 
         _prog(45, "Normalising filtered signal…")
         sig = normalize(np.asarray(sig, dtype=float))
@@ -325,6 +346,7 @@ class SignalController:
             _prog(48, "Polarity correction…")
             sig, inverted, _, _ = fix_polarity(sig, fs, params["min_rr_ms"], force_polarity=force_pol)
             _prog(50, "CWT — separating noise / QRS / J-wave…")
+            warning: Optional[str] = None
             try:
                 peaks_wt, proms_wt, _t_amp_wt = detect_peaks_wavelet(
                     sig,
@@ -333,15 +355,14 @@ class SignalController:
                     peak_distance_ms=params.get("peak_distance_ms", MouseECG.PEAK_DISTANCE_MS),
                 )
             except ImportError:
-                log.warning(
-                    "PyWavelets non installé — "
-                    "pip install PyWavelets  (fallback: auto)"
-                )
+                log.warning("PyWavelets non installé — pip install PyWavelets")
+                warning = _detector_failed("Wavelet", "PyWavelets is not installed")
                 peaks_wt  = np.array([], dtype=int)
                 proms_wt  = np.array([])
                 _t_amp_wt  = 0.0
             except Exception as exc:
-                log.warning("Wavelet detection failed, falling back to auto: %s", exc)
+                log.warning("Wavelet detection failed: %s", exc)
+                warning = _detector_failed("Wavelet")
                 peaks_wt  = np.array([], dtype=int)
                 proms_wt  = np.array([])
                 _t_amp_wt  = 0.0
@@ -354,6 +375,7 @@ class SignalController:
                 "all_cands":       peaks_wt,
                 "all_proms":       proms_wt if len(proms_wt) else np.ones(len(peaks_wt)),
                 "inverted":        inverted,
+                "detector_warning": warning,
             }
 
         if "sg" in det_method.lower() or "deriv" in det_method.lower():
@@ -367,6 +389,7 @@ class SignalController:
             else:
                 inverted = False  # utilisateur a géré la polarité manuellement
             _prog(50, "SG derivative detection…")
+            warning = None
             try:
                 sg_window_ms = float(params.get("sg_window_ms", 20.0))
             except (TypeError, ValueError):
@@ -382,7 +405,8 @@ class SignalController:
                     target_fs=float(params.get("sg_target_fs", 10000)),
                 )
             except Exception as exc:
-                log.warning("SG+derivative detection failed, falling back to auto: %s", exc)
+                log.warning("SG+derivative detection failed: %s", exc)
+                warning = _detector_failed("SG + Derivative")
                 peaks_sg = np.array([], dtype=int)
                 proms_sg = np.array([])
                 _t_amp_sg = 0.0
@@ -395,6 +419,7 @@ class SignalController:
                 "all_cands":       peaks_sg,
                 "all_proms":       proms_sg if len(proms_sg) else np.ones(len(peaks_sg)),
                 "inverted":        inverted,
+                "detector_warning": warning,
             }
 
         if "envelope" in det_method.lower() or "max" in det_method.lower():
@@ -410,6 +435,7 @@ class SignalController:
             else:
                 inverted = False
             _prog(55, "Envelope Max detection…")
+            warning = None
             try:
                 peaks_em, proms_em, _t_amp_em = detect_peaks_envelope_max(
                     sig,
@@ -418,7 +444,8 @@ class SignalController:
                     peak_distance_ms=params.get("peak_distance_ms", MouseECG.PEAK_DISTANCE_MS),
                 )
             except Exception as exc:
-                log.warning("Envelope Max detection failed, falling back to auto: %s", exc)
+                log.warning("Envelope Max detection failed: %s", exc)
+                warning = _detector_failed("Envelope Max")
                 peaks_em = np.array([], dtype=int)
                 proms_em = np.array([])
                 _t_amp_em = 0.0
@@ -431,6 +458,7 @@ class SignalController:
                 "all_cands":       peaks_em,
                 "all_proms":       proms_em if len(proms_em) else np.ones(len(peaks_em)),
                 "inverted":        inverted,
+                "detector_warning": warning,
             }
 
         if "ml" in det_method.lower() or "machine" in det_method.lower():
@@ -487,7 +515,8 @@ class SignalController:
                 proms_ml = np.array([])
                 _t_amp_ml = 0.0
             except Exception as exc:
-                log.warning("ML detection failed, falling back to auto: %s", exc)
+                log.warning("ML detection failed: %s", exc)
+                detector_warning = _detector_failed("ML")
                 peaks_ml = np.array([], dtype=int)
                 proms_ml = np.array([])
                 _t_amp_ml = 0.0

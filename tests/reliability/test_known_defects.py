@@ -3,7 +3,7 @@ that is wanted. They are expected failures: strict, so a correction makes
 its test pass, which fails the suite until the marker is removed with it.
 
 The names C1…, I1… and M1… are those of the audit report. Order of the
-corrections agreed on: C1, C3, C2, C4, C5, C6. Corrected: C1 (tests/ui/test_sampling_rate.py), C2, C3, C6, I1.
+corrections agreed on: C1, C3, C2, C4, C5, C6. Corrected: C1 (tests/ui/test_sampling_rate.py), C2, C3, C6, I1, I2.
 C5 stays a defect on purpose: the user chose to keep the detection of SG and Envelope (2026-12-24).
 """
 from __future__ import annotations
@@ -92,21 +92,24 @@ def test_i1_sg_says_that_it_inverted_the_trace():
     assert b["inverted"]
 
 
-@defect("I2", "a detector that fails gives no peak and no reason")
 def test_i2_a_failed_detector_is_reported(monkeypatch):
     def broken(*a, **k):
         raise ValueError("broken")
     monkeypatch.setattr(sc, "detect_peaks_envelope_max", broken)
     b = _bundle(_trace(), detection_method="envelope_max")
-    assert len(b["all_cands"]) or b.get("detector_warning")
+    assert not len(b["all_cands"])
+    assert "Envelope Max detection failed" in b["detector_warning"] and b["prepare_failed"]
+    ok = _bundle(_trace(), detection_method="sg_derivative")
+    assert not ok["prepare_failed"] and not ok["detector_warning"]
 
 
-@defect("I2", "the report names a filter that was not applied")
 def test_i2_a_filter_not_applied_is_not_reported(monkeypatch):
     def broken(*a, **k):
         raise ValueError("broken")
     monkeypatch.setattr(sc, "bandpass", broken)
-    assert not _bundle(_trace(), no_filter=False)["filter_text"].startswith("Butterworth band-pass")
+    b = _bundle(_trace(), no_filter=False)
+    assert b["filter_text"].startswith("band-pass not applied")
+    assert "band-pass" in b["detector_warning"] and b["prepare_failed"]
 
 
 @defect("I3", "artifact correction removes real beats of a variable rhythm")
