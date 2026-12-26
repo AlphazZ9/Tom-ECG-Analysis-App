@@ -154,7 +154,6 @@ def test_i5_a_registry_write_that_fails_says_so(tmp_path, monkeypatch):
 
 # ── minor ────────────────────────────────────────────────────────────────
 
-@defect("M1", "the rate of a .mat is rounded to an integer")
 def test_m1_the_duration_of_a_mat_is_exact(tmp_path):
     from ecg.io.loaders import load_mat_signal
     dt = 0.000972

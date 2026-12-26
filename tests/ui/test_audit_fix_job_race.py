@@ -228,7 +228,7 @@ def test_session_restore_landing_on_another_file_is_dropped(monkeypatch):
 def test_restore_worker_reads_the_file_it_was_started_for(monkeypatch):
     read: list = []
 
-    def _load(path, channel):
+    def _load(path, channel, **_kw):
         read.append(path)
         raise IOError("stop here")
     monkeypatch.setattr(sc_module, "load_mat_signal", _load)

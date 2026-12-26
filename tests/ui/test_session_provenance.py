@@ -51,7 +51,7 @@ def _restore(monkeypatch, app, state):
     state = json.loads(json.dumps(state, cls=_SessionEncoder),
                        object_hook=_session_decode_hook)
     monkeypatch.setattr(sc_module, "load_mat_signal",
-                        lambda path, ch=None: (np.zeros(int(FILE_S * FS)), "ECG", None, FS))
+                        lambda path, ch=None, **_kw: (np.zeros(int(FILE_S * FS)), "ECG", None, FS))
     seen: list = []
     app._compute_preview_bundle = lambda sig, fs, params, **kw: seen.append((len(sig), params)) or {}
     return SessionController(app).restore_session_worker(state), seen
@@ -137,8 +137,8 @@ def test_loading_records_the_crop_in_file_time(monkeypatch):
 
     rng = np.random.default_rng(0)
     monkeypatch.setattr(sig_module, "load_mat_signal",
-                        lambda path, ch=None: (rng.normal(size=int(FILE_S * FS)),
-                                               "ECG", None, FS))
+                        lambda path, ch=None, **_kw: (rng.normal(size=int(FILE_S * FS)),
+                                                      "ECG", None, FS))
     app = SimpleNamespace(signal=SignalState(filepath="recording.mat"),
                           after=lambda ms, fn: None)
     params = FilterParams(t_start=2.0, t_end=12.0).to_dict()
@@ -182,7 +182,7 @@ def test_a_trace_turned_over_since_the_session_is_said(monkeypatch, invert, now,
     state = json.loads(json.dumps(SessionController(app).collect_session_state(), cls=_SessionEncoder),
                        object_hook=_session_decode_hook)
     monkeypatch.setattr(sc_module, "load_mat_signal",
-                        lambda path, ch=None: (np.zeros(int(FILE_S * FS)), "ECG", None, FS))
+                        lambda path, ch=None, **_kw: (np.zeros(int(FILE_S * FS)), "ECG", None, FS))
     app._compute_preview_bundle = lambda sig, fs, params, **kw: {"inverted": now}
     bundle = SessionController(app).restore_session_worker(state)
     assert bundle["signal_inverted"] is now

@@ -400,7 +400,7 @@ def test_session_round_trip_restores_the_panel_parameters(monkeypatch):
                                             "post_s": 25.0, "zscore": True}
     state = json.loads(json.dumps(state, cls=_SessionEncoder), object_hook=_session_decode_hook)
     monkeypatch.setattr(sc_module, "load_mat_signal",
-                        lambda path, ch=None: (np.zeros(1000), "ECG", None, FS))
+                        lambda path, ch=None, **_kw: (np.zeros(1000), "ECG", None, FS))
     app._compute_preview_bundle = lambda sig, fs, params, **kw: {}
     bundle = SessionController(app).restore_session_worker(state)
     fresh, _ = _computed()

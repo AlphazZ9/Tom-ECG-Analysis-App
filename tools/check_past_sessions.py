@@ -68,7 +68,7 @@ def check_session(path: Path, recording: str, index: "dict[str, list[str]]") -> 
         reasons.append("fichier introuvable : fs non vérifiée")
     else:
         try:
-            found = load_mat_signal(source, str(prep.get("channel") or ""))[3]
+            found = load_mat_signal(source, str(prep.get("channel") or ""), session_fs=fs)[3]
         except Exception as exc:
             reasons.append(f"fichier illisible : {exc}")
         else:

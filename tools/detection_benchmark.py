@@ -240,7 +240,7 @@ def load_reference_signal(ref: Reference, remaps: "list[tuple[str, str]]",
     prep_raw = (state or {}).get("prepare_params") or (state or {}).get("filter_params") or {}
     saved = FilterParams.from_dict(prep_raw) if prep_raw else FilterParams()
     try:
-        sig, _ch, _keys, fs_file = load_mat_signal(path, saved.channel)
+        sig, _ch, _keys, fs_file = load_mat_signal(path, saved.channel, session_fs=ref.fs)
     except Exception as exc:
         ref.note = f"could not read the file: {exc}"
         return False
