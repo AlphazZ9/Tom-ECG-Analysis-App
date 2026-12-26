@@ -248,6 +248,17 @@ PLV_BEAT_DEV = 0.25     # a beat whose rate is this far off the cycle's median i
 PHASE_BINS = 12         # bins of the mean heart rate over the cycle (the figure)
 
 
+def _phase_weights(ph: np.ndarray) -> np.ndarray:
+    """How much of the cycle each beat stands for (radians, summing to 2π):
+    half the way to the beat before and half the way to the one after, the
+    cycle closing on itself."""
+    if len(ph) == 1:
+        return np.array([2.0 * np.pi])
+    before = np.r_[ph[-1] - 2.0 * np.pi, ph[:-1]]
+    after = np.r_[ph[1:], ph[0] + 2.0 * np.pi]
+    return (after - before) / 2.0
+
+
 def _cycle_vectors(res: "resp.Breaths", review: "Sequence[dict]", t_h: np.ndarray,
                    hr: np.ndarray, t_lo: float, t_hi: float
                    ) -> "tuple[np.ndarray, list[np.ndarray], list[np.ndarray]]":
@@ -288,16 +299,20 @@ def _cycle_vectors(res: "resp.Breaths", review: "Sequence[dict]", t_h: np.ndarra
         if len(y) < PLV_MIN_BEATS:
             continue
         ph = 2.0 * np.pi * (x - a) / (b - a)
-        design = np.column_stack([np.ones(len(y)), np.cos(ph), np.sin(ph)])
-        try:
-            c0, c1, c2 = np.linalg.lstsq(design, y, rcond=None)[0]
-        except np.linalg.LinAlgError:       # pragma: no cover - degenerate cycle
+        # The first Fourier coefficient of the rate over the cycle, each beat
+        # weighted by the share of the cycle it stands for (the beats are not
+        # evenly spread). Sums only: a least-squares fit of the same cosine
+        # gives the same answer, but through a solver whose last digits
+        # differ between machines, and on a cycle of four beats that showed
+        # in the result.
+        w = _phase_weights(ph)
+        mean_y = float(np.sum(w * y) / (2.0 * np.pi))
+        z = complex(np.sum(w * (y - mean_y) * np.exp(1j * ph)) / np.pi)
+        if not np.isfinite(z.real) or not np.isfinite(z.imag) or z == 0:
             continue
-        if not (np.isfinite(c1) and np.isfinite(c2)) or (c1 == 0.0 and c2 == 0.0):
-            continue
-        vec.append(complex(c1, c2))
+        vec.append(z)
         phases.append(ph)
-        rates.append(y - c0)
+        rates.append(y - mean_y)
     return np.asarray(vec, dtype=complex), phases, rates
 
 

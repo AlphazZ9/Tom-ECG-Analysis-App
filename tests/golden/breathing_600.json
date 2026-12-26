@@ -192,19 +192,19 @@
    "basis_n": 255,
    "basis_total": "None",
    "state": "up to date",
-   "value": 0.03710516802019617
+   "value": 0.004017740995454573
   },
   "breathing.rsa_plv_amp": {
    "basis_n": 255,
    "basis_total": "None",
    "state": "up to date",
-   "value": 2.682769635769814
+   "value": 2.7076399361017662
   },
   "breathing.rsa_plv_phase": {
    "basis_n": 255,
    "basis_total": "None",
    "state": "up to date",
-   "value": 62.435111330556445
+   "value": 62.290293105101114
   },
   "core.duration_s": {
    "basis_n": "None",
