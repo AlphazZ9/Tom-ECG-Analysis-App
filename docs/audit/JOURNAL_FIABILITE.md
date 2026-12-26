@@ -463,3 +463,21 @@ Mesure sur 120 tirages simulés à LF/HF constant (110 ms de RR moyen, LF dès 0
 | 300 s | 1,12 | 1,03–1,24 | 6 % |
 
 Le seuil dit où LF devient mesurable, pas où il devient précis : 5 min restent préférables pour comparer.
+
+## M1 : fréquence exacte des .mat (2026-12-26)
+
+Une fréquence non entière était arrondie : 972 µs donne 1028,807 Hz, lue 1029 Hz. Le signal est maintenant rééchantillonné
+à une fréquence ronde (1000 Hz) par un rapport exact, comme c'était déjà fait pour les `.smr`.
+**Les résultats changent, très peu, et seulement pour les `.mat` à fréquence non entière.** Les autres ne changent pas.
+Mesure sur un ECG synthétique de 20 min à 1028,807 Hz, détecteur Auto (10 910 battements, tous trouvés avant et après) :
+
+| Mesure | Vrai | Avant (1029 Hz) | Après (1000 Hz) |
+| --- | --- | --- | --- |
+| FC (bpm) | 545,556 | 545,658 | 545,555 |
+| Dernier battement (s) | 1199,868 | 1199,642 | 1199,868 |
+| RMSSD (ms) | 3,837 | 3,888 | 3,907 |
+| LF/HF | non calculé | 0,8083 | 0,8027 |
+
+Le RMSSD monte de 0,5 %, car 1000 Hz est un peu plus grossier que 1029 Hz (voir M2).
+Une session enregistrée avant garde son signal à 1029 Hz, ses pics et ses résultats, jusqu'à une nouvelle détection.
+Non vérifié sur un vrai fichier : le disque de Tom n'était pas branché.

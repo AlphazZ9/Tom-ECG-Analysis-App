@@ -346,7 +346,7 @@ class SessionController:
         prep = FilterParams.from_dict(prep_raw) if isinstance(prep_raw, dict) else fp
 
         try:
-            sig_raw, detected_ch, _, detected_fs = load_mat_signal(path, prep.channel)
+            sig_raw, detected_ch, _, detected_fs = load_mat_signal(path, prep.channel, session_fs=fs)
         except Exception as exc:
             raise RuntimeError(f"Could not reload signal from {path}: {exc}") from exc
 

@@ -163,7 +163,8 @@ def _detect_fs_from_mat(raw: dict, channel: str) -> Optional[float]:
 
     Returns
     -------
-    float or None
+    float or None : the exact rate, whole or not (972 µs -> 1028.807 Hz);
+    ``to_integer_rate`` makes the signal the app works on.
     """
     # Try channel-struct interval field (Spike2 primary path)
     ch = raw.get(channel)
@@ -175,7 +176,7 @@ def _detect_fs_from_mat(raw: dict, channel: str) -> Optional[float]:
                 try:
                     interval = float(np.array(v).flat[0])
                     if 1e-6 < interval < 1.0:   # plausible 1–1 000 000 Hz
-                        return round(1.0 / interval)
+                        return 1.0 / interval
                 except Exception as _exc:
                     log.debug("_detect_fs_from_mat: interval field %r unusable: %s", attr, _exc)
         # Some exports store fs directly
@@ -185,7 +186,7 @@ def _detect_fs_from_mat(raw: dict, channel: str) -> Optional[float]:
                 try:
                     fs_val = float(np.array(v).flat[0])
                     if 100 <= fs_val <= 500_000:
-                        return round(fs_val)
+                        return fs_val
                 except Exception as _exc:
                     log.debug("_detect_fs_from_mat: fs field %r unusable: %s", attr, _exc)
 
@@ -197,7 +198,7 @@ def _detect_fs_from_mat(raw: dict, channel: str) -> Optional[float]:
             try:
                 fs_val = float(np.array(v).flat[0])
                 if 100 <= fs_val <= 500_000:
-                    return round(fs_val)
+                    return fs_val
             except Exception as _exc:
                 log.debug("_detect_fs_from_mat: top-level key %r unusable: %s", key, _exc)
     return None
@@ -219,7 +220,7 @@ def _detect_fs_from_hdf5_obj(f: "Any", channel: str) -> Optional[float]:
                 try:
                     interval = float(np.array(v).flat[0])
                     if 1e-6 < interval < 1.0:
-                        return round(1.0 / interval)
+                        return 1.0 / interval
                 except Exception as _exc:
                     log.debug("_detect_fs_from_hdf5_obj: interval attr %r unusable: %s", attr, _exc)
         for attr in ("fs", "Fs", "sample_rate"):
@@ -228,7 +229,7 @@ def _detect_fs_from_hdf5_obj(f: "Any", channel: str) -> Optional[float]:
                 try:
                     fs_val = float(np.array(v).flat[0])
                     if 100 <= fs_val <= 500_000:
-                        return round(fs_val)
+                        return fs_val
                 except Exception as _exc:
                     log.debug("_detect_fs_from_hdf5_obj: fs attr %r unusable: %s", attr, _exc)
     # Top-level datasets
@@ -238,7 +239,7 @@ def _detect_fs_from_hdf5_obj(f: "Any", channel: str) -> Optional[float]:
             try:
                 fs_val = float(np.array(v).flat[0])
                 if 100 <= fs_val <= 500_000:
-                    return round(fs_val)
+                    return fs_val
             except Exception as _exc:
                 log.debug("_detect_fs_from_hdf5_obj: top-level key %r unusable: %s", key, _exc)
     return None
@@ -386,6 +387,28 @@ def integer_rate(fs_in: float) -> "tuple[int, int, int]":
     fs_out = max(1, int(fs_in // step) * step)
     ratio = Fraction(fs_out / fs_in).limit_denominator(5000)
     return fs_out, ratio.numerator, ratio.denominator
+
+
+# A rate this close to a whole one is that one, written in single precision.
+_WHOLE_RATE_TOL = 1e-5
+
+
+def to_integer_rate(sig: np.ndarray, fs: float,
+                    session_fs: "Optional[float]" = None) -> "tuple[np.ndarray, float]":
+    """(*sig* at a whole rate, that rate), as for a Spike2 file: a rate that is
+    not whole is resampled to a round one (``integer_rate``).
+
+    *session_fs*: the rate of a session saved when it was only rounded (1029 for
+    1028.807 Hz). Its peaks are positions in that signal: it is kept as it was."""
+    whole = round(fs)
+    if abs(fs - whole) <= _WHOLE_RATE_TOL * fs:
+        return sig, float(whole)
+    if session_fs is not None and int(session_fs) == whole:
+        return sig, float(whole)
+    fs_out, up, down = integer_rate(fs)
+    from scipy.signal import resample_poly
+    log.info("Signal resampled %.4f -> %d Hz (x%d/%d)", fs, fs_out, up, down)
+    return resample_poly(np.asarray(sig, dtype=np.float64), up, down), float(fs_out)
 
 
 def _ecg_likeness(x: np.ndarray, fs: float) -> float:
@@ -606,6 +629,7 @@ def list_spike2_channels(filepath: str) -> str:
 def load_mat_signal(
     filepath: str,
     channel: str,
+    session_fs: "Optional[float]" = None,
 ) -> tuple[np.ndarray, str, list[str], Optional[float]]:
     """Load an ECG signal from a MATLAB .mat file (v5/v6 or v7.3 HDF5).
 
@@ -613,13 +637,16 @@ def load_mat_signal(
     ----------
     filepath : str   Path to the .mat file.
     channel  : str   Preferred variable name.  Auto-selects if not found.
+    session_fs : float, optional   Rate of the saved session or peaks this
+        signal is read for (see ``to_integer_rate``).
 
     Returns
     -------
     signal           : np.ndarray (float64, 1-D)
     detected_channel : str
     all_keys         : list[str]
-    detected_fs      : float or None  — sampling rate read from file metadata
+    detected_fs      : float or None  — sampling rate of *signal*, always whole:
+        a file at another rate is resampled (``to_integer_rate``)
 
     Raises
     ------
@@ -639,6 +666,8 @@ def load_mat_signal(
         flat = _flatten_mat_dict(raw)
         sig, ch, keys = _pick_best_channel(flat, channel)
         detected_fs = _detect_fs_from_mat(raw, _base_key(ch))
+        if detected_fs is not None:
+            sig, detected_fs = to_integer_rate(sig, detected_fs, session_fs)
         return sig, ch, keys, detected_fs
     except NotImplementedError:
         pass  # v7.3 HDF5 — fall through
@@ -655,6 +684,8 @@ def load_mat_signal(
         flat = _flatten_hdf5_file_obj(f)
         sig, ch, keys = _pick_best_channel(flat, channel)
         detected_fs = _detect_fs_from_hdf5_obj(f, _base_key(ch))
+    if detected_fs is not None:
+        sig, detected_fs = to_integer_rate(sig, detected_fs, session_fs)
     return sig, ch, keys, detected_fs
 
 
