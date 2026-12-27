@@ -1160,6 +1160,7 @@ _SYNC_MODULES = (
     "ecg.ui.fs_dialog",
     "ecg.ui.experiment_dialog",
     "ecg.ui.tab_breathing",
+    "ecg.ui.tile_flow",
 )
 
 
