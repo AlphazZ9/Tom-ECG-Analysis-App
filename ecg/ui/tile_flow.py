@@ -12,6 +12,7 @@ when the strip is too narrow for one.
 from __future__ import annotations
 
 import logging
+import math
 import tkinter as tk
 from typing import Any, Optional, Sequence
 
@@ -130,10 +131,19 @@ class Tile(ctk.CTkFrame):
 
 
 class TileFlow(ctk.CTkFrame):
-    """The strip: add() the tiles, then refit() after changing their texts."""
+    """The strip: add() the tiles, then refit() after changing their texts.
+
+    It takes the width it is given and never asks for one: the tiles are in a
+    frame placed inside it, which only passes its height on. Asking for the
+    width just laid out (or a few px more, the time the texts wrap again), it
+    moved the size of a window that follows its content, which laid the tiles
+    out again, without end: the window froze."""
 
     def __init__(self, master: Any) -> None:
-        super().__init__(master, fg_color="transparent")
+        super().__init__(master, fg_color="transparent", width=1, height=1)
+        self._inner = ctk.CTkFrame(self, fg_color="transparent", width=1, height=1)
+        self._inner.place(x=0, y=0, relwidth=1.0)
+        self._inner.bind("<Configure>", lambda _e: self._follow_height())
         self.tiles: "list[Tile]" = []
         self.layout_rows: "list[list[int]]" = []
         self._done: "Optional[tuple]" = None
@@ -142,10 +152,15 @@ class TileFlow(ctk.CTkFrame):
         self.bind("<Configure>", lambda _e: self.refit())
 
     def add(self, title: str, unit: str = "", note_min: int = NOTE_MIN) -> Tile:
-        t = Tile(self, title, unit, note_min)
+        t = Tile(self._inner, title, unit, note_min)
         t.grid(row=0, column=len(self.tiles), sticky="nsew")
         self.tiles.append(t)
         return t
+
+    def _follow_height(self) -> None:
+        h = math.ceil(self._inner.winfo_height() / float(self._get_widget_scaling()))
+        if h != self.cget("height"):
+            self.configure(height=h)
 
     def refit(self) -> None:
         """Lay the tiles out again, once, when Tk is next idle."""
@@ -187,7 +202,7 @@ class TileFlow(ctk.CTkFrame):
         # One grid for all the rows: a column between any two tile sides.
         edges = sorted({e for _i, _r, a, b in spans for e in (a, b)})
         for c in range(max(self._ncol, len(edges) - 1)):
-            self.grid_columnconfigure(
+            self._inner.grid_columnconfigure(
                 c, minsize=edges[c + 1] - edges[c] if c < len(edges) - 1 else 0)
         self._ncol = len(edges) - 1
         for i, r, a, b in spans:

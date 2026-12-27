@@ -79,6 +79,11 @@ def test_no_text_is_cut_at_any_width(root, scale):
             flow._fit = real
             assert not fits                             # settled, not laid out again
             assert flow.winfo_width() == width
+            # It asks for no width: it cannot move a window that follows its
+            # content, which would lay it out again without end (a freeze).
+            assert flow.winfo_reqwidth() <= 2
+            assert flow.winfo_height() >= max(t.winfo_y() + t.winfo_height()
+                                              for t in flow.tiles)
             n_rows.append(len(flow.layout_rows))
             for t in flow.tiles:
                 assert t.winfo_x() >= 0 and t.winfo_x() + t.winfo_width() <= width
