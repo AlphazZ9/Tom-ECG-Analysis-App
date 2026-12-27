@@ -37,8 +37,8 @@ from ecg.ui.popover import Popover
 from ecg.ui.theme import (
     BG, BLUE, BORDER2, combo_style, FONT_BADGE, FONT_HINT, FONT_SMALL, MUTED,
     ORANGE, PAGE_PAD_X, PAGE_PAD_Y, SPACE_M, SPACE_S, SPACE_XS, TEXT, button_style, card_style, input_style,
-    cell_style, FONT_KPI_LABEL, FONT_KPI_VALUE,
 )
+from ecg.ui.tile_flow import NOTE_MIN, TileFlow
 from ecg.ui.widgets import PillGroup
 
 # pyright: reportGeneralTypeIssues=false
@@ -979,23 +979,12 @@ class BreathingTabMixin:
         # same label / value / note fonts.
         tiles_card = ctk.CTkFrame(page, **card_style())
         tiles_card.grid(row=1, column=0, sticky="ew", padx=PAGE_PAD_X, pady=(0, SPACE_S))
-        tiles = ctk.CTkFrame(tiles_card, fg_color="transparent")
+        tiles = self._br_tile_flow = TileFlow(tiles_card)
         tiles.pack(fill="x", padx=SPACE_S, pady=SPACE_S)
         self._br_tiles: "dict[str, Any]" = {}
-        for i, (key, label, unit, _f) in enumerate(_TILES):
+        for key, label, unit, _f in _TILES:
             wide = key == "review"
-            tiles.grid_columnconfigure(i, weight=3 if wide else 2, uniform=None)
-            tile = ctk.CTkFrame(tiles, **cell_style())
-            tile.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 6, 0))
-            ctk.CTkLabel(tile, text=label, font=FONT_KPI_LABEL, text_color=MUTED, anchor="w",
-                         height=14).grid(row=0, column=0, columnspan=2, sticky="w",
-                                         padx=10, pady=(6, 0))
-            tile.value_label = ctk.CTkLabel(tile, text="—", font=FONT_KPI_VALUE,
-                                            text_color=TEXT, anchor="w", height=22)
-            tile.value_label.grid(row=1, column=0, sticky="w", padx=(10, 4), pady=(0, 6))
-            tile.note_label = ctk.CTkLabel(tile, text=unit, font=FONT_HINT, text_color=MUTED,
-                                           anchor="w", justify="left", height=22)
-            tile.note_label.grid(row=1, column=1, sticky="w", padx=(0, 10), pady=(0, 6))
+            tile = tiles.add(label, unit, note_min=230 if wide else NOTE_MIN)
             if wide:
                 for w in (tile, *tile.winfo_children()):
                     w.bind("<Button-1>", lambda _e: self._breathing_goto_todo())
@@ -1224,7 +1213,7 @@ class BreathingTabMixin:
         self._show_breathing_coupling(cp)
 
     def _show_breathing_coupling(self: ECGApp, cp: "Optional[Any]") -> None:
-        for key, _l, unit, fmt in _TILES:
+        for key, _l, _u, fmt in _TILES:
             if key not in _COUPLING_TILES:
                 continue
             tile = self._br_tiles[key]
@@ -1237,11 +1226,10 @@ class BreathingTabMixin:
                 # heart rate were silent until now: the value simply went
                 # missing, with nothing said about why.
                 n_alias = int(getattr(cp, "hf_aliased", 0) or 0) if cp is not None else 0
-                tile.note_label.configure(
-                    text=unit
-                    + (f"\npeak ×{peak:.1f} the bands beside" if np.isfinite(peak) else "")
-                    + (f"\n{n_alias} × {bh.HF_WIN_S:.0f} s left out: breathing past half the "
-                       "heart rate" if n_alias else ""))
+                tile.set_note("\n".join(
+                    ([f"peak ×{peak:.1f} the bands beside"] if np.isfinite(peak) else [])
+                    + ([f"{n_alias} × {bh.HF_WIN_S:.0f} s left out: breathing past half the "
+                        "heart rate"] if n_alias else [])))
                 continue
             if key == "rsa_plv":
                 v = cp.plv if cp is not None else float("nan")
@@ -1250,8 +1238,8 @@ class BreathingTabMixin:
                 amp = cp.plv_amp_bpm if cp is not None else float("nan")
                 where = (f" at {cp.plv_phase_pct:.0f} % of the cycle"
                          if cp is not None and np.isfinite(cp.plv_phase_pct) else "")
-                tile.note_label.configure(
-                    text="0 = unrelated, 1 = the same swing every breath"
+                tile.set_note(
+                    "0 = unrelated, 1 = the same swing every breath"
                     + (f"\n{amp:.1f} bpm{where} ({cp.plv_cycles} cycles)"
                        if cp is not None and np.isfinite(amp)
                        else f"\nunder {bh.PLV_MIN_CYCLES} breath cycles measured"))
@@ -1260,9 +1248,9 @@ class BreathingTabMixin:
             tile.value_label.configure(text=fmt.format(v) if np.isfinite(v) else "—",
                                        text_color=TEXT)
             lag = cp.lag_s if cp is not None else float("nan")
-            tile.note_label.configure(
-                text=unit + (f"\nHR lags {lag:+.0f} s (r {cp.lag_r:.2f})"
-                             if cp is not None and np.isfinite(lag) else ""))
+            tile.set_note(f"HR lags {lag:+.0f} s (r {cp.lag_r:.2f})"
+                          if cp is not None and np.isfinite(lag) else "")
+        self._br_tile_flow.refit()
 
     def _refresh_breathing_tab(self: ECGApp, quick: bool = False,
                                reuse: bool = False) -> None:
@@ -1290,7 +1278,7 @@ class BreathingTabMixin:
         n_noise = len(cands) - n_todo
         met["review"] = float(n_todo) if res is not None else float("nan")
         cp, cp_known = self._breathing_coupling(res, review, later=quick)
-        for key, _l, unit, fmt in _TILES:
+        for key, _l, _u, fmt in _TILES:
             if key in _COUPLING_TILES:
                 if cp_known:
                     if key == "rsa_bpm":        # fills every coupling tile
@@ -1304,9 +1292,9 @@ class BreathingTabMixin:
             if key == "review":
                 head = (f"of {len(cands)} flagged · {n_noise} in noise" if cands
                         else "nothing flagged")
-                tile.note_label.configure(text=head + "\n" + LONG_RULE + " · " + LARGE_RULE,
-                                          text_color=MUTED)
+                tile.set_note(head + "\n" + LONG_RULE + " · " + LARGE_RULE)
                 tile.value_label.configure(text_color=ORANGE if n_todo else TEXT)
+        self._br_tile_flow.refit()
         tu = getattr(self.analysis, "breathing_tuning", None)
         st = getattr(self.analysis, "breathing_settings", None) or {}
         from_session = tu is None and st.get("tuned")
