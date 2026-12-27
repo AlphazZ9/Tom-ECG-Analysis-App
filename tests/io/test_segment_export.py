@@ -259,9 +259,33 @@ def test_main_exports_leave_out_a_comparison_run_before_the_intervals():
 
 def test_main_delta_labels_are_the_table_labels():
     pytest.importorskip("tkinter")
+    from ecg.experimental.breath_hr import COUPLING_METRICS
     from ecg.experimental.respiration import BREATH_METRICS
     from ecg.ui.compare_segments import CompareSegmentsMixin as M
     rows = (list(M._SEGMENT_TABLE_METRICS) + list(M._SEGMENT_INTERVAL_METRICS)
-            + list(BREATH_METRICS))
+            + list(BREATH_METRICS) + list(COUPLING_METRICS))
     label = {k: lbl for k, lbl, _u in rows}
     assert tuple(label[k] for k in se.MAIN_DELTA_KEYS) == se.MAIN_DELTA_LABELS
+
+
+def test_coupling_and_respiratory_hf_reach_every_prism_table():
+    """The coupling and the HF power at the breathing rate: a Prism table
+    each, a Δ % table for those a % makes sense of, titled as the Group tab
+    titles them (one template for both)."""
+    from ecg.experimental.breath_hr import COUPLING_METRICS
+    from ecg.io.group_compare import pct_table_title
+    from ecg.io.prism_template import recording_tables
+    res = _result()
+    five = ("rsa_plv", "rsa_plv_amp", "rsa_plv_phase", "br_hf_ms2", "br_hf_ratio")
+    rows = [m for m in COUPLING_METRICS if m[0] in five]
+    res.metrics = list(res.metrics) + rows
+    for k, seg in enumerate(res.segs):
+        seg.update({key: 0.5 * (k + 1) for key in five})
+    tables = {t[0]: t[1] for t in recording_tables(res)}
+    titles = {key: f"{label} ({unit})" if unit else label for key, label, unit in rows}
+    for key in five:
+        assert tables[titles[key]].iloc[0, 0] == 0.5
+        in_delta = key in se.MAIN_DELTA_KEYS
+        assert (pct_table_title(titles[key]) in tables) is in_delta
+        assert in_delta is (key in ("rsa_plv", "rsa_plv_amp", "br_hf_ms2"))
+    assert tables["Δ % Breath–HR coupling"].iloc[0, 0] == pytest.approx(100.0)
