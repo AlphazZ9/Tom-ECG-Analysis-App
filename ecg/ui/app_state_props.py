@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 from ecg.core.quality import Quality
 from ecg.core.wave_template import WaveTemplate
+from ecg.io import detection_prefs
 from ecg.ui.state import (
     SignalState, DetectionState, AnalysisState, UIState, SessionState,
 )
@@ -126,6 +127,8 @@ class StateProps:
         self.sw_notch:         "Optional[ctk.CTkSwitch]"  = None
         self.sw_invert_signal:  "Optional[ctk.CTkSwitch]"  = None
         self.sw_stim_artifacts: "Optional[ctk.CTkSwitch]"  = None
+        # A preference (Parameters), read by FilterParams.from_widgets.
+        self._subtract_stim: bool = detection_prefs.load()[detection_prefs.SUBTRACT_STIM]
         self.sw_filter_preview: "Optional[ctk.CTkSwitch]"  = None
         self.cb_clean:          "Optional[ctk.CTkComboBox]" = None
         self.sl_thr:            "Optional[ctk.CTkSlider]"  = None

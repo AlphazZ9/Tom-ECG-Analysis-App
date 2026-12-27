@@ -31,6 +31,7 @@ from ecg.core.ml_detector import (
     rate_outside_training, recording_rate_bpm, training_rate_range,
 )
 from ecg.core.stim_artifacts import stim_artifact_mask, stim_artifacts_text, stim_pulses
+from ecg.core.stim_subtract import stim_subtraction_text, subtract_stim_pulses
 from ecg.ui.ml_examples import NO_MODEL_STATUS, out_of_range_status
 from ecg.io.loaders import (
     list_channel_choices, load_mat_signal, read_spike2_marker_codes, read_spike2_markers,
@@ -210,11 +211,26 @@ class SignalController:
         prepare_params): a session restore re-prepares the signal from it
         rather than from widget values edited after detection.
 
-        *markers* (the file's event channels) serve the option "Remove
-        stimulation artifacts": its peaks leave the candidates, so that no
-        threshold brings them back."""
+        *markers* (the file's event channels) say when the stimulation pulses
+        were sent. With ``subtract_stim`` they are subtracted from the trace
+        the filters and the detection get; the raw trace shown stays the
+        recorded one. The option "Remove stimulation artifacts" then drops
+        peaks from the candidates, so that no threshold brings them back."""
         failed: "list[str]" = []
-        bundle = SignalController._preview_bundle(sig_raw, fs, params, progress_cb, failed)
+        subtraction = None
+        if params.get("subtract_stim", False):
+            try:
+                subtraction = subtract_stim_pulses(
+                    sig_raw, fs, stim_pulses(markers), float(params["min_rr_ms"]))
+            except Exception as exc:
+                log.warning("stimulation pulses not subtracted: %s", exc, exc_info=True)
+                failed.append("stimulation pulse subtraction")
+        subtracted = subtraction is not None and subtraction.n_done > 0
+        bundle = SignalController._preview_bundle(
+            subtraction.signal if subtraction is not None and subtracted else sig_raw,
+            fs, params, progress_cb, failed)
+        if subtracted:
+            bundle["signal_raw_norm"] = normalize(np.asarray(sig_raw, dtype=float))
         if failed:
             warnings = [f"Filter not applied: {', '.join(failed)} (see the log)",
                         bundle.get("detector_warning")]
@@ -230,6 +246,9 @@ class SignalController:
             bundle["all_proms"] = np.asarray(bundle["all_proms"])[keep]
         bundle["gaps"] = gaps if gaps is not None else np.zeros((0, 2), dtype=np.int64)
         bundle["filter_text"] = filter_description(params, fs, failed)
+        if subtraction is not None and subtraction.n_pulses:
+            bundle["filter_text"] += "; " + stim_subtraction_text(subtraction)
+            bundle["stim_subtraction"] = subtraction._replace(signal=np.zeros(0))
         if params.get("stim_artifacts", False):
             pulses, cands = stim_pulses(markers), np.asarray(bundle["all_cands"])
             beats, _rej, _amp = apply_threshold(
@@ -1170,6 +1189,13 @@ class SignalController:
         if gap_note:
             edits_note += f"  ·  {gap_note} marked as noise"
             kept = kept or gap_note
+        subtraction = bundle.get("stim_subtraction")
+        if subtraction is not None:
+            sub_note = (f"{subtraction.n_done} stimulation pulses subtracted (Show raw signal "
+                        "off to see the trace used)" if subtraction.n_done else
+                        f"stimulation pulses not subtracted ({subtraction.reason})")
+            edits_note += f"  ·  {sub_note}"
+            kept = kept or sub_note
         n_stim = bundle.get("n_stim_artifacts")
         if n_stim is not None:
             if not bundle.get("no_filter_mode"):

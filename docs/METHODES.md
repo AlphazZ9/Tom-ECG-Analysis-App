@@ -213,6 +213,28 @@ est devenu Sliding, *Beat Template* et *Intervals* sont Morphology & Intervals,
   même qu'avant. Le décompte *spanning removed beats* (noms de colonnes
   Excel et Prism conservés pour la compatibilité) inclut les intervalles des
   zones bruitées et ceux des battements manqués.
+- **Impulsions de stimulation soustraites avant la détection** (Parameters ›
+  Stimulation, activée par défaut). Dans un fichier Spike2 avec un canal STIM,
+  chaque impulsion est retirée du tracé brut avant les filtres et la détection,
+  quel que soit le détecteur. L'impulsion (~1 ms) est proche du pas
+  d'échantillonnage : sa hauteur et son signe changent d'une impulsion à
+  l'autre. Deux formes sont donc apprises sur les impulsions tombées entre deux
+  battements (deux premières composantes principales, 60 % d'impulsions aux
+  alentours les plus calmes), puis ajustées à chaque impulsion **en même temps
+  que le battement médian** des 60 s avant la stimulation, au décalage qui
+  convient le mieux. Seule la part de l'impulsion est soustraite, de −2 à
+  +4 ms ; aucun autre échantillon ne change. Rien n'est soustrait, et la ligne
+  *Filters* dit pourquoi, avec moins de 20 impulsions, des impulsions à moins de
+  18 ms l'une de l'autre (au-delà de ~55 Hz), une fréquence sous 500 Hz, moins de
+  10 battements avant et après, des impulsions calées sur les battements ou
+  aucune pointe visible. Contrôlé sur 12 enregistrements (N°4 BNST et N°5 CeA,
+  50 Hz pendant 10 s, 1 kHz, Filtering OFF) : sur les dix souris BNST, 733 des
+  736 battements vérifiés à la main pendant la stimulation sont trouvés avec
+  2 faux pics, contre 664 et 84 sans (Auto) ; hors stimulation, les pics sont les
+  mêmes à un près. Dans un des CeA, les impulsions se voient à peine et sont laissées. Les autres fréquences ne sont testées que
+  sur des tracés synthétiques. Le tracé brut affiché reste celui enregistré, et
+  la respiration en est toujours tirée. Une session enregistrée avant cette
+  option garde ses pics et ses résultats.
 - **Artefacts de stimulation** (option *Remove stimulation artifacts*,
   désactivée par défaut). Un pic détecté est retiré s'il est à moins de 1,5 ms
   d'une impulsion d'un canal STIM du fichier Spike2 **et** si ses alentours

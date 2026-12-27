@@ -61,3 +61,21 @@ def test_no_setting_of_the_recording_is_copied_and_their_home_is_named(root):
          and w.cget("text") == "Apply & Close").invoke()
     assert bool(root.sw_artifact.get())
     assert set(saved["aa"]) >= {"intervals", "breathing"}
+
+
+def test_the_stim_pulse_subtraction_is_on_and_can_be_switched_off(root):
+    from ecg.io import detection_prefs
+    label = "Subtract the stimulation pulses before detection (on by default)"
+    root._subtract_stim = detection_prefs.load()["subtract_stim"]
+    for wanted in (False, True):
+        before = set(root.winfo_children())
+        root._open_params_dialog()
+        (win,) = [w for w in root.winfo_children() if w not in before]
+        widgets = list(_walk(win))
+        sw = next(w for w in widgets if isinstance(w, ctk.CTkSwitch) and w.cget("text") == label)
+        assert bool(sw.get()) is not wanted
+        sw.toggle()
+        next(w for w in widgets if isinstance(w, ctk.CTkButton)
+             and w.cget("text") == "Apply & Close").invoke()
+        assert root._subtract_stim is wanted
+        assert detection_prefs.load() == {"subtract_stim": wanted}

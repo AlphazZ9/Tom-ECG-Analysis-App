@@ -29,7 +29,8 @@ def stimulated():
 
 
 def _peaks(x, markers, on=True, **params):
-    p = dict(FilterParams(stim_artifacts=on, **params).to_dict(), fs=int(FS))
+    # The pulses left in the trace: with subtract_stim there is little to drop.
+    p = dict(FilterParams(stim_artifacts=on, subtract_stim=False, **params).to_dict(), fs=int(FS))
     b = SignalController.compute_preview_bundle(x, int(FS), p, markers=markers)
     acc, _rej, _amp = apply_threshold(b["signal_flt"], b["all_cands"], b["all_proms"], 0.5, fs=FS)
     return np.sort(acc) / FS, b

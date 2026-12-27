@@ -215,6 +215,14 @@ pauses and bradycardias, with no R wave inside, stay in. **Review artifacts**
 lists these places: *add* puts the beat back, *keep* states that the interval
 is a real one and brings it back into the results.
 
+**Stimulation pulses.** In a Spike2 file with a STIM channel, **Detect Peaks**
+first takes each pulse out of the trace, so that the beats under the
+stimulation are found; the status line says how many pulses were subtracted.
+The raw trace stays as recorded: switch **Filters › Show raw signal** off to see
+the one the peaks were found on. To detect on the trace as recorded, switch it
+off in **Parameters › Stimulation**; the choice is kept. A session already saved
+keeps its peaks until you click Detect Peaks ([Methods](METHODS.md#hrv-analysis)).
+
 **Stimulation artifacts.** Under electrical stimulation, some pulses are taken
 for beats and the heart rate reads too high. Switch on **Filters › Remove
 stimulation artifacts**, then click **Detect Peaks**: the peaks on a pulse of
