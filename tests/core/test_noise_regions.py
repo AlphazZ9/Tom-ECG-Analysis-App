@@ -64,6 +64,16 @@ def test_a_drag_in_mark_noise_marks_a_region_and_a_right_click_removes_it():
     ctrl.on_detail_click(ev(3.0))
     ctrl.on_detail_release(ev(3.01))                    # a click: nothing
     assert len(app.analysis.noise_regions) == 1
+    # On screen the drag's length in pixels decides: a 20 ms spike is marked,
+    # a click that slipped on a wide view is not.
+    px = lambda t, x: NS(xdata=t, x=x, button=1, inaxes=None)
+    ctrl.on_detail_click(px(3.0, 100))
+    ctrl.on_detail_release(px(3.1, 102))
+    assert len(app.analysis.noise_regions) == 1 and "nothing marked" in status[-1]
+    ctrl.on_detail_click(px(3.0, 100))
+    ctrl.on_detail_release(px(3.02, 120))
+    assert app.analysis.noise_regions.pop(0) == {"t_start": 3.0, "t_end": 3.02, "note": ""}
+    changed.pop()
     ctrl.on_detail_click(ev(7.0, 3))                    # right-click inside: removed
     assert app.analysis.noise_regions == [] and len(changed) == 2
 

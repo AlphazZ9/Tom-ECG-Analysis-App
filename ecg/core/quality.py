@@ -51,6 +51,8 @@ MIN_RR = 5                   # fewer intervals than this: nothing said
 ARTIFACT = "artifact"
 MISSED = "missed"
 
+CHECK_TOLERANCE_S = 0.3      # a peak corrected in a place moves its ends by about an RR
+
 
 @dataclass(frozen=True)
 class Place:
@@ -77,6 +79,23 @@ class Quality:
     @property
     def n_missed(self) -> int:
         return self.count(MISSED)
+
+
+def check_mark(place: Place) -> "dict[str, Any]":
+    """The mark kept (session included) for a place the user looked at."""
+    return {"t_start": round(place.t_start, 3), "t_end": round(place.t_end, 3), "kind": place.kind}
+
+
+def mark_covers(mark: "Mapping[str, Any]", place: Place) -> bool:
+    """Whether *mark* was put on *place*, whose ends may have moved a little
+    since with the peaks. One that grew further has something new in it."""
+    return (mark.get("kind") == place.kind
+            and place.t_start >= float(mark["t_start"]) - CHECK_TOLERANCE_S
+            and place.t_end <= float(mark["t_end"]) + CHECK_TOLERANCE_S)
+
+
+def is_checked(place: Place, marks: "Iterable[Mapping[str, Any]]") -> bool:
+    return any(mark_covers(m, place) for m in marks)
 
 
 def plural(n: int, name: str) -> str:

@@ -15,8 +15,10 @@ import numpy as np
 import pytest
 
 import ecg
+from ecg.ui import tab_detection
 from ecg.ui.app_helpers import HelpersMixin
 from ecg.ui.context_strip import ContextStripMixin, unapplied_window_field
+from ecg.ui.detection_controller import DetectionController
 from ecg.ui.tab_detection import QUALITY_PANEL_W, QUALITY_LIST_MIN_H, TabDetectionMixin
 from ecg.ui.theme import THEME
 from tests.helpers import make_quality
@@ -80,7 +82,7 @@ class _Panel(TabDetectionMixin, HelpersMixin):
         self._slots = {}
         self.ui = SimpleNamespace(ml_section_open=False)
         self.signal = SimpleNamespace(filepath=None)
-        self.detection = SimpleNamespace(rpeaks_ok=None)
+        self.detection = SimpleNamespace(rpeaks_ok=None, checked_places=[])
 
     def after(self, *_a, **_k) -> None:
         pass
@@ -340,3 +342,69 @@ def test_ml_tooltips_float_rather_than_use_the_status_bar():
         assert tips() == []
     finally:
         root.destroy()
+
+
+def test_a_place_checked_is_ticked_and_the_next_one_shown():
+    root = _tk_root()
+    try:
+        p = _Panel()
+        p._build_quality_panel(_host(root, 900))
+        shown = []
+        p.nav_ctrl = SimpleNamespace(show_time=shown.append)
+        p._draw_detail = lambda: None
+        p.session = SimpleNamespace(dirty=False)
+        p.analysis_ctrl = SimpleNamespace(_same_peaks=lambda a, b: False)
+        p.detection_ctrl = DetectionController(p)
+        p._signal_flt = None
+        p.detection.agreement_pct = None
+        p.detection.sig_quality = make_quality(artifacts=(12.0, 40.0), missed=(20.0,))
+        p._refresh_quality_live()
+        assert p.btn_place_checked.cget("state") == "disabled"
+
+        p.list_places.selection_set(1)
+        p._show_selected_place()
+        assert p.btn_place_checked.cget("state") == "normal"
+        p.btn_place_checked.invoke()
+        assert p.list_places.get(1) == "✓ 20.0 s   missed beat?"
+        assert p.lbl_places.cget("text") == "Places to check (2 left of 3)"
+        assert p._quality_vals["sq_missed"].sub_label.cget("text") == "1 checked"
+        assert p._quality_vals["sq_missed"].cget("text") == "1"      # the measure stays
+        assert p.list_places.curselection() == (2,) and p.session.dirty
+        p.btn_place_checked.invoke()                                 # the last one: back to the first
+        assert p.list_places.curselection() == (0,)
+
+        # The peaks change around a place: still ticked, still selected.
+        p.detection.sig_quality = make_quality(artifacts=(12.1, 40.1), missed=())
+        p._refresh_quality_live()
+        assert p.list_places.get(0, "end") == ("12.1 s   artifact", "✓ 40.1 s   artifact")
+        assert p.list_places.curselection() == (0,)
+
+        p.list_places.selection_clear(0, "end")
+        p.list_places.selection_set(1)
+        p._show_selected_place()
+        assert p.btn_place_checked.cget("text") == "Uncheck"
+        p.btn_place_checked.invoke()
+        assert p.detection.checked_places == [m for m in p.detection.checked_places
+                                              if m["kind"] == "missed"]
+        assert p.lbl_places.cget("text") == "Places to check (2)"
+    finally:
+        root.destroy()
+
+
+def test_beats_kept_in_a_review_leave_the_button_count(monkeypatch):
+    found = [{"type": "ectopic", "sample": s} for s in (100, 200, 300)]
+    monkeypatch.setattr(tab_detection, "detect_rr_artifacts", lambda *a, **k: found)
+    monkeypatch.setattr(tab_detection.threading, "Thread",
+                        lambda target, daemon: SimpleNamespace(start=target))
+    kept = set()
+    p = SimpleNamespace(_signal_flt=np.zeros(10), _fs=1000.0, _artifact_count_seen=None,
+                        _artifact_count_busy=False, ent_minrr=None, _safe_float=lambda _w, d: d,
+                        analysis_ctrl=SimpleNamespace(kept_in_review=lambda: set(kept),
+                                                      hrv_rr_bounds=lambda quiet: (0, 1)))
+    rp = np.arange(10)
+    count = lambda: TabDetectionMixin._artifact_candidate_count(p, rp)
+    count()
+    assert count() == 3
+    kept.add(("ectopic", 200))
+    count()
+    assert count() == 2

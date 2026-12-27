@@ -293,6 +293,13 @@ class AnalysisController:
                 getattr(self.app.analysis, "artifact_candidates", None) or []
                 if c.get("type") == "missed" and c.get("decision") == "keep"]
 
+    def kept_in_review(self) -> "set[tuple[str, int]]":
+        """(type, sample) of what the user kept, or refused to add, when
+        applying Review artifacts: looked at, no longer to be reviewed."""
+        return {(str(c.get("type")), int(c["sample"])) for c in
+                getattr(self.app.analysis, "artifact_candidates", None) or []
+                if c.get("decision") == "keep"}
+
     def missed_breaks(self) -> np.ndarray:
         """missed_beat_breaks of the accepted peaks -- the whole set, so that
         an analysis window does not change what its first beats are compared

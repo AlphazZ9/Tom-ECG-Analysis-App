@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from ecg.core.metric_table import build_metric_table
-from ecg.core.quality import ARTIFACT, MISSED, quality_text, signal_quality
+from ecg.core.quality import ARTIFACT, MISSED, Place, check_mark, is_checked, quality_text, signal_quality
 from tests.golden.recordings import _beat
 
 FS = 2000.0
@@ -136,3 +136,11 @@ def test_the_metric_table_and_the_cover_say_the_same():
     assert t.value("quality.coverage") == 100.0
     assert quality_text(q).startswith(f"background noise {q.noise_pct:.1f} % of R height · 1 artifact (")
     assert build_metric_table({"hr": {"mean": 600.0}}).row("quality.noise_pct") is None
+
+
+def test_a_check_follows_its_place_but_not_a_grown_one():
+    marks = [check_mark(Place(10.0, 10.2, ARTIFACT))]
+    assert is_checked(Place(9.9, 10.4, ARTIFACT), marks)
+    assert not is_checked(Place(10.0, 11.5, ARTIFACT), marks)     # something new in it
+    assert not is_checked(Place(10.0, 10.2, MISSED), marks)
+    assert not is_checked(Place(12.0, 12.1, ARTIFACT), marks)

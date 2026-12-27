@@ -94,6 +94,9 @@ class DetectionState:
     thresh_amp: float = 0.0
     sig_quality: Optional[Quality] = None       # noise, artifacts, possible missed beats
 
+    # Places of sig_quality the user looked at (quality.check_mark). Display only.
+    checked_places: list[dict] = field(default_factory=list)
+
     # Cache of draw_detail()'s per-peak confidence alpha (plot_controller.py's
     # _ensure_alpha_cache()): rpeaks_ok is always reassigned, never mutated in
     # place, so an `is` check against it says whether it still holds. This used to be

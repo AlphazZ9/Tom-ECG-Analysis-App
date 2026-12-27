@@ -718,6 +718,7 @@ class SignalController:
         self.app.detection.rpeaks_manual_excl   = np.array([], dtype=int)
         self.app.detection.rpeaks_manual_added  = np.array([], dtype=int)
         self.app.detection.manual_excluded.clear()
+        self.app.detection.checked_places.clear()
         self.app.detection.manual_added.clear()
         # The undo/redo snapshots are edit sets of the peaks just dropped:
         # Ctrl+Z must not bring them back onto this recording.
@@ -1053,6 +1054,7 @@ class SignalController:
         _had_manual_edits = bool(self.app.detection.manual_excluded or
                                  self.app.detection.manual_added)
         self.app.detection.manual_excluded.clear()
+        self.app.detection.checked_places.clear()
         self.app.detection.manual_added.clear()
         # Their undo/redo snapshots go with them: they hold edit sets of the
         # previous run, and Ctrl+Z would put those old exclusions/additions
@@ -1629,6 +1631,7 @@ class SignalController:
         self.app.analysis.artifact_report      = None
         self.app.analysis.artifact_candidates  = []
         self.app.detection.manual_excluded      = set()
+        self.app.detection.checked_places       = []
         self.app.detection.rpeaks_manual_excl   = None
         self.app.detection.manual_added         = set()
         self.app.detection.rpeaks_manual_added  = None

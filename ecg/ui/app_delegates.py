@@ -653,7 +653,14 @@ class DelegatesMixin:
                 if int(c["sample"]) not in flagged]
             return sorted(found + missed, key=lambda c: int(c["sample"]))
 
+        # Beats kept in an earlier review: proposed as kept again, not as
+        # removed or added (Apply would undo the user's decision).
+        kept_before = self.analysis_ctrl.kept_in_review()
+
         def _done(candidates) -> None:
+            for c in candidates:
+                if (c["type"], int(c["sample"])) in kept_before:
+                    c["decision"] = "keep"
             n = len(candidates)
             if n == 0:
                 # Inline status only -- matches how every other zero-result
@@ -746,7 +753,11 @@ class DelegatesMixin:
             else:
                 self._set_status(art_str, GREEN)
 
-            # Refresh the overview / detail with the cleaned peaks
+            # The quality panel, the RR/HR strip and the trace follow the
+            # reviewed peaks, as after a peak edited by hand.
+            self._update_signal_quality(corrected)
+            self.detection_ctrl.check_refused_beats()
+            self.plot_ctrl.refresh_live_rr()
             self._draw_detail()
             color = GREEN if len(corrected) > 10 else RED
             self.lbl_npeaks.configure(  # type: ignore[union-attr]
