@@ -28,7 +28,7 @@ import pandas as pd
 from ecg.core.models import MouseECG
 from ecg.core.models import QT_REPORTED, reported_interval_columns
 from ecg.core.analysis import interval_definitions_text, recorded_rr_max
-from ecg.core.quality import ARTIFACT
+from ecg.core.quality import ARTIFACT, is_checked
 from ecg.core.filtering import downsample_xy_for_display
 from ecg.core.wave_template import WaveTemplate
 from ecg.core.analysis import (
@@ -626,7 +626,8 @@ class PlotController:
 
         _noise_snap = list(self.app.analysis.noise_regions)
         _quality = self.app.detection.sig_quality
-        _places = ([p for p in _quality.places if p.kind == ARTIFACT]
+        _marks = self.app.detection.checked_places
+        _places = ([(p, is_checked(p, _marks)) for p in _quality.places if p.kind == ARTIFACT]
                    if _quality is not None else [])
 
         # Accepted beats that 0 other detection methods confirmed (Check
@@ -704,11 +705,13 @@ class PlotController:
                                           ec=NOISE_EDGE, alpha=0.75, lw=0.7))
 
             # ── Artifacts of the quality panel, behind the trace too ──
-            for place in _places:
+            # (green once the user marked them checked)
+            for place, checked in _places:
                 if place.t_end >= t_start and place.t_start <= t_end:
                     pad = 0.002 * (t_end - t_start)      # an isolated spike stays visible
                     ax.axvspan(max(place.t_start - pad, t_start), min(place.t_end + pad, t_end),
-                               color=ORANGE, alpha=0.22, zorder=0.6, linewidth=0)
+                               color=GREEN if checked else ORANGE,
+                               alpha=0.15 if checked else 0.22, zorder=0.6, linewidth=0)
 
             # Ghost trace — suppressed in no-filter mode (signals identical)
             # and in raw-only mode (no filtered signal exists yet).

@@ -26,7 +26,7 @@ from ecg.core.detection import (
     detect_peaks_wavelet, detect_peaks_sg_derivative, detect_peaks_envelope_max,
 )
 from ecg.core.ml_detector import detect_peaks_ml, MLPeakModel, NoModelError
-from ecg.core.quality import signal_quality
+from ecg.core.quality import MISSED, Place, check_mark, is_checked, mark_covers, signal_quality
 from ecg.ui.mac_input import keys
 from ecg.ui.ml_examples import NO_MODEL_STATUS
 from ecg.ui.theme import (
@@ -202,6 +202,29 @@ class DetectionController:
         sig = self.app.signal
         self.app.detection.sig_quality = signal_quality(
             sig.filtered, accepted, sig.fs, self.app.analysis.noise_regions)
+
+    def set_place_checked(self, place: Place, checked: bool) -> None:
+        """Mark a place of the quality panel as looked at, or take the mark
+        off. Display only: neither the peaks nor any result change."""
+        det = self.app.detection
+        if checked == is_checked(place, det.checked_places):
+            return
+        if checked:
+            det.checked_places = det.checked_places + [check_mark(place)]
+        else:
+            det.checked_places = [m for m in det.checked_places if not mark_covers(m, place)]
+        self.app.session.dirty = True
+
+    def check_refused_beats(self) -> None:
+        """A beat refused in Review artifacts was looked at: its "missed
+        beat?" is checked."""
+        q, fs = self.app.detection.sig_quality, self.app.signal.fs
+        if q is None or not fs:
+            return
+        times = [s / fs for s in self.app.analysis_ctrl.refused_missed_beats()]
+        for place in q.places:
+            if place.kind == MISSED and any(place.t_start < t < place.t_end for t in times):
+                self.set_place_checked(place, True)
 
     def on_det_method_change(self, choice: str) -> None:
         """Show/hide SG options frame based on selected detection method."""
@@ -421,7 +444,10 @@ class DetectionController:
             self.app._draw_detail(self.app.ui.nav_pos)
 
     # ── Mark Noise: drag over a stretch too noisy to trust ───────────────
-    NOISE_MIN_S = 0.05          # a shorter drag is a click, not a region
+    # A shorter drag is a click, not a region: on screen, since a single spike
+    # is marked by a drag of 20-40 ms; in seconds without a screen position.
+    NOISE_MIN_PX = 5
+    NOISE_MIN_S = 0.05
 
     def toggle_noise_mode(self) -> None:
         """Mark Noise on/off. On, a left drag on the detail view marks a noisy
@@ -466,7 +492,7 @@ class DetectionController:
         if ax is not None:
             span = ax.axvspan(t, t, facecolor="#9AA0A6", edgecolor="#5F6368", hatch="///",
                               alpha=0.35, linewidth=0, zorder=0.6)
-        self._noise_drag = {"t0": t, "ax": ax, "span": span}
+        self._noise_drag = {"t0": t, "ax": ax, "span": span, "x0": getattr(event, "x", None)}
 
     def _noise_motion(self, event) -> bool:
         drag = getattr(self, "_noise_drag", None)
@@ -496,7 +522,12 @@ class DetectionController:
         if self.app.signal.fs and self.app.signal.filtered is not None:
             b = min(b, len(self.app.signal.filtered) / float(self.app.signal.fs))
         a = max(a, 0.0)
-        if b - a < self.NOISE_MIN_S:
+        x0, x1 = drag.get("x0"), getattr(event, "x", None)
+        click = (b - a < self.NOISE_MIN_S if x0 is None or x1 is None
+                 else abs(x1 - x0) < self.NOISE_MIN_PX or b - a < 0.001)
+        if click:
+            self.app._set_status("Mark Noise: nothing marked — hold the button and drag over "
+                                 "the noisy stretch.", MUTED)
             self.app._draw_detail(self.app.ui.nav_pos)
             return
         self.push_noise_undo()

@@ -443,6 +443,7 @@ class SessionController:
             "thresh_frac":      float(state.get("threshold_frac", 0.5)),
             "manual_excluded":  set(int(x) for x in state.get("manual_excluded", [])),
             "manual_added":     set(int(x) for x in state.get("manual_added",    [])),
+            "checked_places":   [dict(m) for m in state.get("checked_places") or []],
             "signal_inverted":  signal_inverted,
             "trace_turned_over": turned_over,
             "prepare_warning":  prepare_warning,
@@ -584,6 +585,7 @@ class SessionController:
         # recomputed ones, matching the original restore order) ──────────
         self.app.detection.thresh_amp      = bundle["thresh_amp"]
         self.app.detection.manual_excluded = set(bundle["manual_excluded"])
+        self.app.detection.checked_places  = list(bundle.get("checked_places") or [])
         self.app.detection.manual_added    = set(bundle["manual_added"])
         self.app.signal.inverted = bundle["signal_inverted"]
         self.app.signal.no_filter_mode  = bundle["no_filter_mode"]
@@ -1032,6 +1034,8 @@ class SessionController:
             state["time_course_mode"] = ui.time_course_mode
         if self.app.analysis.annotations:
             state["annotations"] = self.app.analysis.annotations
+        if self.app.detection.checked_places:
+            state["checked_places"] = self.app.detection.checked_places
         if self.app.analysis.noise_regions:
             state["noise_regions"] = self.app.analysis.noise_regions
         br = breathing_to_session(self.app.analysis)

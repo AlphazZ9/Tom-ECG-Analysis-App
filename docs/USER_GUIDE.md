@@ -246,7 +246,11 @@ reading the R peaks:
   with one Method and none with another. A true pause looks the same.
 
 **Places to check** lists them all: click one to see it on the trace, where
-artifacts are shaded in orange. Noisy regions and gaps are left out. The
+artifacts are shaded in orange. When its peaks are right, **✓ Checked** (or
+Space in the list) ticks it, turns its band green and shows the next one; the
+title counts those left. A tick changes no result and is saved with the
+session; Detect Peaks clears them. To leave a place out of heart rate and HRV,
+use **Mark Noise**: it then leaves the list. Noisy regions and gaps are left out. The
 values follow the peaks, before and after Analyze; definitions are in
 [METHODS](METHODS.md#signal-quality).
 Heart rate, RR and HRV (SDNN / RMSSD / pNN6)

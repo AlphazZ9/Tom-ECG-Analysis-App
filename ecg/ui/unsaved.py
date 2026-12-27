@@ -64,6 +64,7 @@ def work_state(app: Any) -> "Optional[dict]":
         "file": sig.filepath,
         "manual_excluded": sorted(int(x) for x in (det.manual_excluded or [])),
         "manual_added": sorted(int(x) for x in (det.manual_added or [])),
+        "checked_places": [dict(m) for m in (getattr(det, "checked_places", None) or [])],
         "threshold_frac": round(float(_call(getattr(sl, "get", None), 0.5) or 0.5), 6),
         "signal_inverted": bool(getattr(sig, "inverted", False)),
         "filter_params": _call(getattr(sc, "current_filter_params_dict", None), {}),
@@ -101,7 +102,7 @@ def has_work(state: "Optional[dict]") -> bool:
         return False
     return bool(state["has_results"] or state["manual_excluded"] or state["manual_added"]
                 or state["annotations"] or state["noise_regions"] or state["artifact_report"]
-                or state["breathing_review"] or state["breathing_edits"]
+                or state["checked_places"] or state["breathing_review"] or state["breathing_edits"]
                 or state["compare_segments"])
 
 

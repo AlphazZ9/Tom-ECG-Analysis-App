@@ -201,6 +201,8 @@ def test_the_app_asks_saves_and_restores(tmp_path, session_dir, answer, monkeypa
     def annotate():
         app.analysis.annotations.append({"t_start": 5.0, "t_end": 5.0, "label": "Stim",
                                          "color": "#d62728"})
+        app.detection.checked_places = [{"t_start": 3.0, "t_end": 3.1, "kind": "artifact"}]
+    ticks = []
     steps = [
         (lambda: app._load_path(paths[0]), lambda: app.signal.raw is not None),
         (app._preview, lambda: app.detection.rpeaks_ok is not None),
@@ -211,10 +213,10 @@ def test_the_app_asks_saves_and_restores(tmp_path, session_dir, answer, monkeypa
         (lambda: (annotate(), note("annotated")), None),
         (lambda: app._load_path(paths[1]), lambda: app.signal.filepath == paths[1]
          and app.signal.raw is not None),
-        (lambda: note("other opened"), None),
+        (lambda: (note("other opened"), ticks.append(len(app.detection.checked_places))), None),
         (lambda: app._load_path(paths[0]), lambda: app.signal.filepath == paths[0]
          and app.analysis.results is not None),
-        (lambda: note("restored"), None),
+        (lambda: (note("restored"), ticks.append(len(app.detection.checked_places))), None),
     ]
 
     def start(i):
@@ -245,6 +247,7 @@ def test_the_app_asks_saves_and_restores(tmp_path, session_dir, answer, monkeypa
                    ("other opened", False, "rec1 1111 F.mat", 0),  # saved on the way
                    ("restored", False, "rec0 1100 F.mat", 1)]
     assert [t for t, _m in answer["asked"]] == ["Unsaved changes"]
+    assert ticks == [0, 1]              # places checked: this recording's, kept with it
 
 
 def test_another_lf_band_is_unsaved_work_only_once_a_session_is_saved():

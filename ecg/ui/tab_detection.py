@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Optional
 import customtkinter as ctk  # type: ignore[import-untyped]
 import tkinter as tk
 from ecg.ui.theme import (
@@ -25,7 +25,7 @@ from ecg.ui.theme import input_style
 from ecg.ui.theme import BTN_H, button_style, disabled_style, toggle_style
 from ecg.core.detection import detect_rr_artifacts
 from ecg.core.models import MouseECG
-from ecg.core.quality import ARTIFACT, Place
+from ecg.core.quality import ARTIFACT, CHECK_TOLERANCE_S, MISSED, Place, is_checked
 from ecg.ui.ctk_compat import label_room
 from ecg.ui.mac_input import keys
 from ecg.ui.plots import CanvasSlot
@@ -43,6 +43,7 @@ QUALITY_PANEL_W = 320
 # Below this the list of places shows no more than a row or two.
 QUALITY_LIST_MIN_H = 70
 PLACES_TITLE = "Places to check"
+CHECK_TEXT, UNCHECK_TEXT = "✓ Checked", "Uncheck"
 
 
 log = logging.getLogger("ecg")
@@ -467,9 +468,19 @@ class TabDetectionMixin:
         # The list's title is packed before the rows at the bottom: pack
         # gives room in packing order, so it stays on screen (saying why the
         # list is missing) when the open ML section leaves the list none.
-        self.lbl_places = ctk.CTkLabel(panel, text=PLACES_TITLE, font=FONT_KPI_LABEL,
+        head = ctk.CTkFrame(panel, fg_color="transparent")
+        head.pack(side="top", fill="x", padx=CARD_PAD)
+        self.btn_place_checked = ctk.CTkButton(
+            head, text=CHECK_TEXT, width=84, command=self._toggle_place_checked, state="disabled",
+            **{**button_style("secondary", height=20, font=FONT_KPI_LABEL), **disabled_style()})
+        self.btn_place_checked.pack(side="right")
+        self._bind_hover_tip(
+            self.btn_place_checked,
+            "Selected place looked at, its peaks are right: ticks it and goes to the next one "
+            "(Space in the list). Changes no result; to leave a place out of HR / HRV, use Mark Noise")
+        self.lbl_places = ctk.CTkLabel(head, text=PLACES_TITLE, font=FONT_KPI_LABEL,
                                        text_color=MUTED, anchor="w", height=14)
-        self.lbl_places.pack(side="top", fill="x", padx=CARD_PAD)
+        self.lbl_places.pack(side="left", fill="x", expand=True)
 
         # Bottom next: the list takes what is left.
         self._build_quality_actions(panel)
@@ -492,10 +503,12 @@ class TabDetectionMixin:
         bar.pack(side="right", fill="y")
         self.list_places.pack(side="left", fill="both", expand=True, padx=(SPACE_S, 0))
         self.list_places.bind("<<ListboxSelect>>", lambda _e: self._show_selected_place())
+        self.list_places.bind("<space>", lambda _e: self._toggle_place_checked() or "break")
         self._bind_hover_tip(self.list_places, "Click a place to see it on the trace")
         self._quality_holder, self._quality_list_box = holder, box
         self._places: "tuple[Place, ...]" = ()
         self._places_of: Any = None
+        self._places_marks: "list[dict]" = []
         # Open or closed as the UI state says (kept across a rebuild).
         self._set_ml_expanded(bool(getattr(getattr(self, "ui", None), "ml_section_open", False)),
                               remember=False)
@@ -510,25 +523,73 @@ class TabDetectionMixin:
             holder.bind(ev, lambda _e: self._fit_places(), add="+")
 
     def _show_selected_place(self: ECGApp) -> None:
-        picked = self.list_places.curselection()
-        if picked and picked[0] < len(self._places):
-            place = self._places[picked[0]]
+        place = self._selected_place()
+        self._refresh_check_button()
+        if place is not None:
             self.nav_ctrl.show_time((place.t_start + place.t_end) / 2)
 
-    def _fill_places(self: ECGApp, q: Any) -> None:
-        """List the places of *q* (ecg.core.quality.Quality), in time order."""
-        if q is self._places_of:
+    def _selected_place(self: ECGApp) -> "Optional[Place]":
+        picked = self.list_places.curselection()
+        return self._places[picked[0]] if picked and picked[0] < len(self._places) else None
+
+    def _refresh_check_button(self: ECGApp) -> None:
+        """Checked / Uncheck, as the selected place is; off without one."""
+        place, btn = self._selected_place(), self.btn_place_checked
+        done = place is not None and is_checked(place, self.detection.checked_places)
+        text = UNCHECK_TEXT if done else CHECK_TEXT
+        if btn.cget("text") != text:
+            btn.configure(text=text)
+        if (btn.cget("state") == "normal") != (place is not None):
+            self._set_btn_enabled(btn, place is not None, "secondary")
+
+    def _toggle_place_checked(self: ECGApp) -> None:
+        """Tick the selected place and show the next one still to check (the
+        first ones again after the last), or take its tick off."""
+        place = self._selected_place()
+        if place is None:
             return
+        at = self._places.index(place)
+        done = not is_checked(place, self.detection.checked_places)
+        self.detection_ctrl.set_place_checked(place, done)
+        self._refresh_quality_live()
+        if done:
+            marks, n = self.detection.checked_places, len(self._places)
+            for i in [*range(at + 1, n), *range(at)]:
+                if not is_checked(self._places[i], marks):
+                    self.list_places.selection_clear(0, "end")
+                    self.list_places.selection_set(i)
+                    self.list_places.see(i)
+                    self._show_selected_place()
+                    return
+        self._draw_detail()
+
+    def _fill_places(self: ECGApp, q: Any) -> None:
+        """List the places of *q* (ecg.core.quality.Quality), in time order,
+        those checked ticked. The selected one stays selected, and the list
+        where it was scrolled, when the peaks or the ticks change."""
+        marks = self.detection.checked_places
+        if q is self._places_of and marks == self._places_marks:
+            return
+        was, top = self._selected_place(), self.list_places.yview()[0]
         self._places_of = q
+        self._places_marks = list(marks)
         self._places = q.places if q is not None else ()
         box = self.list_places
         box.delete(0, "end")
         for i, p in enumerate(self._places):
             long_ = p.kind == ARTIFACT and p.t_end - p.t_start >= 1.0
             when = f"{p.t_start:.1f}–{p.t_end:.1f} s" if long_ else f"{p.t_start:.1f} s"
-            box.insert("end", f"{when}   {'artifact' if p.kind == ARTIFACT else 'missed beat?'}")
-            if p.kind != ARTIFACT:
-                box.itemconfigure(i, foreground=ORANGE)
+            done = is_checked(p, marks)
+            box.insert("end", f"{'✓ ' if done else ''}{when}   "
+                              f"{'artifact' if p.kind == ARTIFACT else 'missed beat?'}")
+            if done or p.kind != ARTIFACT:
+                box.itemconfigure(i, foreground=PLOT["muted"] if done else ORANGE)
+            if (was is not None and not box.curselection() and p.kind == was.kind
+                    and p.t_start <= was.t_end + CHECK_TOLERANCE_S
+                    and p.t_end >= was.t_start - CHECK_TOLERANCE_S):
+                box.selection_set(i)
+        box.yview_moveto(top)
+        self._refresh_check_button()
         self._fit_places()
 
     def _build_quality_actions(self: ECGApp, panel) -> None:
@@ -759,7 +820,11 @@ class TabDetectionMixin:
         if holder.master.winfo_ismapped() and not holder.winfo_ismapped():
             h = 0       # squeezed out by pack: winfo_height() is stale
         shown = not known or h >= QUALITY_LIST_MIN_H
-        title = f"{PLACES_TITLE} ({len(self._places)})" if self._places else PLACES_TITLE
+        n = len(self._places)
+        left = n - sum(is_checked(p, self._places_marks) for p in self._places)
+        title = PLACES_TITLE
+        if n:
+            title += f" ({left} left of {n})" if left < n else f" ({n})"
         if not shown:
             title += ": taller window needed"
         elif self._places_of is not None and not self._places:
@@ -781,10 +846,11 @@ class TabDetectionMixin:
     def _artifact_candidate_count(self: ECGApp, rp) -> int:
         """How many candidates Review would list on these peaks: the same call as
         _open_artifact_review, read only, on its own thread so the tick stays cheap.
-        0 until it is known."""
+        Those kept in an earlier review are not counted again. 0 until it is known."""
         if rp is None or self._signal_flt is None or len(rp) < 4:
             return 0
-        key = (id(rp), len(rp))
+        kept = self.analysis_ctrl.kept_in_review()
+        key = (id(rp), len(rp), frozenset(kept))
         seen = self._artifact_count_seen
         if seen is not None and seen[0] == key:
             return seen[1]
@@ -797,7 +863,8 @@ class TabDetectionMixin:
                 try:
                     found = detect_rr_artifacts(args[0], args[1], rr_min_ms=args[2], rr_max_ms=args[3],
                                                 window_beats=11, dev_threshold=0.20, signal=args[4])
-                    self._artifact_count_seen = (key, len(found))
+                    self._artifact_count_seen = (
+                        key, sum((c["type"], int(c["sample"])) not in kept for c in found))
                 except Exception as exc:  # the button only loses its count
                     log.debug("artifact count failed: %s", exc)
                     self._artifact_count_seen = (key, 0)
@@ -816,15 +883,20 @@ class TabDetectionMixin:
         q = det.sig_quality
         left_out = 100.0 * (1.0 - q.coverage) if q is not None else 0.0
         note = f"{left_out:.1f} % left out" if left_out >= 0.05 else ""
+        done = [p.kind for p in (q.places if q is not None else ())
+                if is_checked(p, det.checked_places)]
+        ticked = {k: f"{done.count(k)} checked" if k in done else "" for k in (ARTIFACT, MISSED)}
         for key, text, sub_text, color in (
                 ("sq_noise", f"{q.noise_pct:.1f} %", "of R height", TEXT),
                 ("sq_n_artifacts", f"{q.n_artifacts}",
-                 " · ".join(s for s in (f"{q.artifact_s:.1f} s" if q.n_artifacts else "", note)
+                 " · ".join(s for s in (f"{q.artifact_s:.1f} s" if q.n_artifacts else "",
+                                        ticked[ARTIFACT], note)
                             if s), TEXT),
-                ("sq_missed", f"{q.n_missed}", "", ORANGE if q.n_missed else TEXT),
+                ("sq_missed", f"{q.n_missed}", ticked[MISSED],
+                 ORANGE if q.n_missed > done.count(MISSED) else TEXT),
         ) if q is not None else ((k, "—", "", TEXT) for k in
                                  ("sq_noise", "sq_n_artifacts", "sq_missed")):
-            if vals[key].cget("text") != text:
+            if (vals[key].cget("text"), vals[key].cget("text_color")) != (text, color):
                 vals[key].configure(text=text, text_color=color)
             if vals[key].sub_label.cget("text") != sub_text:
                 vals[key].sub_label.configure(text=sub_text)
