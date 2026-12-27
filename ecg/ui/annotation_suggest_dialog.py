@@ -58,6 +58,11 @@ class AnnotationSuggestDialog(ctk.CTkToplevel):
         self.geometry("720x460")
         self.configure(fg_color=PANEL)
         self.transient(parent.winfo_toplevel())
+        # The Annotations window under it holds the grab; Tk on macOS then drops
+        # every click in another window, even a child of it (Tk elsewhere lets
+        # a child through). Taken here, given back when this one closes.
+        self._grab_before: Any = self.grab_current()
+        self.grab_set()
         self._app, self._on_add = app, on_add
         self._rows: "list[tuple[tk.BooleanVar, ctk.CTkEntry, dict]]" = []
         self._lbl = ctk.CTkLabel(self, text="Reading the marker, keyboard and stimulus "
@@ -104,6 +109,15 @@ class AnnotationSuggestDialog(ctk.CTkToplevel):
                 self._result = f"Could not read the channels: {exc}"
         threading.Thread(target=_work, daemon=True).start()
         self.after(100, self._poll)
+
+    def destroy(self) -> None:
+        before, self._grab_before = self._grab_before, None
+        super().destroy()
+        try:
+            if before is not None and before.winfo_exists():
+                before.grab_set()
+        except tk.TclError:                  # the whole app is closing
+            log.debug("grab not given back", exc_info=True)
 
     def _poll(self) -> None:
         if not self.winfo_exists():
