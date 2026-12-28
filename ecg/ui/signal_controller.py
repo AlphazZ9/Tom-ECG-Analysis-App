@@ -30,6 +30,7 @@ from ecg.core.ml_detector import (
     detect_peaks_ml, list_training_files, MLPeakModel, NoModelError,
     rate_outside_training, recording_rate_bpm, training_rate_range,
 )
+from ecg.core.pan_tompkins import detect_peaks_pan_tompkins
 from ecg.core.stim_artifacts import stim_artifact_mask, stim_artifacts_text, stim_pulses
 from ecg.core.stim_subtract import stim_subtraction_text, subtract_stim_pulses
 from ecg.ui.ml_examples import NO_MODEL_STATUS, out_of_range_status
@@ -476,6 +477,36 @@ class SignalController:
                 "no_filter_mode":  no_filter,
                 "all_cands":       peaks_em,
                 "all_proms":       proms_em if len(proms_em) else np.ones(len(peaks_em)),
+                "inverted":        inverted,
+                "detector_warning": warning,
+            }
+
+        if "tompkins" in det_method.lower():
+            # ── Pan-Tompkins (mouse) pipeline ─────────────────────────────
+            # Its own minimum R-R interval (50 ms), not Min RR: that one is
+            # part of the published method, and Min RR still bounds the HRV.
+            if not params.get("invert_signal", False):
+                _prog(48, "Polarity correction…")
+                sig, inverted, _, _ = fix_polarity(sig, fs, params["min_rr_ms"], force_polarity=force_pol)
+            else:
+                inverted = False
+            _prog(55, "Pan-Tompkins detection…")
+            warning = None
+            try:
+                peaks_pt, proms_pt, _t_amp_pt = detect_peaks_pan_tompkins(sig, fs=fs)
+            except Exception as exc:
+                log.warning("Pan-Tompkins detection failed: %s", exc)
+                warning = _detector_failed("Pan-Tompkins")
+                peaks_pt = np.array([], dtype=int)
+                proms_pt = np.array([])
+
+            _prog(95, f"Pan-Tompkins candidates: {len(peaks_pt):,}")
+            return {
+                "signal_raw_norm": signal_raw_norm,
+                "signal_flt":      sig,
+                "no_filter_mode":  no_filter,
+                "all_cands":       peaks_pt,
+                "all_proms":       proms_pt,
                 "inverted":        inverted,
                 "detector_warning": warning,
             }

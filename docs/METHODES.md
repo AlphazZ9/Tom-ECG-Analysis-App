@@ -50,11 +50,23 @@ expérimentales de votre étude.
   Désactivé par défaut. *Signal cleaning* (`ecg_clean` de NeuroKit2) vaut *none* par
   défaut : ses méthodes sont faites pour l'ECG humain. Celle de *neurokit* ajoute une moyenne
   mobile de 20 ms, plus longue qu'un QRS de souris, qui déplace les pics entre deux ondes.
-- **Détection des pics R** — cinq méthodes interchangeables (automatique via
+- **Détection des pics R** — six méthodes interchangeables (automatique via
   NeuroKit2, Savitzky-Golay + dérivée, transformée en ondelettes continue,
-  enveloppe maximale, et un détecteur par ML classique entraînable sur vos
+  enveloppe maximale, Pan-Tompkins réglé pour la souris, et un détecteur par ML classique entraînable sur vos
   propres enregistrements validés), avec édition manuelle, undo/redo et
   curseur de seuil interactif.
+- **Pan-Tompkins (mouse)** — l'algorithme de Pan et Tompkins (1985, IEEE Trans
+  Biomed Eng 32(3):230–236) avec des réglages pour la souris : intervalle R-R
+  minimum 50 ms (200 dans l'article), fenêtre d'intégration 50 ms (150),
+  discrimination de l'onde T 75 ms (360), passe-bande 60–200 Hz (5–15), pas de
+  la dérivée 1 ms (5). La bande et le pas sont un choix de l'app, contrôlé sur
+  deux enregistrements. Deux différences à dire dans un Matériel et méthodes :
+  les filtres sont à phase nulle, et les seuils sont réappris après 1 s sans
+  battement (sinon un gros artéfact fait perdre tous les battements suivants).
+  Le pic est ensuite placé sur le point le plus haut du tracé, de 8 ms avant à
+  4 ms après, et le
+  curseur Threshold s'applique comme avec les autres méthodes. Ces 50 ms ne
+  dépendent pas de *Min RR*, qui borne la VRC.
 - **Seuil de détection** — un pic candidat est gardé si sa proéminence vaut
   au moins *seuil* × une proéminence de référence, calculée sur des fenêtres
   glissantes de 30 s (tout l'enregistrement s'il est plus court). La

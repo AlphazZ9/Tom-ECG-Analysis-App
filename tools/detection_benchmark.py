@@ -64,6 +64,7 @@ METHODS: "dict[str, str]" = {
     "sg_derivative": "SG + Derivative",
     "wavelet": "Wavelet (CWT)",
     "envelope_max": "Envelope Max",
+    "pan_tompkins": "Pan-Tompkins (mouse)",
     "ml": "ML Detector (cross-validated)",
 }
 

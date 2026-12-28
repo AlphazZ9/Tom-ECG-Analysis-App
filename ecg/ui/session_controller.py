@@ -1068,6 +1068,7 @@ class SessionController:
     # FilterParams.to_dict's detection_method key -> the Method combobox label.
     _METHOD_LABELS = {"auto": "Auto (NeuroKit2)", "sg_derivative": "SG + Derivative",
                       "wavelet": "Wavelet (CWT)", "envelope_max": "Envelope Max",
+                      "pan_tompkins": "Pan-Tompkins (mouse)",
                       "ml": "ML Detector"}
 
     def restore_detection_widgets(self, fp: FilterParams, saved_keys) -> None:

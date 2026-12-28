@@ -1,0 +1,2 @@
+### Added
+- **Pan-Tompkins detection with mouse settings.** A sixth Method, *Pan-Tompkins (mouse)*: the 1985 algorithm with a minimum R-R interval of 50 ms (200 in the article), an integration window of 50 ms (150), a T-wave discrimination of 75 ms (360) and a 60–200 Hz band-pass (5–15). Its thresholds are learnt again after 1 s without a beat, so a large artifact does not hide the beats after it. The other methods and the default are unchanged; saved sessions too.
