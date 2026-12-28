@@ -379,6 +379,11 @@ class FilterParams:
     # Peaks on a stimulation pulse without a beat's shape are dropped
     # (ecg.core.stim_artifacts). OFF by default.
     stim_artifacts: bool = False
+    # The stimulation pulses are subtracted from the trace before the filters
+    # and the detection (ecg.core.stim_subtract). ON by default; a session
+    # saved before it existed has no such key and stays without (from_dict),
+    # so that its peaks and results are rebuilt as they were.
+    subtract_stim: bool = True
     # Time course: cheap views (Epochs, Sliding, Autonomic) computed when
     # shown, epochs after a core analysis run alone. On by default (P2-3).
     auto_epochs:  bool  = True
@@ -433,6 +438,7 @@ class FilterParams:
             thresh           = float(d.get("thresh",            0.5)),
             artifact_correction = bool(d.get("artifact_correction", False)),
             stim_artifacts = bool(d.get("stim_artifacts", False)),
+            subtract_stim = bool(d.get("subtract_stim", False)),
             auto_epochs  = bool( d.get("auto_epochs",   True)),
             invert_signal = bool(d.get("invert_signal",  False)),
             detection_method = str(d.get("detection_method", "auto")),
@@ -464,6 +470,8 @@ class FilterParams:
             artifact_correction = bool(app.sw_artifact.get()),
             stim_artifacts = (bool(app.sw_stim_artifacts.get())
                               if getattr(app, "sw_stim_artifacts", None) is not None else False),
+            # A preference (Parameters), not a widget: ecg.io.detection_prefs.
+            subtract_stim = bool(getattr(app, "_subtract_stim", True)),
             auto_epochs  = bool(app.sw_epoch.get()),
             invert_signal = bool(app.sw_invert_signal.get()) if app.sw_invert_signal is not None else False,  # type: ignore[union-attr]
             detection_method = (app.cb_det_method.get()

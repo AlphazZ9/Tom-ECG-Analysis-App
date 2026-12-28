@@ -3,7 +3,8 @@
 ecg.ui.params_dialog
 --------------------
 ECGApp Parameters dialog: the app's preferences, kept between sessions
-(how a file opens, artifact auto-correction, what Analyze all includes).
+(subtraction of the stimulation pulses, artifact auto-correction, what
+Analyze all includes).
 
 The settings of the recording open each have one home, which the dialog
 names instead of copying them (a second copy could disagree with the first):
@@ -23,7 +24,7 @@ from ecg.ui.theme import (
     SPACE_S, SPACE_M, SPACE_L, FONT_LABEL, FONT_KPI_LABEL, FONT_SIDEBAR_HDR,
 )
 from ecg.ui.theme import button_style
-from ecg.io import analyze_all_prefs
+from ecg.io import analyze_all_prefs, detection_prefs
 
 log = logging.getLogger("ecg")
 
@@ -85,6 +86,15 @@ class ParamsDialogMixin:
                      anchor="w", wraplength=500, justify="left"
                      ).pack(fill="x", padx=SPACE_L, pady=(SPACE_M, 0))
 
+        # ── Stimulation ──
+        f3 = _sec("Stimulation")
+        dlg_stim = _switch(f3, "Subtract the stimulation pulses before detection (on by default)",
+                           bool(getattr(self, "_subtract_stim", True)))
+        _note(f3, "Each pulse of the file's STIM channels is taken out of the trace, so that "
+                  "the beats under it are found. Nothing changes more than 4 ms from a pulse, "
+                  "nor in a file without a STIM channel. Applied by the next Detect Peaks; a "
+                  "saved session keeps the peaks it was saved with.", SPACE_M)
+
         # ── Artifacts ──
         f4 = _sec("Artifacts")
         src_art: Optional[ctk.CTkSwitch] = getattr(self, "sw_artifact", None)
@@ -122,8 +132,14 @@ class ParamsDialogMixin:
                     sw.select()
                 else:
                     sw.deselect()
+            self._subtract_stim = bool(dlg_stim.get())
+            unsaved = []
+            if not detection_prefs.save({detection_prefs.SUBTRACT_STIM: self._subtract_stim}):
+                unsaved.append("the stimulation setting")
             if not analyze_all_prefs.save({k: bool(w.get()) for k, w in dlg_aa.items()}):
-                self._set_status("Parameters applied — what Analyze all includes could "
+                unsaved.append("what Analyze all includes")
+            if unsaved:
+                self._set_status(f"Parameters applied — {' and '.join(unsaved)} could "
                                  "not be saved (see the log)", ORANGE)
                 win.destroy()
                 return

@@ -203,6 +203,26 @@ and *Intervals* are Morphology & Intervals, *Abnormal Events* is Events.
   same spectrum as before. The *spanning removed beats* count (Excel and
   Prism column names kept for compatibility) includes the intervals of
   noisy regions and those of missed beats.
+- **Stimulation pulses subtracted before detection** (Parameters › Stimulation,
+  on by default). In a Spike2 file with a STIM channel, each pulse is taken out
+  of the raw trace before the filters and the detection, whichever detector is
+  used. The pulse (~1 ms) is close to the sampling step, so its height and sign
+  change from one pulse to the next: two shapes are learnt from the pulses that
+  fall between beats (first two principal components, the 60 % of pulses with
+  the calmest surroundings), then fitted to each pulse **together with the
+  median beat** of the 60 s before the stimulation, at the delay that fits best.
+  Only the pulse's part is subtracted, from −2 to +4 ms around it; no other
+  sample changes. Nothing is subtracted, and the *Filters* row says why, with
+  fewer than 20 pulses, pulses less than 18 ms apart (above ~55 Hz), a rate
+  under 500 Hz, fewer than 10 beats before and after, pulses locked to the
+  beats, or no visible spike. Checked on 12 recordings (N°4 BNST and N°5 CeA,
+  50 Hz for 10 s, 1 kHz, Filtering off): on the ten BNST mice, 733 of 736
+  hand-checked beats of the stimulation are found with 2 false peaks, for 664
+  and 84 without it (Auto); outside the stimulation the peaks are the same but for
+  one. In one CeA recording the pulses hardly show and are left. Other frequencies and sampling rates are tested on
+  synthetic traces only. The raw trace shown stays the recorded one, and the
+  breathing signal is still derived from it. A session saved before this
+  option keeps its peaks and results.
 - **Stimulation artifacts** (option *Remove stimulation artifacts*, off by
   default). A detected peak is dropped when it is within 1.5 ms of a pulse of a
   STIM channel of the Spike2 file **and** its surroundings (± 12 ms, the ± 2 ms
