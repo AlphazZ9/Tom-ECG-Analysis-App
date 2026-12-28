@@ -173,7 +173,8 @@ use every animal, whatever its sex.
 Click **Detect Peaks** to run the selected detection method (**Method**
 dropdown in the detection bar at the top of Signal & Detection —
 Auto/NeuroKit2, Savitzky-Golay + derivative,
-continuous wavelet transform, envelope-max, or your own trained ML
+continuous wavelet transform, envelope-max, Pan-Tompkins with mouse
+settings, or your own trained ML
 detector) over the whole recording. The detail plot shows the signal for
 the current time window, with accepted peaks marked in green and the
 active amplitude threshold as a dashed red line — drag the **Threshold**

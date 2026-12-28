@@ -73,6 +73,7 @@ FLOORS = {
     "sg_derivative": (0.995, 0.995),
     "envelope_max": (0.995, 0.995),
     "wavelet": (0.995, 0.995),
+    "pan_tompkins": (0.995, 0.995),
 }
 
 

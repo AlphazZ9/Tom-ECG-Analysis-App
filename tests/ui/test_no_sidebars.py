@@ -117,7 +117,7 @@ def test_detection_widgets_are_restored_from_the_saved_keys_only():
 
 
 def test_every_method_key_has_a_combobox_label():
-    for key in ("auto", "sg_derivative", "wavelet", "envelope_max", "ml"):
+    for key in ("auto", "sg_derivative", "wavelet", "envelope_max", "pan_tompkins", "ml"):
         label = SessionController._METHOD_LABELS[key]
         assert FilterParams(detection_method=label).to_dict()["detection_method"] == key
 

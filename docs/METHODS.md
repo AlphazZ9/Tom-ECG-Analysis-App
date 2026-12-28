@@ -47,10 +47,26 @@ strain and experimental conditions.
   `ecg_clean`) is *none* by default: its methods are made for human ECG. The
   *neurokit* one adds a 20 ms moving average, longer than a mouse QRS, which
   moves the peaks between two waves.
-- **R-peak detection** — five interchangeable methods (auto via NeuroKit2,
+- **R-peak detection** — six interchangeable methods (auto via NeuroKit2,
   Savitzky-Golay + derivative, continuous wavelet transform, envelope-max,
-  and a classical-ML detector trainable from your own reviewed recordings),
+  a Pan-Tompkins with mouse settings, and a classical-ML detector trainable from your own reviewed recordings),
   with manual edit/undo/redo and an interactive threshold slider.
+- **Pan-Tompkins (mouse)** — the algorithm of Pan & Tompkins (1985, IEEE
+  Trans Biomed Eng 32(3):230–236): band-pass, five-point derivative, squaring,
+  moving-window integration, adaptive thresholds on the integrated and the
+  band-passed signal, search-back at 1.66 × the mean RR, T-wave
+  discrimination. Settings changed for the mouse: minimum R-R interval 50 ms
+  (200 in the article), integration window 50 ms (150), T-wave discrimination
+  75 ms (360), band-pass 60–200 Hz (5–15), derivative step 1 ms (5). The
+  band-pass and the step are this app's choice, checked on two recordings
+  (with 40–150 Hz, up to 5 % of the peaks landed on the wave after the R).
+  Two differences to state in a Methods section: the filters are zero-phase,
+  and the thresholds are learnt again after 1 s without a beat (the article's
+  stay too high after a large artifact, and every later beat is lost). Each
+  peak is then placed on the highest sample of the trace from 8 ms before to
+  4 ms after it, and
+  the Threshold slider applies as with the other methods. Its 50 ms is
+  independent of *Min RR*, which bounds the HRV.
 - **Detection threshold** — a candidate peak is kept when its prominence is
   at least *threshold* × a reference prominence, computed over sliding 30 s
   windows (the whole recording when it is shorter). The reference is the

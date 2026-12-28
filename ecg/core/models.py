@@ -388,7 +388,7 @@ class FilterParams:
     # shown, epochs after a core analysis run alone. On by default (P2-3).
     auto_epochs:  bool  = True
     invert_signal: bool = False   # manual polarity override (flip before auto-detection)
-    detection_method: str = "auto"  # "auto" | "sg_derivative" | "wavelet" | "envelope_max" | "ml"
+    detection_method: str = "auto"  # "auto" | "sg_derivative" | "wavelet" | "envelope_max" | "pan_tompkins" | "ml"
     sg_target_fs: int = 10_000     # Hz — downsample target before SG+derivative
 
     def to_dict(self) -> dict:
@@ -411,6 +411,8 @@ class FilterParams:
             d["detection_method"] = "sg_derivative"
         elif "envelope" in dm or "max" in dm:
             d["detection_method"] = "envelope_max"
+        elif "tompkins" in dm:
+            d["detection_method"] = "pan_tompkins"
         elif "ml" in dm or "machine" in dm:
             d["detection_method"] = "ml"
         else:

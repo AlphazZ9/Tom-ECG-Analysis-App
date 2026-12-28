@@ -69,7 +69,7 @@ TOL_MS, WIDE_TOL_MS = 5.0, 10.0
 # sample of the recording.
 GRID_HZ = 100_000.0
 SHORT_NAMES = {"auto": "Auto", "sg_derivative": "SG", "wavelet": "Wavelet",
-               "envelope_max": "Envelope", "ml": "ML"}
+               "envelope_max": "Envelope", "pan_tompkins": "Pan-Tompkins", "ml": "ML"}
 
 
 # ════════════════════════════════════════════════════════════

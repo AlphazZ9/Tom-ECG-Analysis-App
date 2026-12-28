@@ -53,6 +53,9 @@ _METHOD_HELP = ("SG + Derivative: downsample → Savitzky-Golay derivative "
                 "(its options: Filters chip)\n"
                 "Wavelet: CWT separates noise / QRS / J-wave (needs PyWavelets)\n"
                 "Envelope Max: local maxima — best for clipped / saturated signals\n"
+                "Pan-Tompkins (mouse): the 1985 algorithm with mouse settings — "
+                "minimum R-R 50 ms, integration window 50 ms, T-wave "
+                "discrimination 75 ms, band-pass 60–200 Hz\n"
                 "ML Detector: learns from your training examples — recordings "
                 "whose peaks you corrected (Signal quality panel, ML DETECTOR)\n"
                 "Auto: NeuroKit2's own detector")
@@ -81,7 +84,8 @@ class DetectionBarMixin:
         self.cb_det_method = ctk.CTkComboBox(
             g,
             width=int(210 * THEME.font_scale),
-            values=["Auto (NeuroKit2)", "SG + Derivative", "Wavelet (CWT)", "Envelope Max", "ML Detector"],
+            values=["Auto (NeuroKit2)", "SG + Derivative", "Wavelet (CWT)", "Envelope Max",
+                    "Pan-Tompkins (mouse)", "ML Detector"],
             command=self._on_det_method_change,
             **combo_style(),
         )
